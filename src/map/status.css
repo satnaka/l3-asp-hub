@@ -1,0 +1,22 @@
+.l3-map .l3-alert-pulse { animation:l3-equipment-indicator 1.8s ease-in-out infinite; }
+@keyframes l3-equipment-indicator { 0%,100% {opacity:.12} 50% {opacity:.86} }
+.l3-map .l3-platform-pulse { animation-name:l3-platform-border; }
+@keyframes l3-platform-border { 0%,100% {opacity:.32} 50% {opacity:.92} }
+@media (prefers-reduced-motion:reduce) {
+  .l3-map .l3-alert-pulse {animation:none;opacity:.45}
+}
+
+.l3-map .l3-point:focus-visible {outline:none}
+.l3-map .l3-point:focus-visible .l3-point-ring {stroke:var(--ring,#318cff);stroke-width:2.5}
+
+.l3-point[data-inspector-preview] .l3-point-ring {
+  fill:var(--red-soft);
+  stroke:var(--red);
+  stroke-width:2;
+  opacity:1;
+}
+.l3-point[data-inspector-preview] .l3-point-label {fill:var(--red)}
+@media (prefers-reduced-motion:no-preference) {
+  .l3-point[data-inspector-preview] .l3-point-ring {animation:l3-turnout-preview 1.4s ease-in-out infinite}
+  @keyframes l3-turnout-preview {50% {opacity:.4}}
+}

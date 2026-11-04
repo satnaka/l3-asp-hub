@@ -1,0 +1,221 @@
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { Check, ChevronLeft, ChevronRight, GitBranch, TrainTrack, Shield, Zap } from 'lucide-react';
+import { titleCase } from '../titleCase.js';
+import { ActionButton, Tip } from './ProUI';
+import { MovementControls } from './MovementControls';
+import { AREAS, POINTS, STATIONS, stationX } from '../domain/network';
+import './ScenarioInspector.css';
+
+const tabs = [
+  { key: 'failedPoints', label: 'Points', icon: GitBranch, heading: 'Point Failures', description: 'Select a point to model its failure.' },
+  { key: 'ra', label: 'RA', icon: Shield, heading: 'Running Authorization', description: 'Activate a key to block automatic movement.' },
+  { key: 'tp', label: 'TP', icon: Zap, heading: 'Traction Power', description: 'Select the areas with traction power isolated.' },
+  { key: 'blockedTracks', label: 'Tracks', icon: TrainTrack, heading: 'Station Track Blockages', description: 'Select a station track to block it, or select both.' },
+];
+const filters = ['All', 'West', 'Centre', 'East', 'Active'];
+const trackKey = ({ station, track }) => station + ':' + track;
+const regionAt = x => x < stationX('3D2') ? 'West' : x < stationX('3F2') ? 'Centre' : 'East';
+
+function areaCards(family) {
+  return AREAS[family].map(area => {
+    const title = family.toUpperCase() + area.id;
+    const stations = area.stations;
+    const caption = stations.length > 1 ? stations[0] + ' – ' + stations.at(-1) : stations[0] || 'Interstation';
+    return {
+      id: area.id, value: area.id, title, caption, label: title + ', ' + caption,
+      region: regionAt((area.start + area.end) / 2),
+    };
+  });
+}
+
+const cardsByTab = {
+  failedPoints: POINTS.map(p => {
+    const track = p.track ? 'Track ' + p.track : 'Pocket Track';
+    return {
+      id: p.id, value: p.id, title: p.id, caption: p.station + (p.track ? ' · T' + p.track : ' Pocket'),
+      label: p.id + ', ' + p.station + ', ' + track,
+      region: regionAt(p.x), point: p,
+    };
+  }),
+  ra: areaCards('ra'),
+  tp: areaCards('tp'),
+  blockedTracks: STATIONS.flatMap(station => [2, 1].map(track => ({
+    id: trackKey({ station, track }), value: { station, track },
+    label: station + ', Track ' + track, region: regionAt(stationX(station, track)),
+  }))),
+};
+
+function ConditionIcon({ group, point }) {
+  if (point) {
+    const cy = point.track === 2 ? 5 : point.track === 1 ? 17 : 11;
+    const cx = 6 + (cy - 5) / 2;
+    return <svg className="si-condition-icon" viewBox="0 0 22 22" fill="none" aria-hidden="true">
+      <path d="M2 5h18M6 5l6 12h8" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"/>
+      <circle className="si-fault-node" cx={cx} cy={cy} r="3.3" stroke="currentColor" strokeWidth="1.6"/>
+    </svg>;
+  }
+  const Icon = group.icon;
+  return <Icon className="si-condition-icon" aria-hidden="true" size={16} strokeWidth={1.75}/>;
+}
+
+// Measure the choice area after the tab header and filters have taken their space.
+// Reserve a pager only on screens that cannot fit the full set of choices.
+function useChoiceCapacity(space, tabKey, count) {
+  const [capacity, setCapacity] = useState(Infinity);
+  useLayoutEffect(() => {
+    const host = space.current;
+    if (!host) return;
+    function measure() {
+      if (!host.clientHeight) return;
+      const style = getComputedStyle(host);
+      const columns = Number(style.getPropertyValue('--si-columns'));
+      const row = parseFloat(style.getPropertyValue('--si-row'));
+      const gap = parseFloat(style.getPropertyValue('--si-gap'));
+      const rows = height => Math.max(1, Math.floor((height + gap) / (row + gap)));
+      const allFit = count <= rows(host.clientHeight) * columns;
+      setCapacity(allFit ? Infinity : rows(host.clientHeight - 38) * columns);
+    }
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(host);
+    return () => observer.disconnect();
+  }, [space, tabKey, count]);
+  return capacity;
+}
+
+export function ScenarioInspector({ scenario, update, resultTitle, onShowCanvas, onPreviewPoint,
+  movements = [], onAddMovement, onRemoveMovement, includeSuggested, onIncludeSuggestedChange }) {
+  const [tabKey, setTabKey] = useState('failedPoints');
+  const [filter, setFilter] = useState('All');
+  const [page, setPage] = useState(0);
+  const baseId = useId();
+  const space = useRef(null);
+  const tabButtons = useRef([]);
+  const tab = tabs.find(item => item.key === tabKey);
+  const selected = scenario[tabKey];
+  const itemKey = value => tabKey === 'blockedTracks' ? trackKey(value) : value;
+  const selectedIds = new Set(selected.map(itemKey));
+  const visible = cardsByTab[tabKey].filter(card => filter === 'All' ||
+    (filter === 'Active' ? selectedIds.has(card.id) : card.region === filter));
+  const tracks = tabKey === 'blockedTracks';
+  const choices = tracks ? STATIONS.map(station => ({
+    station, cards: visible.filter(card => card.value.station === station),
+  })).filter(group => group.cards.length) : visible;
+  const capacity = useChoiceCapacity(space, tabKey, choices.length);
+  const pageCount = Math.max(1, Math.ceil(choices.length / capacity));
+  const currentPage = Math.min(page, pageCount - 1);
+  const items = pageCount === 1 ? choices : choices.slice(currentPage * capacity, (currentPage + 1) * capacity);
+
+  useEffect(() => () => onPreviewPoint?.(null), [tabKey, filter, currentPage, capacity, onPreviewPoint]);
+
+  function changeTab(index) {
+    setTabKey(tabs[index].key);
+    setFilter('All');
+    setPage(0);
+  }
+  function changeFilter(next) {
+    setFilter(next);
+    setPage(0);
+  }
+  function toggle(card) {
+    if (filter === 'Active') onPreviewPoint?.(null);
+    update(previous => {
+      const current = previous[tabKey];
+      const exists = current.some(value => itemKey(value) === card.id);
+      const next = exists ? current.filter(value => itemKey(value) !== card.id) : [...current, card.value];
+      return { ...previous, [tabKey]: next };
+    });
+  }
+  function keyTab(event, index) {
+    const target = {
+      ArrowLeft: (index + tabs.length - 1) % tabs.length,
+      ArrowRight: (index + 1) % tabs.length, Home: 0, End: tabs.length - 1,
+    }[event.key];
+    if (target === undefined) return;
+    event.preventDefault();
+    changeTab(target);
+    tabButtons.current[target]?.focus();
+  }
+
+  return (
+    <aside className="scenario-inspector stage-panel" aria-labelledby={baseId + '-title'}>
+      <header className="si-head">
+        <div className="si-header-line">
+          <h2 id={baseId + '-title'}>Tune the Scenario</h2>
+          <p>Choose the conditions that shape the service.</p>
+        </div>
+        <div className="si-tabs" role="tablist" aria-label="Scenario Condition">
+          {tabs.map((group, index) => (
+            <ActionButton key={group.key} variant="ghost" size="sm" className="si-tab"
+              ref={node => { tabButtons.current[index] = node; }}
+              data-condition={group.key} role="tab" aria-label={group.label} aria-description={scenario[group.key].length + ' selected'} id={baseId + '-tab-' + group.key} aria-selected={tabKey === group.key}
+              aria-controls={baseId + '-panel'} tabIndex={tabKey === group.key ? 0 : -1}
+              onKeyDown={event => keyTab(event, index)} onClick={() => changeTab(index)}>
+              <ConditionIcon group={group}/>
+              <span className="si-tab-label">{group.label}
+                {scenario[group.key].length > 0 && <span className="si-tab-dot" aria-hidden="true"/>}
+              </span>
+            </ActionButton>
+          ))}
+        </div>
+      </header>
+      <div id={baseId + '-panel'} role="tabpanel" aria-labelledby={baseId + '-tab-' + tabKey}
+        className="si-scroll">
+        <div className="si-intro">
+          <div className="si-intro-line"><h3>{tab.heading}</h3><span className="si-count" aria-live="polite">{selected.length} active</span></div>
+          <p>{tab.description}</p>
+        </div>
+        <div className="si-filters" role="group" aria-label="Filter by Section">
+          {filters.map(name => (
+            <ActionButton size="sm" variant="ghost" key={name} className="si-chip"
+              aria-pressed={filter === name} onClick={() => changeFilter(name)}>
+              {name}
+            </ActionButton>
+          ))}
+        </div>
+        <div className="si-choice-space" ref={space} data-condition={tabKey}>
+          {items.length ? <div className="si-cards" role="group" aria-label={tab.heading}>
+            {tracks ? items.map(({ station, cards }) => (
+              <div className="si-track-pair" key={station} role="group" aria-label={station}>
+                <span className="si-station-code">{station}</span>
+                {cards.map(card => <ActionButton key={card.id} variant="ghost" size="sm" className="si-track-key"
+                  aria-label={card.label} aria-pressed={selectedIds.has(card.id)} title={card.label} onClick={() => toggle(card)}>
+                  T{card.value.track}
+                </ActionButton>)}
+              </div>
+            )) : items.map(card => (
+              <Tip key={card.id} label={card.label}>
+                <ActionButton variant="ghost" size="sm" className="si-choice" pressScale={0.97}
+                  aria-label={card.label} aria-pressed={selectedIds.has(card.id)} onClick={() => toggle(card)}
+                  onPointerEnter={e => { if (card.point && e.pointerType !== 'touch') onPreviewPoint?.(card.id); }}
+                  onPointerLeave={e => { if (card.point && !e.currentTarget.matches(':focus-visible')) onPreviewPoint?.(null); }}
+                  onFocus={e => { if (card.point && e.currentTarget.matches(':focus-visible')) onPreviewPoint?.(card.id); }}
+                  onBlur={() => { if (card.point) onPreviewPoint?.(null); }}>
+                  <span className="si-choice-title"><ConditionIcon group={tab} point={card.point}/>{card.title}</span>
+                  <span className="si-choice-caption">{card.caption}</span>
+                  {selectedIds.has(card.id) && <Check className="si-choice-check" size={9} strokeWidth={3} aria-hidden="true"/>}
+                </ActionButton>
+              </Tip>
+            ))}
+          </div> : <div className="si-empty">
+            <p>No {tab.label.toLowerCase()} selected.</p>
+            <ActionButton variant="ghost" size="sm" className="si-show-all" onClick={() => changeFilter('All')}>Show All {tab.label}</ActionButton>
+          </div>}
+          {pageCount > 1 && <nav className="si-pager" aria-label={tab.label + ' pages'}>
+            <ActionButton variant="ghost" size="icon" aria-label="Previous choices" disabled={currentPage === 0}
+              onClick={() => setPage(currentPage - 1)}><ChevronLeft size={15}/></ActionButton>
+            <span aria-live="polite">{currentPage + 1} / {pageCount}</span>
+            <ActionButton variant="ghost" size="icon" aria-label="Next choices" disabled={currentPage + 1 === pageCount}
+              onClick={() => setPage(currentPage + 1)}><ChevronRight size={15}/></ActionButton>
+          </nav>}
+        </div>
+      </div>
+      <MovementControls movements={movements} onAddMovement={onAddMovement} onRemoveMovement={onRemoveMovement}
+        includeSuggested={includeSuggested} onIncludeSuggestedChange={onIncludeSuggestedChange} onShowCanvas={onShowCanvas}/>
+      <div className="si-mobile-result">
+        <span aria-live="polite">{titleCase(resultTitle)}</span>
+        <ActionButton size="sm" onClick={onShowCanvas}>View Result on Canvas</ActionButton>
+      </div>
+    </aside>
+  );
+}

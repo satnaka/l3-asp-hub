@@ -1,0 +1,82 @@
+:root {
+  --background:#f6f6f6; --card:#fff; --foreground:#161616; --muted:#f0f0f0; --muted-foreground:#656565;
+  --border:#e2e2e2; --primary:#0075da; --primary-foreground:#fff; --ring:#008cff; --accent-soft:#e7f3ff;
+  --shadow:none; --card-foreground:var(--foreground); --font-sans:'Geist Variable',Geist,-apple-system,BlinkMacSystemFont,sans-serif;
+}
+:root[data-theme=dark] {
+  --background:#171717; --card:#151515; --foreground:#f1f1f1; --muted:#1d1d1d; --muted-foreground:#a1a1a1;
+  --border:#262626; --primary:#0086f5; --primary-foreground:#fff; --ring:#329cff; --accent-soft:#102c42;
+  --blue:#90c7ff; --blue-soft:#1e2d40; --red:#ffa79e; --red-soft:#3d2525; --violet:#c5a2f8;
+}
+body { font-family:var(--font-sans) }
+.studio-workspace { display:flex; flex-direction:column; gap:12px; padding:12px; min-height:100dvh; background:var(--background) }
+.studio-workspace.is-editor { height:100dvh; overflow:hidden }
+.workspace-bar { flex:none; height:56px; padding:0 16px; display:flex; align-items:center; justify-content:space-between; gap:8px; background:var(--card); border:1px solid var(--border); border-radius:20px }
+.workspace-ident,.workspace-mark,.workspace-tools,.appearance-tools { display:flex; align-items:center }
+.workspace-ident { gap:12px; min-width:0 }
+.workspace-ident>i { width:1px; height:20px; background:var(--border); flex:none }
+.workspace-ident>div { min-width:0; line-height:1.3 }
+.workspace-ident strong { display:block; font-weight:500; font-size:12px; white-space:nowrap }
+.workspace-ident small { display:block; max-width:32vw; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:9px; color:var(--muted-foreground) }
+.workspace-mark { flex:none; gap:8px; font-size:14px; font-weight:600; letter-spacing:-.35px }
+.workspace-mark>span { display:grid; place-items:center; color:var(--card); background:var(--foreground); width:24px; height:24px; border-radius:8px }
+.workspace-tools { gap:4px; flex:none }
+.workspace-tools .bar-tool,.workspace-tools .bar-search { padding:0; width:36px; min-width:36px; height:36px; border:0; display:grid; place-items:center; color:var(--muted-foreground); background:transparent; border-radius:50%; box-shadow:none }
+.workspace-tools .bar-search .studio-search-caption,.workspace-tools .bar-search kbd { display:none }
+.workspace-tools .bar-search>span[aria-hidden=true] { display:none }
+.workspace-tools .bar-search>span:last-child { justify-content:center }
+.workspace-tools .bar-search:hover,.workspace-tools .bar-tool:hover { color:var(--foreground); background:var(--muted) }
+.appearance-tools { padding:4px; border-radius:24px; background:var(--muted) }
+.appearance-tools .bar-tool { width:32px; height:32px; min-width:32px }
+.appearance-tools [aria-pressed=true] { color:var(--foreground); background:var(--card) }
+.workspace-tools .bar-primary { margin-left:4px; height:32px; min-width:32px; gap:6px; border-radius:99px; background:var(--primary); color:white; font-size:12px; font-weight:500; padding:0 13px }
+.studio-columns { display:grid; grid-template-columns:230px minmax(0,1fr) 330px; flex:1; gap:12px; min-height:0 }
+.studio-columns>* { min-width:0; min-height:0 }
+.library-slot,.artboard-slot { display:flex; flex-direction:column }
+.library-slot>.scene-library,.artboard-slot>.l3-map { flex:1; min-height:0 }
+main.artboard-slot { width:100%; padding:0; margin:0; max-width:none; position:relative }
+.mobile-panes { display:none }
+.alt-preview { padding:6px 10px; margin-top:6px; overflow:hidden; flex:none; display:flex; justify-content:space-between; gap:8px; align-items:center; border:1px solid var(--border); font-size:11px; color:var(--muted-foreground); border-radius:12px; background:var(--card) }
+.alt-preview button { display:flex; align-items:center; gap:6px; color:var(--primary) }
+.reference-page { width:100%; max-width:1250px; padding:24px clamp(12px,2.5vw,40px) 40px;margin:0 auto }
+.reference-page .page-kicker i { background:var(--primary) }
+.studio-dialog.wide:has(.results-grid) { width:min(880px,96vw) }
+.studio-dialog .dialog-head { flex-shrink:0 }
+.studio-dialog .results-grid { overflow:auto; min-height:0; margin:0; padding:0 4px 12px; gap:2px }
+.studio-dialog .results-grid>.panel { border:none; box-shadow:none }
+.studio-dialog,.studio-dialog.wide,.panel { border-radius:20px!important }
+.option-preview { display:inline-flex; gap:4px; align-items:center; padding:4px 7px; border:1px solid var(--border); border-radius:8px; font-size:10px; white-space:nowrap }
+.option-preview:hover { background:var(--muted) }
+@media(max-width:1023px) {
+  .studio-workspace { padding:8px; gap:8px }
+  .workspace-bar { padding:0 12px }
+  .mobile-panes { align-self:center; display:flex; padding:3px; border:1px solid var(--border); border-radius:24px; gap:3px; background:var(--card) }
+  .mobile-panes button { height:28px; font-size:11px; font-weight:500; gap:5px }
+  .mobile-panes button[aria-pressed=true] { background:var(--muted) }
+  .studio-columns { display:flex; flex-direction:column }
+  .studio-columns>* { flex:1; min-height:0 }
+  .studio-columns:not([data-pane=library]) .library-slot,.studio-columns:not([data-pane=canvas]) .artboard-slot,.studio-columns:not([data-pane=inspector]) .scenario-inspector { display:none }
+}
+@media(max-width:650px) {
+  .workspace-ident { gap:8px }
+  .workspace-ident small,.workspace-ident>i,.workspace-mark b { display:none }
+  .workspace-tools .bar-tool,.workspace-tools .bar-search { width:28px; min-width:28px; height:28px }
+  .workspace-tools { gap:1px }
+  .appearance-tools { padding:2px }
+  .appearance-tools .bar-tool { width:25px; min-width:25px; height:26px }
+  .workspace-tools .bar-primary { padding:0 9px; font-size:10px }
+}
+@media(max-width:420px) {
+  .workspace-bar { padding:0 8px }
+  .workspace-tools .bar-primary>span { display:none }
+  .workspace-tools .bar-primary { padding:0 9px }
+  .workspace-ident { gap:6px }
+}
+
+.workspace-ident .workspace-mark { min-width:0; flex-shrink:1; text-align:left }
+.workspace-ident .workspace-mark>span { flex:none }
+.workspace-ident .workspace-mark strong { white-space:normal; font-size:clamp(11px,1.1vw,15px); line-height:1.2; letter-spacing:.015em; font-weight:600 }
+@media(max-width:650px) { .workspace-ident .workspace-mark { gap:6px } .workspace-ident .workspace-mark strong { font-size:10px; max-width:210px } }
+@media(max-width:420px) { .workspace-ident .workspace-mark>span { display:none } .workspace-ident .workspace-mark strong { font-size:10px; max-width:152px } }
+
+.eyebrow,.micro-heading,.service-kind { text-transform:none }

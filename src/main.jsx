@@ -1,0 +1,147 @@
+import React,{useCallback,useEffect,useMemo,useRef,useState} from 'react';
+import {createRoot} from 'react-dom/client';
+import {Activity,Bookmark,BookOpen,Check,CircleDot,CircleHelp,Layers3,MonitorPlay,Route,Save,ShieldCheck,SlidersHorizontal} from 'lucide-react';
+import {ActionButton,ScenarioMetrics,TipProvider} from './components/ProUI';
+import {StudioHeader} from './components/StudioHeader';
+import {SceneLibrary} from './components/SceneLibrary';
+import {ScenarioInspector} from './components/ScenarioInspector';
+import {STATIONS,POINTS,PLANS,MISSIONS,PRESETS,emptyScenario,evaluate} from './domain/engine';
+import {SimulatorMap} from './map/SimulatorMap';
+import {evaluateMovement,movementKey,normaliseMovements} from './domain/manualMovements';
+import {movementPreview} from './map/movementPreview';
+import {resetAspTimer} from './map/AspTimer';
+import {Controls} from './ScenarioControls';
+import {ResultPanel} from './Results';
+import {Catalog,Saved} from './pages/Catalog';
+import {Dialog} from './Dialog';
+import {titleCase} from './titleCase';
+import './studio.css';
+import './workspace.css';
+import './macos-glass.css';
+const pages=[['simulator','Service Simulator',Activity],['saved','Saved Scenarios',Bookmark],['plans','Plan Library',BookOpen],['missions','Mission Register',Route],['areas','Protection Areas',ShieldCheck]];
+const read=(k,fallback)=>{try{return JSON.parse(localStorage.getItem('line3-studio:'+k))??fallback;}catch{return fallback;}};
+const write=(k,v)=>{try{localStorage.setItem('line3-studio:'+k,JSON.stringify(v));return true;}catch{return false;}};
+function validScenario(raw) {
+ const defaults={...emptyScenario(),movements:[],includeSuggested:false};
+ if(!raw||typeof raw!=='object')return defaults;
+ const list=(v,pass)=>[...new Set((Array.isArray(v)?v:[]).filter(pass))];
+ const movements=normaliseMovements(raw.movements);
+ return {
+   failedPoints:list(raw.failedPoints,v=>POINTS.some(p=>p.id===v)),
+   ra:list(raw.ra,n=>Number.isInteger(n)&&n>0&&n<18),
+   tp:list(raw.tp,n=>Number.isInteger(n)&&n>0&&n<18),
+   blockedTracks:(Array.isArray(raw.blockedTracks)?raw.blockedTracks:[]).filter(k=>k&&STATIONS.includes(k.station)&&[1,2].includes(k.track)),
+   plan:PLANS.some(p=>p.id===raw.plan)?raw.plan:null,
+   movements,includeSuggested:movements.length>0&&raw.includeSuggested===true,
+ };
+}
+function scenarioSignature(s) {
+ const fields=[s.failedPoints.slice().sort(),s.ra.slice().sort(),s.tp.slice().sort(),s.blockedTracks.map(x=>x.station+x.track).sort(),s.plan];
+ if(s.movements?.length)fields.push(s.movements.map(movementKey).sort());
+ return JSON.stringify(fields);
+}
+const defaultPage=()=>pages.find(p=>p[0]===location.hash.slice(1))?.[0]||'simulator';
+function initialScenario(){
+ if(defaultPage()==='simulator'){
+   const params=new URLSearchParams(location.search);
+   const point=params.get('point')?.toUpperCase();
+   const selectedPoint=POINTS.some(p=>p.id===point);
+   const plan=PLANS.find(p=>p.id===Number(params.get('plan')));
+   const keyList=family=>(params.get(family)||'').split(',').filter(n=>/^\d+$/.test(n)).map(Number);
+   if(selectedPoint||plan)return validScenario({failedPoints:selectedPoint?[point]:[],plan:plan?.id??null,ra:keyList('ra'),tp:keyList('tp')});
+   const preset=PRESETS.find(item=>item.id===params.get('scenario'));
+   if(preset)return validScenario(preset.scenario);
+ }
+ return validScenario(read('current',null));
+}
+function clearPresetLink(){
+ const url=new URL(location.href);
+ if(url.searchParams.has('scenario')||url.searchParams.has('point')||url.searchParams.has('plan')){
+   url.searchParams.delete('scenario');
+   url.searchParams.delete('point');
+   url.searchParams.delete('plan');
+   url.searchParams.delete('ra');
+   url.searchParams.delete('tp');
+   history.replaceState(history.state,'',url);
+ }
+}
+function Shell(){
+ const [page,setPage]=useState(defaultPage),[scenario,setScenario]=useState(initialScenario);
+ const [appearance,setAppearance]=useState(()=>{const value=read('appearance','dark');return ['dark','light','system'].includes(value)?value:'dark';});
+ const [systemDark,setSystemDark]=useState(()=>matchMedia('(prefers-color-scheme: dark)').matches);
+ const theme=appearance==='system'?(systemDark?'dark':'light'):appearance;
+ useEffect(()=>{const media=matchMedia('(prefers-color-scheme: dark)');const change=()=>setSystemDark(media.matches);media.addEventListener('change',change);return()=>media.removeEventListener('change',change);},[]);
+ const [preview,setPreview]=useState(null),[mobilePane,setMobilePane]=useState('canvas');
+ const [timerSession,setTimerSession]=useState(0);
+ const canvasRef=useRef(null);
+ const previewPoint=useCallback(id=>{
+   const canvas=canvasRef.current;
+   if(!canvas)return;
+   canvas.querySelector('[data-inspector-preview]')?.removeAttribute('data-inspector-preview');
+   if(id)canvas.querySelector('[data-point="'+CSS.escape(id)+'"]')?.setAttribute('data-inspector-preview','');
+ },[]);
+ const [drawer,setDrawer]=useState(null),[modal,setModal]=useState(null),[saved,setSaved]=useState(()=>{const a=read('saved',[]);return Array.isArray(a)?a.filter(i=>i?.id&&typeof i.name==='string').map(i=>({...i,scenario:validScenario(i.scenario)})):[];}),[name,setName]=useState(''),[toast,setToast]=useState(''),[catalog,setCatalog]=useState({key:0,q:'',detail:null});
+ const noticeRef=useRef(0);const notify=(str)=>{setToast(str);clearTimeout(noticeRef.current);noticeRef.current=setTimeout(()=>setToast(''),2600);};
+ useEffect(()=>{function updatePage(){setPage(defaultPage());setDrawer(null);setModal(null);}window.addEventListener('hashchange',updatePage);return()=>window.removeEventListener('hashchange',updatePage);},[]);
+ useEffect(()=>{write('current',scenario);},[scenario]);useEffect(()=>{document.documentElement.dataset.theme=theme;document.documentElement.classList.toggle('dark',theme==='dark');document.documentElement.style.colorScheme=theme;write('appearance',appearance);document.querySelector('meta[name=theme-color]')?.setAttribute('content',theme==='dark'?'#000000':'#fff');},[theme,appearance]);
+ const result=useMemo(()=>evaluate(scenario),[scenario]);const set=v=>{clearPresetLink();setPreview(null);setScenario(prev=>validScenario(typeof v==='function'?v(prev):v));};
+ const scenarioKey=scenarioSignature(scenario);
+ const preset=PRESETS.find(p=>scenarioSignature(p.scenario)===scenarioKey);
+ const movements=useMemo(()=>scenario.movements.map(spec=>evaluateMovement(spec,scenario,result)),[scenario,result]);
+ function addMovement(spec) {
+   const entry=evaluateMovement(spec,scenario,result);
+   if(movements.some(item=>item.key===entry.key)){notify('Movement already selected');return entry;}
+   set(s=>({...s,movements:[...s.movements,spec],includeSuggested:s.movements.length?s.includeSuggested:spec.kind==='shuttle'}));
+   return entry;
+ }
+ function removeMovement(key){set(s=>({...s,movements:s.movements.filter(spec=>movementKey(spec)!==key)}));}
+ const selectedPlan=PLANS.find(p=>p.id===scenario.plan);
+ function go(id,options={}){setMobilePane('canvas');setCatalog({key:Date.now(),q:options.q||'',detail:options.detail||null});setPage(id);setModal(null);setDrawer(null);if(location.hash!=='#'+id)location.hash=id;window.scrollTo({top:0});}
+ function loadPreset(id){const p=PRESETS.find(x=>x.id===id);if(p){set(p.scenario);go('simulator');}}
+ function fresh(){resetAspTimer();setTimerSession(i=>i+1);set(emptyScenario());go('simulator');notify('New scenario · normal service');}
+ function togglePoint(point){set(s=>({...s,failedPoints:s.failedPoints.includes(point)?s.failedPoints.filter(p=>p!==point):[...s.failedPoints,point]}));}
+ function addArea(kind,id){const k=kind.toLowerCase();set(s=>({...s,[k]:[...new Set([...s[k],id])]}));go('simulator');notify(kind+id+' added to scenario');}
+ function openPlan(id){go('plans',{detail:PLANS.find(p=>p.id===id)});}
+ function loadPlan(id){set({...emptyScenario(),plan:id});go('simulator');notify('Loaded ASP '+String(id).padStart(2,'0'));}
+ function saveDialog(){setName(titleCase(preset?.label||selectedPlan?.title||'Custom scenario'));setModal('save');}
+ function save(e){e.preventDefault();if(!name.trim())return;const entry={id:crypto.randomUUID(),name:name.trim(),when:Date.now(),scenario:validScenario(scenario)};const next=[entry,...saved];if(write('saved',next)){setSaved(next);setModal(null);notify('Scenario saved in this browser');}else notify('Browser storage is unavailable');}
+ const assessmentAction={id:'assessment',label:'Service Assessment',icon:BookOpen,group:'Workspace',onSelect:()=>setModal('assessment')};
+ const actions=[...(page==='simulator'?[assessmentAction]:[]),{id:'guide',label:'Workspace Guide',icon:CircleHelp,group:'Help',onSelect:()=>setModal('guide')},...pages.map(([id,label,icon])=>({id,label,icon,group:'Workspace',onSelect:()=>go(id)})),...PRESETS.map(p=>({id:'preset-'+p.id,label:titleCase(p.label),icon:SlidersHorizontal,group:'Load Scenario',onSelect:()=>loadPreset(p.id)})),...POINTS.map(p=>({id:'point-'+p.id,label:p.id+' · '+p.station,description:'Toggle point failure',group:'Points',icon:CircleDot,onSelect:()=>{go('simulator');togglePoint(p.id);}})),...PLANS.map(p=>({id:'plan-'+p.id,label:'ASP '+String(p.id).padStart(2,'0')+' · '+titleCase(p.title),group:'Plans',keywords:[p.failure],icon:BookOpen,onSelect:()=>openPlan(p.id)})),...MISSIONS.map(m=>({id:'mission-'+m.id,label:'DID '+m.id,description:m.description,group:'Missions',icon:Route,onSelect:()=>go('missions',{detail:m})}))];
+ const proposal=result.shuttleProposal;
+ const proposalPreview=Boolean(preview&&proposal?.status==='candidate'&&proposal.service?.id===preview);
+ const alt=proposalPreview?proposal:result.options.find(o=>preview&&o.status==='candidate'&&o.service?.id===preview);
+ const needsPreview=!alt&&result.status==='review'&&result.matches.length>0&&
+   !result.services.some(s=>s.animation==='verified'&&s.waypoints?.length);
+ const previewOffer=!movements.length&&needsPreview?result.options.find(o=>o.status==='candidate'&&o.mission&&
+   o.service?.animation==='verified'&&o.service.waypoints?.length):null;
+ const displayed=useMemo(()=>alt?{...result,status:'candidate',serviceRelationship:null,serviceGap:null,services:[alt.service],
+   aspNumber:proposalPreview?8:null,aspModified:proposalPreview,proposalPreview,shuttleProposal:null,
+   title:proposalPreview?'Track 2 Shuttle Proposal':'Independent Mission Preview · '+(alt.mission?'DID '+alt.mission:alt.label),summary:alt.reason}:movementPreview(result,movements,scenario.includeSuggested),[alt,proposalPreview,result,movements,scenario.includeSuggested]);
+ const scenarioName=preset?.label||(selectedPlan?'ASP '+String(selectedPlan.id).padStart(2,'0'):'Custom scenario');
+ function previewMission(route){setPreview(route.id);setModal(null);setMobilePane('canvas');}
+ return <TipProvider><a className="skip" href="#content" onClick={e=>{e.preventDefault();document.querySelector('main')?.focus();}}>Skip to main content</a>
+ <div className={'studio-workspace '+(page==='simulator'?'is-editor':'is-catalog')}>
+   <StudioHeader atStudio={page==='simulator'} actions={actions} appearance={appearance} setAppearance={setAppearance} onHome={()=>go('simulator')}/>
+   {page==='simulator'?<>
+     <nav className="mobile-panes" aria-label="Studio panels">{[['canvas','Canvas',MonitorPlay],['library','Scenarios',Layers3],['inspector','Configure',SlidersHorizontal]].map(([id,label,Icon])=><ActionButton variant="ghost" size="sm" key={id} aria-pressed={mobilePane===id} onClick={()=>setMobilePane(id)}><Icon size={13}/>{label}</ActionButton>)}</nav>
+     <div className="studio-columns" data-pane={mobilePane}>
+       <div className="library-slot"><SceneLibrary activeId={preset?.id} onSelect={loadPreset} onNew={fresh} onSave={saveDialog}/></div>
+       <main className="artboard-slot" id="content" tabIndex={-1} ref={canvasRef}><h1 className="sr-only">Line 3 Service Simulator</h1>
+         <SimulatorMap scenarioKey={scenarioKey} timerSession={timerSession} scenario={scenario} result={displayed} scenarioName={displayed.title} onPointClick={togglePoint} theme={theme}
+           independentPreview={alt} previewOffer={previewOffer} onPreview={previewMission} onReturn={()=>setPreview(null)}/>
+       </main>
+       <ScenarioInspector movements={movements} onAddMovement={addMovement} onRemoveMovement={removeMovement}
+         includeSuggested={scenario.includeSuggested} onIncludeSuggestedChange={value=>set(s=>({...s,includeSuggested:value}))}
+         scenario={scenario} update={set} resultTitle={result.title} onPreviewPoint={previewPoint} onShowCanvas={()=>setMobilePane('canvas')}/>
+     </div>
+   </>:<main className="reference-page" id="content" tabIndex={-1}>{page==='saved'?<Saved items={saved} onCreate={fresh} onLoad={v=>{set(v.scenario);go('simulator');notify('Loaded '+v.name);}} onDelete={id=>{const next=saved.filter(i=>i.id!==id);if(write('saved',next))setSaved(next);else notify('Browser storage is unavailable');}}/>:<Catalog key={page+'-'+catalog.key} page={page} initialQuery={catalog.q} openDetail={catalog.detail} loadPlan={loadPlan} addArea={addArea}/>}</main>}
+ </div>
+ {modal==='assessment'&&<Dialog title="Service assessment" eyebrow={scenarioName} close={()=>setModal(null)} wide><ResultPanel result={result} onPreview={previewMission} edit={tab=>{setModal(null);setDrawer(tab);}} openPlan={openPlan} compareD1={()=>{set(s=>({...s,plan:8}));go('simulator');}}/></Dialog>}
+ {drawer&&<Controls scenario={scenario} update={set} initial={drawer} close={()=>setDrawer(null)}/>}
+ {modal==='save'&&<Dialog title="Save Scenario" eyebrow="WORKSPACE" close={()=>setModal(null)}><form onSubmit={save} className="dialog-body"><label className="form-field">Scenario Name<input autoFocus required maxLength={90} value={name} onChange={e=>setName(e.target.value)} placeholder="Name this scenario"/></label><ScenarioMetrics className="save-metrics" title="Configuration" metrics={[{id:'points',label:'Failed Points',value:scenario.failedPoints.length},{id:'ra',label:'RA Keys',value:scenario.ra.length},{id:'tp',label:'TP Keys',value:scenario.tp.length}]}/><p className="subcopy">Stored on this browser and device.</p><div className="form-actions"><button type="button" className="plain-button" onClick={()=>setModal(null)}>Cancel</button><ActionButton type="submit" disabled={!name.trim()}><Save size={15}/>Save Scenario</ActionButton></div></form></Dialog>}
+ {modal==='guide'&&<Dialog title="Workspace Guide" eyebrow="LINE 3 STUDIO" close={()=>setModal(null)}><div className="dialog-body fields"><Guide n="1" title="Choose the disruption" copy="Click a point on the diagram, or use the inspector to select failures, RA and TP Keys, and station track blockages."/><Guide n="2" title="Inspect the movement" copy="Switch between compact and full line. Use workspace search to open Service Assessment for the suggested service, excluded missions and source evidence."/><Guide n="3" title="Keep or share the scenario" copy="Save a scenario in this browser. Choose Download GIF, then Compact GIF or Full-Line GIF to save a looping animation. You can export while the simulator is paused."/><a className="plain-button" href="https://www.figma.com/design/dJa68U9xtT9cvDHYftLB9N/ASP-Plan-01?node-id=107-588" target="_blank" rel="noreferrer">Open the Animated Figma Design</a><p className="notice">Possession limits, stopping clearances and mission availability require operational confirmation.</p></div></Dialog>}
+ {toast&&<div className="toast" role="status"><Check size={15}/>{toast}</div>}
+ </TipProvider>;
+}
+function Guide({n,title,copy}){return <div className="guide"><b>{n}</b><div><h3>{titleCase(title)}</h3><p>{copy}</p></div></div>;}
+createRoot(document.getElementById('root')).render(<Shell/>);

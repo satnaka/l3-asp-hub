@@ -1,0 +1,140 @@
+import React, { useId } from 'react';
+import './status.css';
+import { D1_POCKET_END_X } from '../domain/routes.js';
+import { pointById, stationX } from '../domain/network.js';
+import { HEIGHT, displayStationX, lines, railY, svgPath, trainColor, routePose } from './geometry.js';
+
+function chevrons(route, avoid, color) {
+  const list=[];
+  const points=route.path.points;
+  for(let i=1;i<points.length;i++) {
+    const [x1,y1]=points[i-1], [x2,y2]=points[i];
+    const d=Math.hypot(x2-x1,y2-y1);
+    if(d<60)continue;
+    const dx=(x2-x1)/d, dy=(y2-y1)/d;
+    const count=Math.max(1,Math.round(d/250));
+    for(let j=1;j<=count;j++){
+      const u=j/(count+1);
+      let x=x1+u*(x2-x1),y=y1+u*(y2-y1);
+      if(y1===y2&&avoid.some(p=>Math.abs(p-x)<20))x+=dx*23;
+      if(y1===y2&&avoid.some(p=>Math.abs(p-x)<10))continue;
+      const l=5,b=3;
+      list.push(<path key={i+'-'+j} d={svgPath([[x-l*dx-b*dy,y-l*dy+b*dx],[x,y],[x-l*dx+b*dy,y-l*dy-b*dx]])}
+        stroke={color} strokeWidth="1.9" strokeLinecap="round" strokeLinejoin="round" fill="none" />);
+    }
+  }
+  return list;
+}
+
+export function TrackDrawing({scene,colors:c,onPointClick,showPoints=true,exportLabel,studio=false,pulseStrength=0}) {
+  const {x,scenario}=scene;
+  const glassId='station-glass-'+useId().replace(/[^a-z0-9_-]/gi,'');
+  const compactLabel=studio&&scene.condensed;
+  const stationWidth=compactLabel?32:42;
+  const failed=new Set(scenario.failedPoints||[]);
+  const platformX=(s,t)=>x(displayStationX(s,t));
+  const point=(id)=>[x(pointById[id].x),railY(pointById[id].track)];
+  const visible=new Set(scene.points.map(p=>p.id));
+  const activePoint=new Map(scene.routes.filter(r=>r.path).flatMap(r=>r.service.points.map(id=>[id,c[r.color]])));
+  const gap=scene.serviceGap;
+
+  const xyStations=scene.stations.flatMap(s=>[platformX(s,1),platformX(s,2)]);
+  const avoid=[...xyStations,...scene.points.map(p=>x(p.x))];
+  const label={fontFamily:'Inter, -apple-system, BlinkMacSystemFont, Arial, sans-serif',textAnchor:'middle',fill:c.ink};
+  const mono={fontFamily:'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',textAnchor:'middle',fill:c.subtle};
+  const layers={pointerEvents:'none'};
+  const head=exportLabel?.height||0;
+  return <svg className="l3-svg" xmlns="http://www.w3.org/2000/svg" width={scene.width} height={HEIGHT+head}
+    viewBox={'0 0 '+scene.width+' '+(HEIGHT+head)} aria-label="Line 3 interactive track diagram. Track 2 above Track 1. Select a numbered point to toggle a failure.">
+    <defs><linearGradient id={glassId} x1="0" y1="0" x2="0" y2="1" gradientUnits="objectBoundingBox">
+      <stop offset="0" stopColor="#fff" stopOpacity=".16"/><stop offset=".47" stopColor="#fff" stopOpacity=".045"/>
+      <stop offset=".52" stopColor="#fff" stopOpacity="0"/><stop offset="1" stopColor={c.rail} stopOpacity=".13"/>
+    </linearGradient></defs>
+    {!studio&&<rect width="100%" height="100%" fill={c.paper}/>}
+    {exportLabel&&<g fontFamily={label.fontFamily}>
+      <text x="20" y="23" fontSize="14" fontWeight="700" fill={c.ink}>{exportLabel.title}</text>
+      {exportLabel.detailLines.map((line,i)=><text key={i} x="20" y={45+i*16} fontSize="12" fill={c.subtle}>{line}</text>)}
+      {exportLabel.note&&<text x="20" y={head-17} fontSize="12" fill={c.ink}>{exportLabel.note}</text>}
+    </g>}
+    <g transform={'translate(0 '+head+')'}>
+      {scene.areas.map(a=><g key={a.type+a.id} {...layers}>
+        <rect x={x(a.start)} y={18} width={Math.max(1,x(a.end)-x(a.start))} height={250} fill={c.strip} opacity={a.type==='ra'?.13:.09} rx="5"/>
+        <path d={svgPath(a.type==='ra'?[[x(a.start),21],[x(a.start),18],[x(a.end),18],[x(a.end),21]]:[[x(a.start),263],[x(a.start),266],[x(a.end),266],[x(a.end),263]])} fill="none" stroke={c.protected} strokeWidth="1" opacity=".65"/>
+        <text {...mono} x={(x(a.start)+x(a.end))/2} y={a.type==='ra'?13:281} fontSize="10" fontWeight="700" fill={c.protected}>{a.type.toUpperCase()}{a.id}</text>
+      </g>)}
+      {scene.stations.map(s=><g key={s} {...layers}>
+        <line x1={platformX(s,2)} y1="58" x2={platformX(s,2)} y2={railY(2)-5} stroke={c.edge} strokeDasharray="2 4"/>
+        <line x1={platformX(s,1)} y1={railY(1)+5} x2={platformX(s,1)} y2="238" stroke={c.edge} strokeDasharray="2 4"/>
+      </g>)}
+      {[2,1].map(t=><g key={t} {...layers}>
+        <line x1={x(14)} x2={x(1882)} y1={railY(t)} y2={railY(t)} stroke={c.rail} strokeWidth="3.5" strokeLinecap="round"/>
+        <text {...mono} x={compactLabel?28:38} y={railY(t)+4} fontSize={compactLabel?9:10} fontWeight="700" letterSpacing=".55">Track {t}</text>
+      </g>)}
+      {lines.filter(l=>l.every(id=>visible.has(id))).map(ids=><path {...layers} key={ids[0]} d={svgPath(ids.map(point))} fill="none" stroke={c.rail} strokeWidth="2.8" strokeLinejoin="round"/>)}
+      {visible.has('P09')&&<line x1={x(D1_POCKET_END_X)} x2={point('P09')[0]} y1="148" y2="148" stroke={c.rail} strokeWidth="2.8"/>}
+      {visible.has('P19')&&<path d={svgPath([point('P19'),[x(1280),206],[x(1328),206],point('P21')])} fill="none" stroke={c.rail} strokeWidth="2.8"/>}
+      {gap&&<g data-service-gap={gap.from+'-'+gap.to} aria-hidden="true" {...layers}>
+        {gap.tracks.map(t=><g key={t}>
+          <line x1={platformX(gap.from,t)} x2={platformX(gap.to,t)} y1={railY(t)} y2={railY(t)} stroke={c.paper} strokeWidth="5"/>
+          <line x1={platformX(gap.from,t)} x2={platformX(gap.to,t)} y1={railY(t)} y2={railY(t)} stroke={c.subtle} strokeWidth="3.5" strokeDasharray="4 5" strokeLinecap="round"/>
+        </g>)}
+
+      </g>}
+      {scene.routes.map(r=><g key={r.service.id} {...layers}>
+        {r.path?<><path d={svgPath(r.path.points)} stroke={c[r.color]} strokeWidth="4.8" strokeLinejoin="round" strokeLinecap="round" fill="none"/>{chevrons(r,avoid,c[r.color])}</>:
+          (r.service.spans||[]).map((s,i)=><line key={i} x1={x(s.start)} x2={x(s.end)} y1={railY(s.track)} y2={railY(s.track)} stroke={c[r.color]} strokeWidth="4" strokeDasharray="5 7"/>)}
+      </g>)}
+      {scene.breaks.map(v=><g key={v} {...layers}><text {...mono} x={v} y="150" fontSize="16" letterSpacing="2">···</text><title>Intermediate stations omitted in compact view</title></g>)}
+      {scene.stations.map(s=><g key={s} {...layers}>{[2,1].map(t=>{
+        const px=platformX(s,t),py=railY(t),by=t===2?45:249;
+        const coLocated=displayStationX(s,t)!==stationX(s,t);
+        const block=scene.outages.has(s+'-'+t);
+        const active=scene.routes.find(r=>r.service.spans?.some(span=>span.track===t&&span.start<=stationX(s,t)&&stationX(s,t)<=span.end));
+        return <g key={t} data-platform={s+'-'+t} data-out-of-service={block||undefined}>
+          <rect x={px-stationWidth/2} y={by-11} width={stationWidth} height="22" rx="6" fill={block?c.failBg:c.badge} stroke={block?'none':c.edge}/>
+          <rect x={px-stationWidth/2+1} y={by-10} width={stationWidth-2} height="20" rx="5" fill={'url(#'+glassId+')'}/>
+          <path d={'M'+(px-stationWidth/2+6)+' '+(by-9.4)+'h'+(stationWidth-12)} stroke="#fff" strokeOpacity=".45" strokeWidth=".8" strokeLinecap="round"/>
+          {block&&<rect className={studio?'l3-alert-pulse l3-platform-pulse':undefined} x={px-stationWidth/2} y={by-11} width={stationWidth} height="22" rx="6" fill="none" stroke={c.fail} strokeWidth="1" opacity={.32+.68*pulseStrength}/>}
+          <text {...label} x={px} y={by+4.5} fontSize={compactLabel?11.5:12.5} fontWeight="700">{s}</text>
+          <circle cx={px} cy={py} r={coLocated?5.7:4.2} fill={c.paper} stroke={block?c.rail:active?c[active.color]:c.rail} strokeWidth={coLocated?1.5:2.3}/>
+          {block&&<title>{s+' Track '+t+' Out of Service'}</title>}
+        </g>;
+      })}</g>)}
+      {scene.points.map(p=>{
+        const px=x(p.x),py=railY(p.track),selected=failed.has(p.id);
+        const neighbor=compactLabel&&scene.points.some(q=>q.track===p.track&&q.x<p.x&&px-x(q.x)<19);
+        const labelY=(p.track===1?py+22:py-13)+(neighbor?(p.track===1?9:-9):0);
+        return <g key={p.id} data-point={studio?p.id:undefined} role={onPointClick?'button':undefined} tabIndex={onPointClick?0:undefined}
+          className={'l3-point'+(selected?' is-failed':'')} aria-pressed={onPointClick?selected:undefined} aria-label={p.id+' '+(selected?'failed, remove failure':'mark point failed')+' at '+p.station}
+          onClick={onPointClick?()=>onPointClick(p.id):undefined}
+          onKeyDown={onPointClick?e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();onPointClick(p.id);}}:undefined}>
+          <title>{p.id+' · '+p.station+' · '+(selected?'Remove Failure':'Mark Point Failed')}</title>
+          {onPointClick&&<>
+            <circle className="l3-point-hit" cx={px} cy={py} r="12" fill="transparent"/>
+            {(showPoints||selected)&&<rect x={px-12} y={labelY-10} width="24" height="13" fill="transparent"/>}
+          </>}
+          {selected&&<circle className={studio?'l3-alert-pulse':undefined} cx={px} cy={py} r="12" fill="none" stroke={c.fail} strokeWidth="3" opacity={pulseStrength}/>}
+          <circle className="l3-point-ring" cx={px} cy={py} r="9" fill={selected?c.failBg:c.badge} stroke={selected?c.fail:c.route} strokeWidth="1.7" opacity={selected?1:0}/>
+          <circle cx={px} cy={py} r={selected?4.3:3.4} fill={selected?c.fail:activePoint.get(p.id)||c.rail} />
+          {(showPoints||selected)&&<text {...mono} x={px} y={labelY} className="l3-point-label" fontSize={compactLabel?9.5:10.5} fontWeight={selected?800:600} fill={selected?c.fail:c.subtle}>{p.id}</text>}
+        </g>;
+      })}
+    </g>
+  </svg>;
+}
+
+export function Train({pose,color,variant}) {
+  return <g transform={'translate('+pose.x+' '+pose.y+') rotate('+pose.angle+')'} aria-label={variant} pointerEvents="none">
+    <rect x="-12.5" y="-5.6" width="25" height="11.2" rx="4.4" fill={color} stroke="#fff" strokeWidth="1.4"/>
+    <path d="M-9 -3.8H8" stroke="#fff" strokeOpacity=".62" strokeWidth="1" strokeLinecap="round"/>
+    <path d="M-9 3.7H8" stroke="#102938" strokeOpacity=".32" strokeWidth="1" strokeLinecap="round"/>
+    {[-7.8,-2.1,3.6].map(x=><rect key={x} x={x} y="-2.7" width="3.7" height="5.4" rx=".9" fill="#eff7ff"/>)}
+    <circle cx="9.1" cy="0" r="1" fill="#fff5cc"/>
+  </g>;
+}
+
+export function MovingTrains({scene,colors,phase}) {
+  return <svg className="l3-moving" viewBox={'0 0 '+scene.width+' '+HEIGHT} xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+    {scene.routes.filter(r=>r.path).map(r=><Train key={r.service.id} pose={routePose(r,phase)} color={trainColor(r,colors)} variant={r.service.trainMovementNote?'DID '+r.service.mission+' Train Movement · '+r.service.label:r.service.label}/>)}
+  </svg>;
+}

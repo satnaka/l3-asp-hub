@@ -1,0 +1,109 @@
+.scene-library {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  color: var(--foreground);
+  background: var(--card, var(--background));
+  border: 1px solid var(--border);
+  border-radius: 1.4rem;
+}
+.scene-library-header {
+  flex: none;
+  padding: 12px;
+  border-bottom: 1px solid var(--border);
+}
+.scene-library-heading { padding: 0 4px; margin-bottom: 12px; }
+.scene-library-heading h2 { margin: 0; font-weight: 500; font-size: 14px; line-height: 20px; }
+.scene-library-heading p { margin: 2px 0 0; color: var(--muted-foreground); font-size: 10px; line-height: 15px; }
+.scene-library-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+}
+.scene-library .scene-library-action {
+  min-height: 40px;
+  width: 100%;
+  height: auto;
+  gap: 4px;
+  padding: 0 5px;
+  color: var(--muted-foreground);
+  background: color-mix(in srgb, var(--muted) 40%, transparent);
+  border: 1px solid var(--border);
+  border-radius: 9999px;
+  font-family: inherit;
+  font-size: 10px;
+  line-height: 15px;
+  font-weight: 500;
+}
+.scene-library .scene-library-action:hover { color: var(--foreground); background: var(--muted); }
+.scene-library-filters {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 4px;
+  margin: 12px;
+  padding: 4px;
+  background: var(--muted);
+  border-radius: 12px;
+}
+.scene-library .scene-library-filter {
+  height: auto;
+  min-height: 48px;
+  padding: 0 3px;
+  border-radius: 10px;
+  color: var(--muted-foreground);
+  background: transparent;
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 16px;
+}
+.scene-library .scene-library-filter[aria-pressed="true"] { color: var(--foreground); background: var(--card, var(--background)); }
+.scene-library .scene-library-filter:hover { color: var(--foreground); }
+.scene-library-scroll { min-height: 0; flex: 1; overflow-y: auto; padding: 12px; border-top: 1px solid var(--border); }
+.scene-library-list { display: grid; align-content: start; gap: 8px; list-style: none; padding: 0; margin: 0; }
+.scene-library .scene-library-card {
+  position: relative;
+  display: grid;
+  grid-template-columns: 76px minmax(0,1fr);
+  align-items: center;
+  justify-content: stretch;
+  width: 100%;
+  height: auto;
+  min-height: 70px;
+  padding: 6px;
+  gap: 12px;
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  background: transparent;
+  color: var(--foreground);
+  text-align: left;
+  white-space: normal;
+}
+.scene-library .scene-library-card[aria-pressed="true"] {
+  background: var(--foreground);
+  color: var(--card, var(--background));
+  border-color: color-mix(in srgb, var(--foreground) 20%, transparent);
+}
+.scene-library .scene-library-card:not([aria-pressed="true"]):hover { background: var(--muted); }
+.scene-library-hover { border-radius: 16px; background: var(--muted); }
+.scene-library-thumbnail {
+  display: block;
+  width: 76px;
+  height: 56px;
+  overflow: hidden;
+  border-radius: 10px;
+  color: var(--muted-foreground);
+  background: var(--muted);
+}
+.scene-mini-stations { fill: currentColor; font: 600 7px/1 ui-monospace, monospace; }
+.scene-mini-tracks { stroke: currentColor; stroke-width: 1.6; }
+.scene-mini-zone { fill: color-mix(in srgb, var(--primary) 16%, var(--muted)); stroke: var(--primary); stroke-width: .65; stroke-dasharray: 2 2; }
+.scene-mini-failure circle { fill: var(--red, #c14b41); }
+.scene-mini-failure path { stroke: var(--card); stroke-width: 1.2; stroke-linecap: round; }
+.scene-library-copy { display: block; min-width: 0; padding: 4px 4px 4px 0; }
+.scene-library-title { display: flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 500; line-height: 16px; }
+.scene-library-title svg { flex: none; }
+.scene-library-description { display: block; margin-top: 4px; color: var(--muted-foreground); font-size: 10px; font-weight: 400; line-height: 1.375; text-wrap: pretty; }
+.scene-library-card[aria-pressed="true"] .scene-library-description { color: color-mix(in srgb,var(--card, var(--background)) 68%,var(--foreground)); }
+.scene-library button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }

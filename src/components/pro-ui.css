@@ -1,0 +1,32 @@
+.studio-choice-form { background: transparent; border: none; max-width: none; padding: 0; }
+.studio-choice-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.2rem), 1fr)); gap: 6px; }
+.studio-choice-grid > * { margin: 0; }
+.studio-choice-grid .studio-choice {
+  align-items: center;
+  border: 1px solid var(--border, #d6e0e9);
+  border-radius: 8px; padding: 6px 9px; min-height: 36px; gap: 7px;
+  background: var(--card, var(--surface, transparent));
+}
+.studio-choice-grid .studio-choice:has(input:checked) {
+  border-color: var(--primary, #007c71);
+  background: color-mix(in srgb, var(--primary, #007c71) 10%, var(--card, transparent));
+}
+.studio-choice-grid .studio-choice:has(input:focus-visible) { outline: 2px solid var(--ring, #308d84); outline-offset: 1px; }
+.studio-choice-title { display: block; font-size: 13px; font-weight: 600; }
+.studio-choice-note { display: block; color: var(--muted-foreground, #64748b); font-size: 11px; font-weight: 400; }
+.studio-choice [inert] { margin-top: 0; }
+.studio-search-trigger { min-width: 12rem; justify-content: flex-start; }
+.studio-search-trigger > span:last-of-type { justify-content:flex-start; }
+.studio-search-trigger kbd { margin-left: auto; border: 1px solid var(--border,#d6e0e9); border-radius: 4px; padding: 1px 4px; font: 10px/1.4 ui-monospace, monospace; white-space: nowrap; }
+.studio-rail-item { width: 100%; gap: 10px; justify-content: flex-start; }
+.studio-choice-form fieldset { min-width: 0; }
+@media (max-width: 680px) {
+  .studio-search-trigger { min-width: 36px; padding: 0 8px; }
+  .studio-search-trigger .studio-search-caption, .studio-search-trigger kbd { display: none; }
+  .studio-search-trigger > span:last-of-type { justify-content:center; }
+}
+.studio-dialog-layer { position: fixed; inset: 0; }
+.studio-dialog-backdrop { background: rgb(18 31 40 / .42); backdrop-filter: blur(3px); }
+.studio-drawer-viewport { inset: 0; }
+.studio-drawer-viewport > div { justify-content: flex-end; align-items: stretch; }
+.studio-drawer-viewport .studio-dialog.drawer { margin: 0; max-height: 100dvh; height: 100dvh; border-radius: 16px 0 0 16px; }
