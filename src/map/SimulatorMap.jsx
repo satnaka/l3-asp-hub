@@ -1,6 +1,7 @@
 import React, { memo, useEffect, useId, useMemo, useRef, useState } from 'react';
-import { Check, ChevronDown, Download, ArrowLeftRight, Expand, Focus, LoaderCircle, Minimize2, Minus, Pause, Play, Plus } from 'lucide-react';
+import { ChevronDown, Download, ArrowLeftRight, Expand, Focus, LoaderCircle, Minimize2, Minus, Pause, Play, Plus } from 'lucide-react';
 import { ActionButton, Tip } from '../components/ProUI';
+import { useNotifications } from '../components/NotificationIsland';
 import { aspLabel, titleCase } from '../titleCase.js';
 import { buildScene, colorsFor, routePose } from './geometry.js';
 import { TrackDrawing, MovingTrains } from './TrackDrawing.jsx';
@@ -39,7 +40,8 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,result,onPointCl
   const [localView,setView]=useState('compact'),view=outerView||localView;
   const [playing,setPlaying]=useState(()=>!window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const [speed,setSpeed]=useState(1),[zoom,setZoom]=useState(1),[viewport,setViewport]=useState(900);
-  const [expanded,setExpanded]=useState(false),[menu,setMenu]=useState(false),[job,setJob]=useState(null),[message,setMessage]=useState('');
+  const [expanded,setExpanded]=useState(false),[menu,setMenu]=useState(false),[exporting,setExporting]=useState(false);
+  const {notify,beginExport,updateExport,endExport}=useNotifications();
   const scroll=useRef(null),dropdown=useRef(null),trigger=useRef(null),active=useRef(null),slider=useRef(null),clock=useRef(0),pan=useRef(null);
   const id=useId().replace(/:/g,''),c=colorsFor(theme);
   const fitOverview=view==='compact'&&window.matchMedia('(min-width:1024px)').matches;
@@ -52,7 +54,7 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,result,onPointCl
   const previousKey=useRef('');
   const signature=JSON.stringify([scenario,result.services.map(s=>[s.id,s.animation])]);
   useEffect(()=>{
-    if(previousKey.current!==signature){clock.current=0;active.current?.abort();setMenu(false);setMessage('');}
+    if(previousKey.current!==signature){clock.current=0;active.current?.abort();setMenu(false);}
     previousKey.current=signature;
   },[signature]);
   useEffect(()=>{
@@ -70,14 +72,22 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,result,onPointCl
   useEffect(()=>{if(!expanded)return;const before=document.body.style.overflow;document.body.style.overflow='hidden';return()=>{document.body.style.overflow=before;};},[expanded]);
   function changeView(v){setView(v);onViewChange?.(v);setZoom(1);if(scroll.current)scroll.current.scrollLeft=0;}
   async function download(v) {
-    active.current?.abort();setMenu(false);setMessage('');const ctrl=new AbortController();active.current=ctrl;
-    setJob({view:v,progress:0});
+    active.current?.abort();setMenu(false);
+    const ctrl=new AbortController();active.current=ctrl;
+    const label=v==='full'?'Full-Line GIF':'Compact GIF';
+    const clear=()=>endExport(ctrl);
+    ctrl.signal.addEventListener('abort',clear,{once:true});
+    setExporting(true);beginExport(ctrl,label);
     try{
       const {exportGif}=await import('./exportGif.jsx');
-      await exportGif({scenario,result,view:v,theme,signal:ctrl.signal,onProgress:p=>{if(!ctrl.signal.aborted)setJob({view:v,progress:p});}});
-      if(!ctrl.signal.aborted)setMessage((v==='full'?'Full-line':'Compact')+' GIF downloaded');
-    }catch(e){if(e.name!=='AbortError')setMessage('Could not export the GIF. Please retry.');}
-    finally{if(active.current===ctrl){active.current=null;setJob(null);}}
+      await exportGif({scenario,result,view:v,theme,signal:ctrl.signal,onProgress:p=>updateExport(ctrl,p)});
+      if(!ctrl.signal.aborted)notify(label+' downloaded');
+    }catch{
+      if(!ctrl.signal.aborted)notify('Could not export the GIF. Please retry.','error');
+    }finally{
+      ctrl.signal.removeEventListener('abort',clear);clear();
+      if(active.current===ctrl){active.current=null;setExporting(false);}
+    }
   }
   const clampZoom=n=>setZoom(Math.max(Math.min(.2,viewport/naturalWidth),Math.min(2.5,n)));
   const routeLegend=[];const known=new Set();
@@ -100,8 +110,7 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,result,onPointCl
   const originKeys=result.aspNumber===8?scene.areas.filter(a=>a.stations.includes('3D2')).map(a=>a.type.toUpperCase()+a.id):[];
   const proposal=result.shuttleProposal;
   const loopsWithTurnbacks=hasPattern?scene.routes.filter(({service:s,path})=>path&&s.kind==='loop'&&s.westPoints?.length&&s.eastPoints?.length):[];
-  const statusMessage=job?'Preparing '+(job.view==='full'?'full-line':'compact')+' GIF · '+Math.round(job.progress*100)+'%':
-    message||result.movementFeedback||unresolved.map(r=>(r.service.mission?'DID '+r.service.mission:r.service.label)+' · '+(r.animationReason||result.summary)).join(' ')||(!moving?result.summary:'');
+  const statusMessage=result.movementFeedback||unresolved.map(r=>(r.service.mission?'DID '+r.service.mission:r.service.label)+' · '+(r.animationReason||result.summary)).join(' ')||(!moving?result.summary:'');
   return <section className={'l3-map'+(expanded?' l3-map-expanded':'')} data-theme={theme}
     data-movement-preview={result.manualPreview || undefined} aria-label="Network Canvas">
     <div className="l3-map-header">
@@ -158,8 +167,8 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,result,onPointCl
         {(scenario.ra.length>0||scenario.tp.length>0)&&<span><i style={{background:c.strip}}/>Protection</span>}
       </div>{loopsWithTurnbacks.map(({service:s})=><p key={s.id} className="l3-turnbacks">{loopsWithTurnbacks.length>1&&'DID '+s.mission+' · '}{s.from} {s.westPoints.includes('P09')?'pocket':'turnback'} {s.westPoints.join(' → ')} · {s.to} turnback {s.eastPoints.join(' → ')}</p>)}</div>
       <div className="l3-export-wrap" ref={dropdown}>
-        <ActionButton ref={trigger} size="sm" variant="outline" className="l3-download" aria-expanded={menu} aria-controls={id+'-export'} aria-label="Download GIF" title={hasAnimation?'Download the complete animation':'This scenario has no train movement or animated alerts'} disabled={Boolean(job)||!hasAnimation} onClick={()=>setMenu(!menu)}>
-          {job?<LoaderCircle size={14} className="l3-spin"/>:<Download size={14}/>}<span>{job?Math.round(job.progress*100)+'%':'Download GIF'}</span><ChevronDown size={12}/>
+        <ActionButton ref={trigger} size="sm" variant="outline" className="l3-download" aria-expanded={menu} aria-controls={id+'-export'} aria-label="Download GIF" title={hasAnimation?'Download the complete animation':'This scenario has no train movement or animated alerts'} disabled={exporting||!hasAnimation} onClick={()=>setMenu(!menu)}>
+          {exporting?<LoaderCircle size={14} className="l3-spin"/>:<Download size={14}/>}<span>{exporting?'Exporting…':'Download GIF'}</span><ChevronDown size={12}/>
         </ActionButton>
         {menu&&<div className="l3-export-menu" id={id+'-export'} aria-label="Download Diagram">
           <small>Download Looping Animation</small>
@@ -167,7 +176,7 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,result,onPointCl
         </div>}
       </div>
     </div>
-    {statusMessage&&<div className="l3-feedback" aria-live="polite">{!job&&message&&<Check size={13}/>}<span>{statusMessage}</span>{job&&<button type="button" onClick={()=>active.current?.abort()}>Cancel</button>}</div>}
+    {statusMessage&&<div className="l3-feedback" aria-live="polite">{statusMessage}</div>}
     {proposal&&<div className="alt-preview">
       <span>{proposal.status==='candidate'?'Track 2 · 3D2 PF2 ↔ 3E3 PF2':('3E3 Track 2 proposal unavailable. '+proposal.reason)}</span>
       {proposal.status==='candidate'&&<ActionButton size="sm" variant="ghost" onClick={()=>onPreview(proposal.service)}>Review 3E3 Proposal</ActionButton>}

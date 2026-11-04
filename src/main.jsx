@@ -1,8 +1,9 @@
 import React,{useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import {Activity,Bookmark,BookOpen,Check,CircleDot,CircleHelp,Layers3,MonitorPlay,Route,Save,ShieldCheck,SlidersHorizontal} from 'lucide-react';
+import {Activity,Bookmark,BookOpen,CircleDot,CircleHelp,Layers3,MonitorPlay,Route,Save,ShieldCheck,SlidersHorizontal} from 'lucide-react';
 import {ActionButton,ScenarioMetrics,TipProvider} from './components/ProUI';
 import {StudioHeader} from './components/StudioHeader';
+import {NotificationProvider,useNotifications} from './components/NotificationIsland';
 import {SceneLibrary} from './components/SceneLibrary';
 import {ScenarioInspector} from './components/ScenarioInspector';
 import {STATIONS,POINTS,PLANS,MISSIONS,PRESETS,emptyScenario,evaluate} from './domain/engine';
@@ -80,8 +81,8 @@ function Shell(){
    canvas.querySelector('[data-inspector-preview]')?.removeAttribute('data-inspector-preview');
    if(id)canvas.querySelector('[data-point="'+CSS.escape(id)+'"]')?.setAttribute('data-inspector-preview','');
  },[]);
- const [drawer,setDrawer]=useState(null),[modal,setModal]=useState(null),[saved,setSaved]=useState(()=>{const a=read('saved',[]);return Array.isArray(a)?a.filter(i=>i?.id&&typeof i.name==='string').map(i=>({...i,scenario:validScenario(i.scenario)})):[];}),[name,setName]=useState(''),[toast,setToast]=useState(''),[catalog,setCatalog]=useState({key:0,q:'',detail:null});
- const noticeRef=useRef(0);const notify=(str)=>{setToast(str);clearTimeout(noticeRef.current);noticeRef.current=setTimeout(()=>setToast(''),2600);};
+ const [drawer,setDrawer]=useState(null),[modal,setModal]=useState(null),[saved,setSaved]=useState(()=>{const a=read('saved',[]);return Array.isArray(a)?a.filter(i=>i?.id&&typeof i.name==='string').map(i=>({...i,scenario:validScenario(i.scenario)})):[];}),[name,setName]=useState(''),[catalog,setCatalog]=useState({key:0,q:'',detail:null});
+ const {notify}=useNotifications();
  useEffect(()=>{function updatePage(){setPage(defaultPage());setDrawer(null);setModal(null);}window.addEventListener('hashchange',updatePage);return()=>window.removeEventListener('hashchange',updatePage);},[]);
  useEffect(()=>{write('current',scenario);},[scenario]);useEffect(()=>{document.documentElement.dataset.theme=theme;document.documentElement.classList.toggle('dark',theme==='dark');document.documentElement.style.colorScheme=theme;write('appearance',appearance);document.querySelector('meta[name=theme-color]')?.setAttribute('content',theme==='dark'?'#000000':'#fff');},[theme,appearance]);
  const result=useMemo(()=>evaluate(scenario),[scenario]);const set=v=>{clearPresetLink();setPreview(null);setScenario(prev=>validScenario(typeof v==='function'?v(prev):v));};
@@ -104,7 +105,7 @@ function Shell(){
  function openPlan(id){go('plans',{detail:PLANS.find(p=>p.id===id)});}
  function loadPlan(id){set({...emptyScenario(),plan:id});go('simulator');notify('Loaded ASP '+String(id).padStart(2,'0'));}
  function saveDialog(){setName(titleCase(preset?.label||selectedPlan?.title||'Custom scenario'));setModal('save');}
- function save(e){e.preventDefault();if(!name.trim())return;const entry={id:crypto.randomUUID(),name:name.trim(),when:Date.now(),scenario:validScenario(scenario)};const next=[entry,...saved];if(write('saved',next)){setSaved(next);setModal(null);notify('Scenario saved in this browser');}else notify('Browser storage is unavailable');}
+ function save(e){e.preventDefault();if(!name.trim())return;const entry={id:crypto.randomUUID(),name:name.trim(),when:Date.now(),scenario:validScenario(scenario)};const next=[entry,...saved];if(write('saved',next)){setSaved(next);setModal(null);notify('Scenario saved in this browser');}else notify('Browser storage is unavailable','error');}
  const assessmentAction={id:'assessment',label:'Service Assessment',icon:BookOpen,group:'Workspace',onSelect:()=>setModal('assessment')};
  const actions=[...(page==='simulator'?[assessmentAction]:[]),{id:'guide',label:'Workspace Guide',icon:CircleHelp,group:'Help',onSelect:()=>setModal('guide')},...pages.map(([id,label,icon])=>({id,label,icon,group:'Workspace',onSelect:()=>go(id)})),...PRESETS.map(p=>({id:'preset-'+p.id,label:titleCase(p.label),icon:SlidersHorizontal,group:'Load Scenario',onSelect:()=>loadPreset(p.id)})),...POINTS.map(p=>({id:'point-'+p.id,label:p.id+' · '+p.station,description:'Toggle point failure',group:'Points',icon:CircleDot,onSelect:()=>{go('simulator');togglePoint(p.id);}})),...PLANS.map(p=>({id:'plan-'+p.id,label:'ASP '+String(p.id).padStart(2,'0')+' · '+titleCase(p.title),group:'Plans',keywords:[p.failure],icon:BookOpen,onSelect:()=>openPlan(p.id)})),...MISSIONS.map(m=>({id:'mission-'+m.id,label:'DID '+m.id,description:m.description,group:'Missions',icon:Route,onSelect:()=>go('missions',{detail:m})}))];
  const proposal=result.shuttleProposal;
@@ -134,14 +135,13 @@ function Shell(){
          includeSuggested={scenario.includeSuggested} onIncludeSuggestedChange={value=>set(s=>({...s,includeSuggested:value}))}
          scenario={scenario} update={set} resultTitle={result.title} onPreviewPoint={previewPoint} onShowCanvas={()=>setMobilePane('canvas')}/>
      </div>
-   </>:<main className="reference-page" id="content" tabIndex={-1}>{page==='saved'?<Saved items={saved} onCreate={fresh} onLoad={v=>{set(v.scenario);go('simulator');notify('Loaded '+v.name);}} onDelete={id=>{const next=saved.filter(i=>i.id!==id);if(write('saved',next))setSaved(next);else notify('Browser storage is unavailable');}}/>:<Catalog key={page+'-'+catalog.key} page={page} initialQuery={catalog.q} openDetail={catalog.detail} loadPlan={loadPlan} addArea={addArea}/>}</main>}
+   </>:<main className="reference-page" id="content" tabIndex={-1}>{page==='saved'?<Saved items={saved} onCreate={fresh} onLoad={v=>{set(v.scenario);go('simulator');notify('Loaded '+v.name);}} onDelete={id=>{const next=saved.filter(i=>i.id!==id);if(write('saved',next))setSaved(next);else notify('Browser storage is unavailable','error');}}/>:<Catalog key={page+'-'+catalog.key} page={page} initialQuery={catalog.q} openDetail={catalog.detail} loadPlan={loadPlan} addArea={addArea}/>}</main>}
  </div>
  {modal==='assessment'&&<Dialog title="Service assessment" eyebrow={scenarioName} close={()=>setModal(null)} wide><ResultPanel result={result} onPreview={previewMission} edit={tab=>{setModal(null);setDrawer(tab);}} openPlan={openPlan} compareD1={()=>{set(s=>({...s,plan:8}));go('simulator');}}/></Dialog>}
  {drawer&&<Controls scenario={scenario} update={set} initial={drawer} close={()=>setDrawer(null)}/>}
  {modal==='save'&&<Dialog title="Save Scenario" eyebrow="WORKSPACE" close={()=>setModal(null)}><form onSubmit={save} className="dialog-body"><label className="form-field">Scenario Name<input autoFocus required maxLength={90} value={name} onChange={e=>setName(e.target.value)} placeholder="Name this scenario"/></label><ScenarioMetrics className="save-metrics" title="Configuration" metrics={[{id:'points',label:'Failed Points',value:scenario.failedPoints.length},{id:'ra',label:'RA Keys',value:scenario.ra.length},{id:'tp',label:'TP Keys',value:scenario.tp.length}]}/><p className="subcopy">Stored on this browser and device.</p><div className="form-actions"><button type="button" className="plain-button" onClick={()=>setModal(null)}>Cancel</button><ActionButton type="submit" disabled={!name.trim()}><Save size={15}/>Save Scenario</ActionButton></div></form></Dialog>}
  {modal==='guide'&&<Dialog title="Workspace Guide" eyebrow="LINE 3 STUDIO" close={()=>setModal(null)}><div className="dialog-body fields"><Guide n="1" title="Choose the disruption" copy="Click a point on the diagram, or use the inspector to select failures, RA and TP Keys, and station track blockages."/><Guide n="2" title="Inspect the movement" copy="Switch between compact and full line. Use workspace search to open Service Assessment for the suggested service, excluded missions and source evidence."/><Guide n="3" title="Keep or share the scenario" copy="Save a scenario in this browser. Choose Download GIF, then Compact GIF or Full-Line GIF to save a looping animation. You can export while the simulator is paused."/><a className="plain-button" href="https://www.figma.com/design/dJa68U9xtT9cvDHYftLB9N/ASP-Plan-01?node-id=107-588" target="_blank" rel="noreferrer">Open the Animated Figma Design</a><p className="notice">Possession limits, stopping clearances and mission availability require operational confirmation.</p></div></Dialog>}
- {toast&&<div className="toast" role="status"><Check size={15}/>{toast}</div>}
  </TipProvider>;
 }
 function Guide({n,title,copy}){return <div className="guide"><b>{n}</b><div><h3>{titleCase(title)}</h3><p>{copy}</p></div></div>;}
-createRoot(document.getElementById('root')).render(<Shell/>);
+createRoot(document.getElementById('root')).render(<NotificationProvider><Shell/></NotificationProvider>);

@@ -71,7 +71,6 @@
 .l3-export-menu button:hover {background:var(--map-soft)}
 .l3-export-menu em {display:block;font-size:10px;color:var(--map-muted);font-weight:400;font-style:normal}
 .l3-feedback {justify-content:center;gap:7px;flex-shrink:0;padding:6px 12px;border-top:1px solid var(--map-border);font-size:10px;line-height:1.35;text-align:center;color:var(--map-muted)}
-.l3-feedback button {border:0;background:none;color:inherit;font:inherit;text-decoration:underline}
 .l3-spin {animation:l3-turn 1s linear infinite}
 @keyframes l3-turn {to{transform:rotate(360deg)}}
 .l3-map.l3-map-expanded {position:fixed;inset:12px;z-index:120;min-height:0;height:auto;box-shadow:0 0 0 18px #111a}
