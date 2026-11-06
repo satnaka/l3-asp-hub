@@ -175,6 +175,39 @@ test('DID 1616 is resolved across its plans while DID 1611 and ASP 13 are restor
   assert.equal(missionClarifications[1611],undefined);
 });
 
+test('DID 1620 loops from 3J1 PF2 through P22/P27 and the 3K1 rear crossover', () => {
+  const spec={kind:'mission',mission:1620};
+  const {service}=evaluateMovement(spec);
+  assert.equal(service.label,'3J1 PF2 ↔ 3K1 PF2');
+  assert.deepEqual([service.fromTrack,service.toTrack],[2,2]);
+  assert.deepEqual(service.waypoints.filter(v=>v.point).map(v=>v.point),['P22','P27','P31','P26']);
+  assert.deepEqual(service.waypoints[0],{station:'3J1',x:stationX('3J1',2),track:2});
+  assert.deepEqual(service.waypoints[0],service.waypoints.at(-1));
+  assert.ok(service.waypoints.some(v=>v.station==='3K1'&&v.track===2));
+  for(const view of ['compact','full']){
+    const {routes:[route]}=buildScene({}, {services:[service]},view);
+    assert.equal(route.path.points[0][1],railY(2));
+    assert.deepEqual(route.path.points[0],route.path.points.at(-1));
+    const samples=Array.from({length:400},(_,i)=>routePose(route,i/400));
+    assert.ok(samples.some((v,i)=>i&&v.y===railY(1)&&samples[i-1].y===v.y&&v.x>samples[i-1].x));
+    assert.ok(samples.some((v,i)=>i&&v.y===railY(2)&&samples[i-1].y===v.y&&v.x<samples[i-1].x));
+  }
+  for(const point of service.points)assert.equal(evaluateMovement(spec,{failedPoints:[point]}).service,null);
+  for(const scenario of [{ra:[15]},{tp:[15]},{ra:[16]},{tp:[16]},{ra:[17]},{tp:[17]},
+    {blockedTracks:[{station:'3J1',track:2}]},{blockedTracks:[{station:'3K1',track:2}]}]){
+    assert.equal(evaluateMovement(spec,scenario).service,null);
+  }
+  for(const scenario of [{failedPoints:['P20','P25']},{ra:[14]},
+    {blockedTracks:[{station:'3J1',track:1}]}])assert.ok(evaluateMovement(spec,scenario).service);
+  assert.deepEqual(missionForPlan(1619).eastPoints,['P29','P24']);
+  assert.deepEqual(missionForPlan(1539).westPoints,['P02','P01']);
+  const original=MISSIONS.find(m=>m.id===1620);
+  assert.equal(original.row,109);
+  assert.equal(original.description,'3J1 PL2 TO 3K1 PL2 VIA 3K1 REAR CROSSOVER');
+  assert.match(missionDescription(original),/P22 → P27.*P31 → P26/);
+  assert.ok(service.geometrySources.includes(missionClarifications[1620].source));
+});
+
 test('clarified mission wording preserves raw source records and other missions', () => {
   const original=MISSIONS.find(record=>record.id===1616);
   assert.match(original.description,/3F1 PL2.*FRONT CROSSOVER/);

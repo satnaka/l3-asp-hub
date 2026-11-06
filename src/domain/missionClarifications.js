@@ -28,6 +28,13 @@ export const missionClarifications = {
     note: 'Depart 3F1 Track 2 via P16 → P17 onto Track 1. Continue to 3K1, cross P31 → P26 onto Track 2, and return to 3F1 Track 2. Repeat the loop.',
     sourceDifference: 'The user confirmed DID 1616, correcting an earlier reference to DID 1611. P16/P17 agrees with ASP 12, page 15, and supersedes the P14/P15 pair printed for DID 1616 in ASP 07 and ASP 11. The original source records and DID 1611 are unchanged.',
   },
+  1620: {
+    label: '3J1 PF2 ↔ 3K1 PF2',
+    description: '3J1 PF2 ↔ 3K1 PF2 · P22 → P27 at 3J1 · P31 → P26 at 3K1',
+    source: 'User training · DID 1620 · 6 November 2026',
+    note: 'Start at 3J1 PF2, use P22 → P27 to reach Track 1, continue to 3K1 and cross P31 → P26 onto Track 2. Return through 3K1 PF2 to 3J1 PF2 and repeat the loop.',
+    sourceDifference: 'Workbook row 109 names 3J1 PL2 to 3K1 PL2 via the 3K1 rear crossover but omits the 3J1 point pair. The user confirms P22/P27 at 3J1 and P31/P26 at 3K1. Preserve the original workbook; DID 1619 remains the separate P29/P24 variant.',
+  },
 };
 
 export const missionDescription = record => missionClarifications[record.id]?.description ?? record.description;

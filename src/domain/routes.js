@@ -37,7 +37,7 @@ const specs=[
   [1592,'E2','J1E'],[1593,'E2','K1F'],[1594,'E2','K1R'],[1595,'E2viaE3','K1F'],
   [1596,'E2viaE3','K1R'],[1598,'E3','J1W'],
   [1605,'E3','K1F'],[1606,'E3','K1R'],[1608,'F1W','J1W'],
-  [1609,'F1W','J1E'],[1610,'F1W','K1F'],[1616,'F1E','K1R'],[1619,'J1E','K1F'],
+  [1609,'F1W','J1E'],[1610,'F1W','K1F'],[1616,'F1E','K1R'],[1619,'J1E','K1F'],[1620,'J1E','K1R'],
 ];
 // Evidence is directional: published east-end 3G1 point wording conflicts
 // with the drawing. The user has resolved the eastern pair for DIDs 1568/1569.

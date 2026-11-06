@@ -58,7 +58,6 @@ export const unresolvedMission={
   1615:'The west-end 3F1 front crossover has differing point pairs in the plan sources.',
   1617:'Confirm which 3J1 start and crossover path applies to the PL1 departure.',
   1618:'The 3J1 rear crossover needs confirmation for the PL2 departure.',
-  1620:'The 3J1 crossover is unspecified.',
 };
 const affected=(selection,id)=>selection.ra.includes(id)||selection.tp.includes(id);
 function normalize(input) {
