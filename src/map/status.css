@@ -9,6 +9,18 @@
 .l3-map .l3-point:focus-visible {outline:none}
 .l3-map .l3-point:focus-visible .l3-point-ring {stroke:var(--ring,#318cff);stroke-width:2.5}
 
+.l3-station-button {cursor:pointer;outline:none}
+.l3-station-hover {pointer-events:none}
+.l3-station-button:focus-visible .l3-station-hover {opacity:.8;animation:l3-station-preview 2.4s ease-in-out infinite}
+@media (hover:hover) {
+  .l3-station-button:hover .l3-station-hover {opacity:.8;animation:l3-station-preview 2.4s ease-in-out infinite}
+}
+@keyframes l3-station-preview {0%,100% {opacity:.3} 50% {opacity:.85}}
+@media (prefers-reduced-motion:reduce) {
+  .l3-station-button:hover .l3-station-hover,
+  .l3-station-button:focus-visible .l3-station-hover {animation:none;opacity:.7}
+}
+
 .l3-point[data-inspector-preview] .l3-point-ring {
   fill:var(--red-soft);
   stroke:var(--red);

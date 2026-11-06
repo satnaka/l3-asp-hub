@@ -35,8 +35,8 @@ function Playback({scene,colors,playing,speed,slider,clock}) {
   return <div ref={wrap} className="l3-motion-layer"><MovingTrains scene={scene} colors={colors} phase={clock.current}/></div>;
 }
 
-export function SimulatorMap({scenario,scenarioKey,timerSession,result,onPointClick,onPoint,theme='light',view:outerView,onViewChange,scenarioName,
-  independentPreview,previewOffer,onPreview,onReturn,missionGlance}) {
+export function SimulatorMap({scenario,scenarioKey,timerSession,result,onPointClick,onPoint,onStationClick,theme='light',view:outerView,onViewChange,scenarioName,
+  independentPreview,previewOffer,onPreview,onReturn,missionGlance,areaPreview}) {
   const [localView,setView]=useState('compact'),view=outerView||localView;
   const [playing,setPlaying]=useState(()=>!window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const [speed,setSpeed]=useState(1),[zoom,setZoom]=useState(1);
@@ -49,8 +49,8 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,result,onPointCl
   const scene=useMemo(()=>{
     const peek=missionGlance?.service;
     const drawing=peek?{...result,services:[...result.services,{...peek,id:'glance-'+peek.id,glance:true}]}:result;
-    return buildScene(scenario,drawing,view,viewport,fitOverview);
-  },[scenario,result,missionGlance,view,viewport,fitOverview]);
+    return buildScene(scenario,drawing,view,viewport,fitOverview,areaPreview);
+  },[scenario,result,missionGlance,areaPreview,view,viewport,fitOverview]);
   const committedRoutes=scene.routes.filter(r=>!r.service.glance);
   const moving=committedRoutes.some(r=>r.path);
   const hasAnimation=moving||scene.alerts.length>0;
@@ -64,13 +64,14 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,result,onPointCl
   const glanceRoute=scene.routes.find(r=>r.service.glance&&r.path);
   const glanceXs=glanceRoute?.path.points.map(point=>point[0]);
   const glanceCenter=glanceXs?(Math.min(...glanceXs)+Math.max(...glanceXs))/2:null;
+  const previewCenter=scene.areaPreview?(scene.x(scene.areaPreview.start)+scene.x(scene.areaPreview.end))/2:glanceCenter;
   useEffect(()=>{
     const el=scroll.current;if(!el)return;
-    if(glanceCenter!==null){
+    if(previewCenter!==null){
       if(!beforeGlance.current)beforeGlance.current={left:el.scrollLeft,top:el.scrollTop};
-      el.scrollTo({left:Math.max(0,glanceCenter*width/scene.width-el.clientWidth/2)});
+      el.scrollTo({left:Math.max(0,previewCenter*width/scene.width-el.clientWidth/2)});
     }else if(beforeGlance.current){el.scrollTo(beforeGlance.current);beforeGlance.current=null;}
-  },[glanceCenter,width,scene.width,viewport]);
+  },[previewCenter,width,scene.width,viewport]);
   const previousKey=useRef('');
   const signature=JSON.stringify([scenario,result.services.map(s=>[s.id,s.animation])]);
   useEffect(()=>{
@@ -156,7 +157,7 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,result,onPointCl
         </div>
         <div className="l3-scroll" ref={scroll} aria-label="Scrollable Track Map" tabIndex="0"
           onPointerDown={e=>{
-            if(!e.target.closest('.l3-point')&&e.button===0&&e.pointerType!=='touch'){
+            if(!e.target.closest('.l3-point, .l3-station-button')&&e.button===0&&e.pointerType!=='touch'){
               const el=e.currentTarget;
               pan.current={start:e.clientX,y:e.clientY,left:el.scrollLeft,top:el.scrollTop,scale:el.getBoundingClientRect().width/el.offsetWidth};
               el.setPointerCapture(e.pointerId);
@@ -165,7 +166,7 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,result,onPointCl
           onPointerMove={e=>{if(pan.current){const p=pan.current;scroll.current.scrollLeft=p.left+(p.start-e.clientX)/p.scale;scroll.current.scrollTop=p.top+(p.y-e.clientY)/p.scale;}}}
           onPointerUp={()=>{pan.current=null;}} onPointerCancel={()=>{pan.current=null;}}>
           <div className="l3-artboard" style={{width}}>
-            <Base scene={scene} colors={c} studio onPointClick={onPointClick||onPoint}/>
+            <Base scene={scene} colors={c} studio onPointClick={onPointClick||onPoint} onStationClick={onStationClick}/>
             <Playback scene={scene} colors={c} playing={playing&&moving} speed={speed} slider={slider} clock={clock}/>
           </div>
         </div>

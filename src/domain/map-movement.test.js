@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { evaluate, PLANS, POINTS } from './engine.js';
-import { STATIONS, stationX } from './network.js';
+import { AREAS, STATIONS, stationX } from './network.js';
 import { loops } from './routes.js';
 import { Gif } from '../map/gif.js';
 import { buildScene, displayStationX, railY, trainPose } from '../map/geometry.js';
@@ -102,6 +102,25 @@ test('only unavailable platforms and failed points receive alert halos on the tw
   assert.equal(buildScene({plan:23},evaluate({plan:23}),'full').outages.size,44);
 });
 
+
+test('RA and TP previews retain exact family bounds without activating protections or changing services',()=>{
+  const scenario={failedPoints:[],ra:[],tp:[],blockedTracks:[]};
+  const result=evaluate(scenario),before=JSON.stringify({scenario,result});
+  for(const type of ['ra','tp'])for(const area of AREAS[type])for(const mode of ['compact','full']){
+    const scene=buildScene(scenario,result,mode,532,true,{type,id:area.id});
+    assert.deepEqual([scene.areaPreview.type,scene.areaPreview.id,scene.areaPreview.start,scene.areaPreview.end],
+      [type,area.id,area.start,area.end]);
+    assert.ok(scene.visible(area.start)&&scene.visible(area.end));
+    assert.ok(scene.x(area.end)>scene.x(area.start));
+    assert.deepEqual(scene.areas,[]);
+    assert.equal(scene.outages.size,0);
+    assert.deepEqual(scene.alerts,[]);
+    assert.deepEqual(scene.routes.map(route=>route.service),result.services);
+  }
+  assert.equal(JSON.stringify({scenario,result}),before);
+  assert.equal(buildScene(scenario,result).areaPreview,null);
+  assert.equal(buildScene(scenario,result,'compact',532,true,{type:'ra',id:99}).areaPreview,null);
+});
 
 test('platform display anchors preserve pocket coincidence and the requested station alignment',()=>{
   const aligned=[];

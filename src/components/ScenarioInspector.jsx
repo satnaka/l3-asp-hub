@@ -84,7 +84,7 @@ function useChoiceCapacity(space, tabKey, count) {
   return capacity;
 }
 
-export function ScenarioInspector({ scenario, update, resultTitle, onShowCanvas, onPreviewPoint,
+export function ScenarioInspector({ scenario, update, resultTitle, onShowCanvas, onPreviewPoint, onPreviewArea,
   movements = [], onAddMovement, onAddMovements, onRemoveMovement, includeSuggested, onIncludeSuggestedChange,
   missionGlance, onPreviewMission }) {
   const [missionOpen,setMissionOpen]=useState(false);
@@ -110,7 +110,14 @@ export function ScenarioInspector({ scenario, update, resultTitle, onShowCanvas,
   const currentPage = Math.min(page, pageCount - 1);
   const items = pageCount === 1 ? choices : choices.slice(currentPage * capacity, (currentPage + 1) * capacity);
 
-  useEffect(() => () => onPreviewPoint?.(null), [tabKey, filter, currentPage, capacity, onPreviewPoint]);
+  useEffect(() => () => {onPreviewPoint?.(null);onPreviewArea?.(null);},
+    [tabKey, filter, currentPage, capacity, missionOpen, onPreviewPoint, onPreviewArea]);
+
+  function previewCard(card) {
+    onPreviewPoint?.(card.point?card.id:null);
+    onPreviewArea?.(tabKey==='ra'||tabKey==='tp'?{type:tabKey,id:card.id}:null);
+  }
+  function clearPreview(){onPreviewPoint?.(null);onPreviewArea?.(null);}
 
   function changeTab(index) {
     setTabKey(tabs[index].key);
@@ -196,10 +203,10 @@ export function ScenarioInspector({ scenario, update, resultTitle, onShowCanvas,
               <Tip key={card.id} label={card.label}>
                 <ActionButton variant="ghost" size="sm" className="si-choice" pressScale={0.97}
                   aria-label={card.label} aria-pressed={selectedIds.has(card.id)} onClick={() => toggle(card)}
-                  onPointerEnter={e => { if (card.point && e.pointerType !== 'touch') onPreviewPoint?.(card.id); }}
-                  onPointerLeave={e => { if (card.point && !e.currentTarget.matches(':focus-visible')) onPreviewPoint?.(null); }}
-                  onFocus={e => { if (card.point && e.currentTarget.matches(':focus-visible')) onPreviewPoint?.(card.id); }}
-                  onBlur={() => { if (card.point) onPreviewPoint?.(null); }}>
+                  onPointerEnter={e => { if (e.pointerType !== 'touch') previewCard(card); }}
+                  onPointerLeave={e => { if (!e.currentTarget.matches(':focus-visible')) clearPreview(); }}
+                  onFocus={e => { if (e.currentTarget.matches(':focus-visible')) previewCard(card); }}
+                  onBlur={clearPreview}>
                   <span className="si-choice-title"><ConditionIcon group={tab} point={card.point}/>{card.title}</span>
                   <span className="si-choice-caption">{card.caption}</span>
                   {selectedIds.has(card.id) && <Check className="si-choice-check" size={9} strokeWidth={3} aria-hidden="true"/>}

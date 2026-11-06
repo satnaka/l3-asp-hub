@@ -26,11 +26,12 @@ function chevrons(route, avoid, color) {
   return list;
 }
 
-export function TrackDrawing({scene,colors:c,onPointClick,showPoints=true,exportLabel,studio=false,pulseStrength=0}) {
+export function TrackDrawing({scene,colors:c,onPointClick,onStationClick,showPoints=true,exportLabel,studio=false,pulseStrength=0}) {
   const {x,scenario}=scene;
   const compactLabel=studio&&scene.condensed;
   const stationWidth=compactLabel?32:42;
   const failed=new Set(scenario.failedPoints||[]);
+  const selectedPlatforms=new Set((scenario.blockedTracks||[]).map(b=>b.station+'-'+b.track));
   const platformX=(s,t)=>x(displayStationX(s,t));
   const badgeX=(s,t)=>x(stationLabelX(s,t));
   const point=(id)=>[x(pointById[id].x),railY(pointById[id].track)];
@@ -44,8 +45,10 @@ export function TrackDrawing({scene,colors:c,onPointClick,showPoints=true,export
   const mono={fontFamily:'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',textAnchor:'middle',fill:c.subtle};
   const layers={pointerEvents:'none'};
   const head=exportLabel?.height||0;
+  const preview=scene.areaPreview;
+  const previewColor=preview?.type==='ra'?c.fail:c.amber;
   return <svg className="l3-svg" xmlns="http://www.w3.org/2000/svg" width={scene.width} height={HEIGHT+head}
-    viewBox={'0 0 '+scene.width+' '+(HEIGHT+head)} aria-label="Line 3 interactive track diagram. Track 2 above Track 1. Select a numbered point to toggle a failure.">
+    viewBox={'0 0 '+scene.width+' '+(HEIGHT+head)} aria-label="Line 3 interactive track diagram. Track 2 above Track 1. Select a point to toggle a failure or a station box to toggle its track blockage.">
     {!studio&&<rect width="100%" height="100%" fill={c.paper}/>}
     {exportLabel&&<g fontFamily={label.fontFamily}>
       <text x="20" y="23" fontSize="14" fontWeight="700" fill={c.ink}>{exportLabel.title}</text>
@@ -58,6 +61,11 @@ export function TrackDrawing({scene,colors:c,onPointClick,showPoints=true,export
         <path d={svgPath(a.type==='ra'?[[x(a.start),21],[x(a.start),18],[x(a.end),18],[x(a.end),21]]:[[x(a.start),263],[x(a.start),266],[x(a.end),266],[x(a.end),263]])} fill="none" stroke={c.protected} strokeWidth="1" opacity=".65"/>
         <text {...mono} x={(x(a.start)+x(a.end))/2} y={a.type==='ra'?13:281} fontSize="10" fontWeight="700" fill={c.protected}>{a.type.toUpperCase()}{a.id}</text>
       </g>)}
+      {preview&&<g {...layers} data-area-preview={preview.type.toUpperCase()+preview.id} role="img" aria-label={preview.type.toUpperCase()+preview.id+' Coverage Preview'}>
+        <rect x={x(preview.start)} y="18" width={Math.max(1,x(preview.end)-x(preview.start))} height="250" rx="5" fill={previewColor} fillOpacity=".06" stroke={previewColor} strokeWidth="1.2" strokeDasharray="6 4"/>
+        {!scene.areas.some(area=>area.type===preview.type&&area.id===preview.id)&&<text {...mono} x={(x(preview.start)+x(preview.end))/2} y={preview.type==='ra'?13:281} fontSize="10" fontWeight="700" fill={previewColor}>{preview.type.toUpperCase()+preview.id}</text>}
+        <title>Coverage Preview · Click the Key to Activate</title>
+      </g>}
       {scene.stations.map(s=><g key={s} {...layers}>
         <line x1={badgeX(s,2)} y1="58" x2={platformX(s,2)} y2={railY(2)-5} stroke={c.edge} strokeDasharray="2 4"/>
         <line x1={platformX(s,1)} y1={railY(1)+5} x2={badgeX(s,1)} y2="238" stroke={c.edge} strokeDasharray="2 4"/>
@@ -84,11 +92,25 @@ export function TrackDrawing({scene,colors:c,onPointClick,showPoints=true,export
       {scene.stations.map(s=><g key={s} {...layers}>{[2,1].map(t=>{
         const px=platformX(s,t),bx=badgeX(s,t),py=railY(t),by=t===2?45:249;
         const block=scene.outages.has(s+'-'+t);
+        const selected=selectedPlatforms.has(s+'-'+t);
         const active=scene.routes.find(r=>r.service.spans?.some(span=>span.track===t&&span.start<=stationX(s,t)&&stationX(s,t)<=span.end));
         return <g key={t} data-platform={s+'-'+t} data-out-of-service={block||undefined}>
-          <rect x={bx-stationWidth/2} y={by-11} width={stationWidth} height="22" rx="6" fill={block?c.failBg:c.badge} stroke={block?'none':c.edge}/>
-          {block&&<rect className={studio?'l3-alert-pulse l3-platform-pulse':undefined} x={bx-stationWidth/2} y={by-11} width={stationWidth} height="22" rx="6" fill="none" stroke={c.fail} strokeWidth="1" opacity={.32+.68*pulseStrength}/>}
-          <text {...label} x={bx} y={by+4.5} fontSize={compactLabel?11.5:12.5} fontWeight="700">{s}</text>
+          <g className={onStationClick?'l3-station-button':undefined} role={onStationClick?'button':undefined}
+            tabIndex={onStationClick?0:undefined} style={onStationClick?{pointerEvents:'all'}:undefined}
+            aria-label={onStationClick?s+' Track '+t+', '+(selected?'Remove Track Blockage':'Block Track'):undefined}
+            aria-pressed={onStationClick?selected:undefined}
+            aria-description={onStationClick&&block&&!selected?'Out of service under the current scenario.':undefined}
+            onClick={onStationClick?()=>onStationClick(s,t):undefined}
+            onKeyDown={onStationClick?event=>{
+              if(event.key===' '||event.key==='Enter'){
+                event.preventDefault();if(!event.repeat)onStationClick(s,t);
+              }
+            }:undefined}>
+            <rect x={bx-stationWidth/2} y={by-11} width={stationWidth} height="22" rx="6" fill={block?c.failBg:c.badge} stroke={block?'none':c.edge}/>
+            {block&&<rect className={studio?'l3-alert-pulse l3-platform-pulse':undefined} x={bx-stationWidth/2} y={by-11} width={stationWidth} height="22" rx="6" fill="none" stroke={c.fail} strokeWidth="1" opacity={.32+.68*pulseStrength}/>}
+            {onStationClick&&<rect className="l3-station-hover" x={bx-stationWidth/2} y={by-11} width={stationWidth} height="22" rx="6" fill={c.failBg} stroke={c.fail} strokeWidth="1" opacity="0"/>}
+            <text {...label} x={bx} y={by+4.5} fontSize={compactLabel?11.5:12.5} fontWeight="700">{s}</text>
+          </g>
           <circle className="l3-station-node" cx={px} cy={py} r="2.3" fill={c.paper} stroke={block?c.rail:active?c[active.color]:c.rail} strokeWidth="1.2"/>
           {block&&<title>{s+' Track '+t+' Out of Service'}</title>}
         </g>;

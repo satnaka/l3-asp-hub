@@ -42,12 +42,16 @@ const diagramPosition=raw=>raw+clearances.reduce((extra,[from,to,space])=>
   extra+Math.max(0,Math.min(1,(raw-from)/(to-from)))*space,0);
 const diagramSpan=(from,to)=>diagramPosition(to)-diagramPosition(from);
 
-function compactRanges(scenario,services,serviceGap,blockedPlatforms) {
+function compactRanges(scenario,services,serviceGap,blockedPlatforms,areaPreview) {
   const selected = new Set(serviceGap?['3A1','3A2','3B1','3D1','3K1']:['3A1','3K1']);
   if(serviceGap)for(const station of STATIONS.slice(STATIONS.indexOf(serviceGap.from),STATIONS.indexOf(serviceGap.to)+1))selected.add(station);
   for (const id of scenario.failedPoints || []) if (pointById[id]) selected.add(pointById[id].station);
   for (const block of blockedPlatforms)selected.add(block.station);
   const intervals = [];
+  if(areaPreview){
+    for(const station of areaPreview.stations)selected.add(station);
+    intervals.push([Math.max(START,areaPreview.start-8),Math.min(END,areaPreview.end+8)]);
+  }
   for(const service of services){
     selected.add(service.from);selected.add(service.to);
     // Keep the intervening stations visible on the western train diagram;
@@ -142,11 +146,13 @@ export function trainPose(path, phase) {
     angle:Math.atan2(d?b[1]-a[1]:a[1]-prev[1],d?b[0]-a[0]:a[0]-prev[0])*180/Math.PI};
 }
 
-export function buildScene(scenario={},result={},view='compact',availableWidth,fitOverview=false) {
+export function buildScene(scenario={},result={},view='compact',availableWidth,fitOverview=false,previewArea=null) {
   const services=Array.isArray(result.services)?result.services:[];
   const serviceGap=result.serviceGap||null;
   const blocked=[...(scenario.blockedTracks||[]),...(result.blockedPlatforms||[])];
-  const ranges=view==='full'?[[START,END]]:compactRanges(scenario,services,serviceGap,blocked);
+  const area=previewArea&&AREAS[previewArea.type]?.find(item=>item.id===previewArea.id);
+  const areaPreview=area?{...area,type:previewArea.type}:null;
+  const ranges=view==='full'?[[START,END]]:compactRanges(scenario,services,serviceGap,blocked,areaPreview);
   // Fit the focus stations before scaling the labels. The export keeps its native source scale.
   const rangeLength=ranges.reduce((total,[a,b])=>total+diagramSpan(a,b),0);
   const condensed=fitOverview&&view==='compact'&&availableWidth<690;
@@ -194,7 +200,7 @@ export function buildScene(scenario={},result={},view='compact',availableWidth,f
     }
   }
   for(const p of pts)if((scenario.failedPoints||[]).includes(p.id))alerts.push({kind:'point',id:p.id,x:axis.x(p.x),y:railY(p.track)});
-  return {...axis,points:pts,stations,routes,areas,serviceGap,scenario,view,alerts,outages,cycleSeconds:view==='full'?32:20};
+  return {...axis,points:pts,stations,routes,areas,areaPreview,serviceGap,scenario,view,alerts,outages,cycleSeconds:view==='full'?32:20};
 }
 
 export const routePose = (route,phase) => trainPose(route.path,phase*route.repeats+route.phaseOffset);

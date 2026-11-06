@@ -74,6 +74,8 @@ function Shell(){
  useEffect(()=>{const media=matchMedia('(prefers-color-scheme: dark)');const change=()=>setSystemDark(media.matches);media.addEventListener('change',change);return()=>media.removeEventListener('change',change);},[]);
  const [preview,setPreview]=useState(null),[mobilePane,setMobilePane]=useState('canvas');
  const [glanceMission,setGlanceMission]=useState(null);
+ const [areaPreview,setAreaPreview]=useState(null);
+ const previewArea=useCallback(area=>setAreaPreview(previous=>previous?.type===area?.type&&previous?.id===area?.id?previous:area),[]);
  const previewMissionGlance=useCallback(id=>setGlanceMission(id),[]);
  const [timerSession,setTimerSession]=useState(0);
  const canvasRef=useRef(null);
@@ -89,7 +91,7 @@ function Shell(){
  const {notify}=useNotifications();
  useEffect(()=>{function updatePage(){setPage(defaultPage());setDrawer(null);setModal(null);}window.addEventListener('hashchange',updatePage);return()=>window.removeEventListener('hashchange',updatePage);},[]);
  useEffect(()=>{write('current',scenario);},[scenario]);useEffect(()=>{document.documentElement.dataset.theme=theme;document.documentElement.classList.toggle('dark',theme==='dark');document.documentElement.style.colorScheme=theme;write('appearance',appearance);document.querySelector('meta[name=theme-color]')?.setAttribute('content',theme==='dark'?'#000000':'#fff');},[theme,appearance]);
- const result=useMemo(()=>evaluate(scenario),[scenario]);const set=v=>{clearPresetLink();setPreview(null);setGlanceMission(null);setActiveSavedId(null);setScenario(prev=>validScenario(typeof v==='function'?v(prev):v));};
+ const result=useMemo(()=>evaluate(scenario),[scenario]);const set=v=>{clearPresetLink();setPreview(null);setGlanceMission(null);setAreaPreview(null);setActiveSavedId(null);setScenario(prev=>validScenario(typeof v==='function'?v(prev):v));};
  const missionGlance=useMemo(()=>glanceMission?evaluateMovement({kind:'mission',mission:glanceMission},scenario,result):null,[glanceMission,scenario,result]);
  const scenarioKey=scenarioSignature(scenario);
  const preset=PRESETS.find(p=>scenarioSignature(p.scenario)===scenarioKey);
@@ -112,6 +114,10 @@ function Shell(){
  function loadSaved(entry){set(entry.scenario);setActiveSavedId(entry.id);go('simulator');notify('Loaded '+entry.name);}
  function fresh(){resetAspTimer();setTimerSession(i=>i+1);set(emptyScenario());go('simulator');notify('New scenario · normal service');}
  function togglePoint(point){set(s=>({...s,failedPoints:s.failedPoints.includes(point)?s.failedPoints.filter(p=>p!==point):[...s.failedPoints,point]}));}
+ function toggleStation(station,track){set(s=>{
+   const selected=b=>b.station===station&&b.track===track;
+   return {...s,blockedTracks:s.blockedTracks.some(selected)?s.blockedTracks.filter(b=>!selected(b)):[...s.blockedTracks,{station,track}]};
+ });}
  function addArea(kind,id){const k=kind.toLowerCase();set(s=>({...s,[k]:[...new Set([...s[k],id])]}));go('simulator');notify(kind+id+' added to scenario');}
  function openPlan(id){go('plans',{detail:PLANS.find(p=>p.id===id)});}
  function loadPlan(id){set({...emptyScenario(),plan:id});go('simulator');notify('Loaded ASP '+String(id).padStart(2,'0'));}
@@ -157,13 +163,13 @@ function Shell(){
          onDeletePreset={entry=>requestDelete('preset',entry)} onDeleteSaved={entry=>requestDelete('saved',entry)}
          hiddenPresetCount={hiddenPresets.length} onRestorePresets={restorePresets}/></div>
        <main className="artboard-slot" id="content" tabIndex={-1} ref={canvasRef}><h1 className="sr-only">Line 3 Service Simulator</h1>
-         <SimulatorMap scenarioKey={scenarioKey} timerSession={timerSession} scenario={scenario} result={displayed} missionGlance={missionGlance} scenarioName={displayed.title} onPointClick={togglePoint} theme={theme}
+         <SimulatorMap scenarioKey={scenarioKey} timerSession={timerSession} scenario={scenario} result={displayed} missionGlance={missionGlance} areaPreview={areaPreview} scenarioName={displayed.title} onPointClick={togglePoint} onStationClick={toggleStation} theme={theme}
            independentPreview={alt} previewOffer={previewOffer} onPreview={previewMission} onReturn={()=>setPreview(null)}/>
        </main>
        <ScenarioInspector movements={movements} onAddMovement={addMovement} onAddMovements={addMovements} onRemoveMovement={removeMovement}
          missionGlance={missionGlance} onPreviewMission={previewMissionGlance}
          includeSuggested={scenario.includeSuggested} onIncludeSuggestedChange={value=>set(s=>({...s,includeSuggested:value}))}
-         scenario={scenario} update={set} resultTitle={result.title} onPreviewPoint={previewPoint} onShowCanvas={()=>setMobilePane('canvas')}/>
+         scenario={scenario} update={set} resultTitle={result.title} onPreviewPoint={previewPoint} onPreviewArea={previewArea} onShowCanvas={()=>setMobilePane('canvas')}/>
      </div>
    </>:<main className="reference-page" id="content" tabIndex={-1}>{page==='saved'?<Saved items={saved} onCreate={fresh} onLoad={loadSaved} onDelete={entry=>requestDelete('saved',entry)}/>:<Catalog key={page+'-'+catalog.key} page={page} initialQuery={catalog.q} openDetail={catalog.detail} loadPlan={loadPlan} addArea={addArea}/>}</main>}
  </div>
