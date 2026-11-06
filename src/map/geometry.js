@@ -26,6 +26,8 @@ for(const p of POINTS){
   if(p.track&&Math.abs(stationX(p.station,p.track)-p.x)<=2)stationAnchors.set(p.station+'-'+p.track,p.x);
 }
 export const displayStationX=(station,track)=>stationAnchors.get(station+'-'+track)??stationX(station,track);
+// Align the 3F1 badges at the lower badge's position; retain each rail anchor.
+export const stationLabelX=(station,track)=>displayStationX(station,station==='3F1'?1:track);
 
 function compactRanges(scenario,services,serviceGap,blockedPlatforms) {
   const selected = new Set(serviceGap?['3A1','3A2','3B1','3D1','3K1']:['3A1','3K1']);
@@ -175,7 +177,7 @@ export function buildScene(scenario={},result={},view='compact',availableWidth,f
     const unavailable=blocked.some(b=>b.station===station&&(Number(b.track)===track||b.track==='both'||b.track===0));
     if(result.status==='suspended'||outside||unavailable||areas.some(a=>a.start<=raw&&raw<=a.end)){
       outages.add(station+'-'+track);
-      alerts.push({kind:'platform',station,track,x:axis.x(displayStationX(station,track)),y:track===2?45:249});
+      alerts.push({kind:'platform',station,track,x:axis.x(stationLabelX(station,track)),y:track===2?45:249});
     }
   }
   for(const p of pts)if((scenario.failedPoints||[]).includes(p.id))alerts.push({kind:'point',id:p.id,x:axis.x(p.x),y:railY(p.track)});
