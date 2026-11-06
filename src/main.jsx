@@ -1,6 +1,6 @@
 import React,{useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import {Activity,Bookmark,BookOpen,CircleDot,CircleHelp,Layers3,MonitorPlay,Route,Save,ShieldCheck,SlidersHorizontal} from 'lucide-react';
+import {Activity,Bookmark,BookOpen,CircleDot,CircleHelp,Layers3,MonitorPlay,Route,Save,ShieldCheck,SlidersHorizontal,Trash2} from 'lucide-react';
 import {ActionButton,ScenarioMetrics,TipProvider} from './components/ProUI';
 import {StudioHeader} from './components/StudioHeader';
 import {NotificationProvider,useNotifications} from './components/NotificationIsland';
@@ -82,12 +82,16 @@ function Shell(){
    if(id)canvas.querySelector('[data-point="'+CSS.escape(id)+'"]')?.setAttribute('data-inspector-preview','');
  },[]);
  const [drawer,setDrawer]=useState(null),[modal,setModal]=useState(null),[saved,setSaved]=useState(()=>{const a=read('saved',[]);return Array.isArray(a)?a.filter(i=>i?.id&&typeof i.name==='string').map(i=>({...i,scenario:validScenario(i.scenario)})):[];}),[name,setName]=useState(''),[catalog,setCatalog]=useState({key:0,q:'',detail:null});
+ const [hiddenPresets,setHiddenPresets]=useState(()=>{const ids=read('hiddenPresets',[]);return Array.isArray(ids)?ids.filter(id=>PRESETS.some(p=>p.id===id)):[];});
+ const [activeSavedId,setActiveSavedId]=useState(null),[deleteTarget,setDeleteTarget]=useState(null);
  const {notify}=useNotifications();
  useEffect(()=>{function updatePage(){setPage(defaultPage());setDrawer(null);setModal(null);}window.addEventListener('hashchange',updatePage);return()=>window.removeEventListener('hashchange',updatePage);},[]);
  useEffect(()=>{write('current',scenario);},[scenario]);useEffect(()=>{document.documentElement.dataset.theme=theme;document.documentElement.classList.toggle('dark',theme==='dark');document.documentElement.style.colorScheme=theme;write('appearance',appearance);document.querySelector('meta[name=theme-color]')?.setAttribute('content',theme==='dark'?'#000000':'#fff');},[theme,appearance]);
- const result=useMemo(()=>evaluate(scenario),[scenario]);const set=v=>{clearPresetLink();setPreview(null);setScenario(prev=>validScenario(typeof v==='function'?v(prev):v));};
+ const result=useMemo(()=>evaluate(scenario),[scenario]);const set=v=>{clearPresetLink();setPreview(null);setActiveSavedId(null);setScenario(prev=>validScenario(typeof v==='function'?v(prev):v));};
  const scenarioKey=scenarioSignature(scenario);
  const preset=PRESETS.find(p=>scenarioSignature(p.scenario)===scenarioKey);
+ const activeSaved=saved.find(item=>item.id===activeSavedId&&scenarioSignature(item.scenario)===scenarioKey);
+ const libraryPresets=PRESETS.filter(item=>!hiddenPresets.includes(item.id));
  const movements=useMemo(()=>scenario.movements.map(spec=>evaluateMovement(spec,scenario,result)),[scenario,result]);
  function addMovement(spec) {
    const entry=evaluateMovement(spec,scenario,result);
@@ -99,15 +103,31 @@ function Shell(){
  const selectedPlan=PLANS.find(p=>p.id===scenario.plan);
  function go(id,options={}){setMobilePane('canvas');setCatalog({key:Date.now(),q:options.q||'',detail:options.detail||null});setPage(id);setModal(null);setDrawer(null);if(location.hash!=='#'+id)location.hash=id;window.scrollTo({top:0});}
  function loadPreset(id){const p=PRESETS.find(x=>x.id===id);if(p){set(p.scenario);go('simulator');}}
+ function loadSaved(entry){set(entry.scenario);setActiveSavedId(entry.id);go('simulator');notify('Loaded '+entry.name);}
  function fresh(){resetAspTimer();setTimerSession(i=>i+1);set(emptyScenario());go('simulator');notify('New scenario · normal service');}
  function togglePoint(point){set(s=>({...s,failedPoints:s.failedPoints.includes(point)?s.failedPoints.filter(p=>p!==point):[...s.failedPoints,point]}));}
  function addArea(kind,id){const k=kind.toLowerCase();set(s=>({...s,[k]:[...new Set([...s[k],id])]}));go('simulator');notify(kind+id+' added to scenario');}
  function openPlan(id){go('plans',{detail:PLANS.find(p=>p.id===id)});}
  function loadPlan(id){set({...emptyScenario(),plan:id});go('simulator');notify('Loaded ASP '+String(id).padStart(2,'0'));}
- function saveDialog(){setName(titleCase(preset?.label||selectedPlan?.title||'Custom scenario'));setModal('save');}
- function save(e){e.preventDefault();if(!name.trim())return;const entry={id:crypto.randomUUID(),name:name.trim(),when:Date.now(),scenario:validScenario(scenario)};const next=[entry,...saved];if(write('saved',next)){setSaved(next);setModal(null);notify('Scenario saved in this browser');}else notify('Browser storage is unavailable','error');}
+ function saveDialog(){setName(activeSaved?.name||titleCase(preset?.label||selectedPlan?.title||'Custom scenario'));setModal('save');}
+ function save(e){e.preventDefault();if(!name.trim())return;const entry={id:crypto.randomUUID(),name:name.trim(),when:Date.now(),scenario:validScenario(scenario)};const next=[entry,...saved];if(write('saved',next)){setSaved(next);setActiveSavedId(entry.id);setModal(null);notify('Scenario saved in this browser');}else notify('Browser storage is unavailable','error');}
+ function requestDelete(kind,entry){setDeleteTarget({kind,id:entry.id,name:entry.name||titleCase(entry.label)});setModal('delete');}
+ function deleteScenario(){
+   if(!deleteTarget)return;
+   if(deleteTarget.kind==='saved'){
+     const next=saved.filter(item=>item.id!==deleteTarget.id);
+     if(!write('saved',next)){notify('Browser storage is unavailable','error');return;}
+     setSaved(next);if(activeSavedId===deleteTarget.id)setActiveSavedId(null);
+   }else{
+     const next=[...new Set([...hiddenPresets,deleteTarget.id])];
+     if(!write('hiddenPresets',next)){notify('Browser storage is unavailable','error');return;}
+     setHiddenPresets(next);
+   }
+   setModal(null);setDeleteTarget(null);notify('Scenario deleted from your library');
+ }
+ function restorePresets(){if(write('hiddenPresets',[])){setHiddenPresets([]);notify('Built-in scenarios restored');}else notify('Browser storage is unavailable','error');}
  const assessmentAction={id:'assessment',label:'Service Assessment',icon:BookOpen,group:'Workspace',onSelect:()=>setModal('assessment')};
- const actions=[...(page==='simulator'?[assessmentAction]:[]),{id:'guide',label:'Workspace Guide',icon:CircleHelp,group:'Help',onSelect:()=>setModal('guide')},...pages.map(([id,label,icon])=>({id,label,icon,group:'Workspace',onSelect:()=>go(id)})),...PRESETS.map(p=>({id:'preset-'+p.id,label:titleCase(p.label),icon:SlidersHorizontal,group:'Load Scenario',onSelect:()=>loadPreset(p.id)})),...POINTS.map(p=>({id:'point-'+p.id,label:p.id+' · '+p.station,description:'Toggle point failure',group:'Points',icon:CircleDot,onSelect:()=>{go('simulator');togglePoint(p.id);}})),...PLANS.map(p=>({id:'plan-'+p.id,label:'ASP '+String(p.id).padStart(2,'0')+' · '+titleCase(p.title),group:'Plans',keywords:[p.failure],icon:BookOpen,onSelect:()=>openPlan(p.id)})),...MISSIONS.map(m=>({id:'mission-'+m.id,label:'DID '+m.id,description:m.description,group:'Missions',icon:Route,onSelect:()=>go('missions',{detail:m})}))];
+ const actions=[...(page==='simulator'?[assessmentAction]:[]),{id:'guide',label:'Workspace Guide',icon:CircleHelp,group:'Help',onSelect:()=>setModal('guide')},...pages.map(([id,label,icon])=>({id,label,icon,group:'Workspace',onSelect:()=>go(id)})),...libraryPresets.map(p=>({id:'preset-'+p.id,label:titleCase(p.label),icon:SlidersHorizontal,group:'Load Scenario',onSelect:()=>loadPreset(p.id)})),...saved.map(entry=>({id:'saved-'+entry.id,label:entry.name,icon:Bookmark,group:'Saved Scenarios',onSelect:()=>loadSaved(entry)})),...POINTS.map(p=>({id:'point-'+p.id,label:p.id+' · '+p.station,description:'Toggle point failure',group:'Points',icon:CircleDot,onSelect:()=>{go('simulator');togglePoint(p.id);}})),...PLANS.map(p=>({id:'plan-'+p.id,label:'ASP '+String(p.id).padStart(2,'0')+' · '+titleCase(p.title),group:'Plans',keywords:[p.failure],icon:BookOpen,onSelect:()=>openPlan(p.id)})),...MISSIONS.map(m=>({id:'mission-'+m.id,label:'DID '+m.id,description:m.description,group:'Missions',icon:Route,onSelect:()=>go('missions',{detail:m})}))];
  const proposal=result.shuttleProposal;
  const proposalPreview=Boolean(preview&&proposal?.status==='candidate'&&proposal.service?.id===preview);
  const alt=proposalPreview?proposal:result.options.find(o=>preview&&o.status==='candidate'&&o.service?.id===preview);
@@ -126,7 +146,10 @@ function Shell(){
    {page==='simulator'?<>
      <nav className="mobile-panes" aria-label="Studio panels">{[['canvas','Canvas',MonitorPlay],['library','Scenarios',Layers3],['inspector','Configure',SlidersHorizontal]].map(([id,label,Icon])=><ActionButton variant="ghost" size="sm" key={id} aria-pressed={mobilePane===id} onClick={()=>setMobilePane(id)}><Icon size={13}/>{label}</ActionButton>)}</nav>
      <div className="studio-columns" data-pane={mobilePane}>
-       <div className="library-slot"><SceneLibrary activeId={preset?.id} onSelect={loadPreset} onNew={fresh} onSave={saveDialog}/></div>
+       <div className="library-slot"><SceneLibrary presets={libraryPresets} saved={saved} activeId={activeSaved?null:preset?.id} activeSavedId={activeSaved?.id}
+         onSelect={loadPreset} onLoadSaved={loadSaved} onNew={fresh} onSave={saveDialog}
+         onDeletePreset={entry=>requestDelete('preset',entry)} onDeleteSaved={entry=>requestDelete('saved',entry)}
+         hiddenPresetCount={hiddenPresets.length} onRestorePresets={restorePresets}/></div>
        <main className="artboard-slot" id="content" tabIndex={-1} ref={canvasRef}><h1 className="sr-only">Line 3 Service Simulator</h1>
          <SimulatorMap scenarioKey={scenarioKey} timerSession={timerSession} scenario={scenario} result={displayed} scenarioName={displayed.title} onPointClick={togglePoint} theme={theme}
            independentPreview={alt} previewOffer={previewOffer} onPreview={previewMission} onReturn={()=>setPreview(null)}/>
@@ -135,10 +158,11 @@ function Shell(){
          includeSuggested={scenario.includeSuggested} onIncludeSuggestedChange={value=>set(s=>({...s,includeSuggested:value}))}
          scenario={scenario} update={set} resultTitle={result.title} onPreviewPoint={previewPoint} onShowCanvas={()=>setMobilePane('canvas')}/>
      </div>
-   </>:<main className="reference-page" id="content" tabIndex={-1}>{page==='saved'?<Saved items={saved} onCreate={fresh} onLoad={v=>{set(v.scenario);go('simulator');notify('Loaded '+v.name);}} onDelete={id=>{const next=saved.filter(i=>i.id!==id);if(write('saved',next))setSaved(next);else notify('Browser storage is unavailable','error');}}/>:<Catalog key={page+'-'+catalog.key} page={page} initialQuery={catalog.q} openDetail={catalog.detail} loadPlan={loadPlan} addArea={addArea}/>}</main>}
+   </>:<main className="reference-page" id="content" tabIndex={-1}>{page==='saved'?<Saved items={saved} onCreate={fresh} onLoad={loadSaved} onDelete={entry=>requestDelete('saved',entry)}/>:<Catalog key={page+'-'+catalog.key} page={page} initialQuery={catalog.q} openDetail={catalog.detail} loadPlan={loadPlan} addArea={addArea}/>}</main>}
  </div>
  {modal==='assessment'&&<Dialog title="Service assessment" eyebrow={scenarioName} close={()=>setModal(null)} wide><ResultPanel result={result} onPreview={previewMission} edit={tab=>{setModal(null);setDrawer(tab);}} openPlan={openPlan} compareD1={()=>{set(s=>({...s,plan:8}));go('simulator');}}/></Dialog>}
  {drawer&&<Controls scenario={scenario} update={set} initial={drawer} close={()=>setDrawer(null)}/>}
+ {modal==='delete'&&deleteTarget&&<Dialog title="Delete Scenario?" close={()=>setModal(null)}><div className="dialog-body"><p>Remove “{deleteTarget.name}” from your scenario library on this browser?</p><p className="subcopy">{deleteTarget.kind==='preset'?'You can restore built-in scenarios from the library.':'The current diagram will stay open.'}</p><div className="form-actions"><ActionButton variant="outline" onClick={()=>setModal(null)}>Cancel</ActionButton><ActionButton variant="outline" className="scenario-delete-confirm" onClick={deleteScenario}><Trash2 size={15} aria-hidden/>Delete Scenario</ActionButton></div></div></Dialog>}
  {modal==='save'&&<Dialog title="Save Scenario" eyebrow="WORKSPACE" close={()=>setModal(null)}><form onSubmit={save} className="dialog-body"><label className="form-field">Scenario Name<input autoFocus required maxLength={90} value={name} onChange={e=>setName(e.target.value)} placeholder="Name this scenario"/></label><ScenarioMetrics className="save-metrics" title="Configuration" metrics={[{id:'points',label:'Failed Points',value:scenario.failedPoints.length},{id:'ra',label:'RA Keys',value:scenario.ra.length},{id:'tp',label:'TP Keys',value:scenario.tp.length}]}/><p className="subcopy">Stored on this browser and device.</p><div className="form-actions"><button type="button" className="plain-button" onClick={()=>setModal(null)}>Cancel</button><ActionButton type="submit" disabled={!name.trim()}><Save size={15}/>Save Scenario</ActionButton></div></form></Dialog>}
  {modal==='guide'&&<Dialog title="Workspace Guide" eyebrow="LINE 3 STUDIO" close={()=>setModal(null)}><div className="dialog-body fields"><Guide n="1" title="Choose the disruption" copy="Click a point on the diagram, or use the inspector to select failures, RA and TP Keys, and station track blockages."/><Guide n="2" title="Inspect the movement" copy="Switch between compact and full line. Use workspace search to open Service Assessment for the suggested service, excluded missions and source evidence."/><Guide n="3" title="Keep or share the scenario" copy="Save a scenario in this browser. Choose Download GIF, then Compact GIF or Full-Line GIF to save a looping animation. You can export while the simulator is paused."/><a className="plain-button" href="https://www.figma.com/design/dJa68U9xtT9cvDHYftLB9N/ASP-Plan-01?node-id=107-588" target="_blank" rel="noreferrer">Open the Animated Figma Design</a><p className="notice">Possession limits, stopping clearances and mission availability require operational confirmation.</p></div></Dialog>}
  </TipProvider>;

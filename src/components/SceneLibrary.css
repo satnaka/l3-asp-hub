@@ -107,6 +107,16 @@
 .scene-library-description { display: block; margin-top: 4px; color: var(--muted-foreground); font-size: 10px; font-weight: 400; line-height: 1.375; text-wrap: pretty; }
 .scene-library-card[aria-pressed="true"] .scene-library-description { color: color-mix(in srgb,var(--card, var(--background)) 68%,var(--foreground)); }
 .scene-library button:focus-visible { outline: 2px solid var(--ring); outline-offset: 2px; }
+.scene-library .scene-library-card { padding-right:36px; }
+.scene-library-title { overflow-wrap:anywhere; }
+.scene-library .scene-library-delete {
+  position:absolute; inset:0 5px 0 auto; margin-block:auto;
+  width:28px; height:28px; padding:0; color:var(--muted-foreground);
+}
+.scene-library .scene-library-delete:hover,
+.scene-library .scene-library-delete:focus-visible { color:var(--red); background:color-mix(in srgb,var(--red) 12%,transparent); }
+.scene-library-empty { padding:12px 4px; font-size:11px; color:var(--muted-foreground); }
+.scene-library .scene-library-restore { margin-top:10px; width:100%; height:auto; min-height:32px; padding:6px 3px; gap:5px; font-size:10px; white-space:normal; }
 
 @media (min-width:1024px) and (max-height:820px) {
   .scene-library-header { padding:10px; }
@@ -117,8 +127,10 @@
   .scene-library .scene-library-filter { min-height:32px; }
   .scene-library-scroll { padding:8px 10px; scrollbar-width:thin; }
   .scene-library-list { gap:6px; }
-  .scene-library .scene-library-card { grid-template-columns:52px minmax(0,1fr); min-height:58px; padding:5px; gap:8px; border-radius:12px; }
+  .scene-library .scene-library-card { grid-template-columns:52px minmax(0,1fr); min-height:58px; padding:5px 34px 5px 5px; gap:8px; border-radius:12px; }
   .scene-library-thumbnail { width:52px; height:42px; border-radius:8px; }
   .scene-library-copy { padding:2px 0; }
   .scene-library-description { margin-top:2px; }
 }
+
+.studio-dialog .scenario-delete-confirm { color:var(--red); border-color:var(--red); background:var(--red-soft); }

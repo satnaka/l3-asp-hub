@@ -27,4 +27,17 @@ export function Catalog({page,loadPlan,addArea,initialQuery,openDetail,clearDeta
  </>;
 }
 function Field({label,children}){return <section className="field"><small className="eyebrow">{titleCase(label)}</small><p>{children}</p></section>;}
-export function Saved({items,onLoad,onDelete,onCreate}){const [remove,setRemove]=useState(null);return <><PageHead section="WORKSPACE" title="Saved scenarios" description="Scenarios saved in this browser, ready to reopen and adjust." action={<ActionButton onClick={onCreate}><Plus size={16}/> New scenario</ActionButton>}/><section className="panel"><div className="panel-title"><div className="title-icon"><Bookmark/></div><div><h2>Your Scenarios</h2><p>{items.length} saved locally</p></div></div>{items.length?items.map(s=><div className="saved-row" key={s.id}><Bookmark size={18}/><div><b>{s.name}</b><small>{s.scenario.failedPoints.length} failed points · {s.scenario.ra.length} RA · {s.scenario.tp.length} TP · {new Date(s.when).toLocaleDateString()}</small></div><button className="plain-button" onClick={()=>onLoad(s)}><Play size={14}/>Open</button><button className="icon-btn" aria-label={'Delete '+s.name} onClick={()=>setRemove(s)}><Trash2 size={16}/></button></div>):<div className="empty"><FolderOpen/><h3>No Saved Scenarios Yet</h3><p>Configure the simulator and choose Save scenario to keep a copy here.</p><button className="text-btn" onClick={onCreate}>Open a new scenario <ChevronRight size={14}/></button></div>}</section>{remove&&<Dialog title="Delete saved scenario?" close={()=>setRemove(null)}><div className="dialog-body"><p>Remove “{remove.name}” from this browser?</p><div className="form-actions"><button className="plain-button" onClick={()=>setRemove(null)}>Cancel</button><ActionButton onClick={()=>{onDelete(remove.id);setRemove(null);}}>Delete scenario</ActionButton></div></div></Dialog>}</>;}
+export function Saved({items,onLoad,onDelete,onCreate}) {
+ return <>
+   <PageHead section="WORKSPACE" title="Saved Scenarios" description="Scenarios saved in this browser, ready to reopen and adjust."
+     action={<ActionButton onClick={onCreate}><Plus size={16}/>New Scenario</ActionButton>}/>
+   <section className="panel">
+     <div className="panel-title"><div className="title-icon"><Bookmark/></div><div><h2>Your Scenarios</h2><p>{items.length} saved locally</p></div></div>
+     {items.length?items.map(s=><div className="saved-row" key={s.id}>
+       <Bookmark size={18}/><div><b>{s.name}</b><small>{s.scenario.failedPoints.length} failed points · {s.scenario.ra.length} RA · {s.scenario.tp.length} TP · {new Date(s.when).toLocaleDateString()}</small></div>
+       <ActionButton variant="outline" onClick={()=>onLoad(s)}><Play size={14}/>Open</ActionButton>
+       <ActionButton variant="ghost" size="icon" aria-label={'Delete '+s.name} onClick={()=>onDelete(s)}><Trash2 size={16}/></ActionButton>
+     </div>):<div className="empty"><FolderOpen/><h3>No Saved Scenarios Yet</h3><p>Configure the simulator and choose Save to keep a copy here.</p><button className="text-btn" onClick={onCreate}>Open a New Scenario<ChevronRight size={14}/></button></div>}
+   </section>
+ </>;
+}
