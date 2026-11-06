@@ -139,11 +139,11 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,result,onPointCl
           onPointerDown={e=>{
             if(!e.target.closest('.l3-point')&&e.button===0&&e.pointerType!=='touch'){
               const el=e.currentTarget;
-              pan.current={start:e.clientX,y:e.clientY,left:el.scrollLeft,top:el.scrollTop};
+              pan.current={start:e.clientX,y:e.clientY,left:el.scrollLeft,top:el.scrollTop,scale:el.getBoundingClientRect().width/el.offsetWidth};
               el.setPointerCapture(e.pointerId);
             }
           }}
-          onPointerMove={e=>{if(pan.current){const p=pan.current;scroll.current.scrollLeft=p.left+p.start-e.clientX;scroll.current.scrollTop=p.top+p.y-e.clientY;}}}
+          onPointerMove={e=>{if(pan.current){const p=pan.current;scroll.current.scrollLeft=p.left+(p.start-e.clientX)/p.scale;scroll.current.scrollTop=p.top+(p.y-e.clientY)/p.scale;}}}
           onPointerUp={()=>{pan.current=null;}} onPointerCancel={()=>{pan.current=null;}}>
           <div className="l3-artboard" style={{width}}>
             <Base scene={scene} colors={c} studio onPointClick={onPointClick||onPoint}/>
