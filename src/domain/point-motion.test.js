@@ -22,10 +22,8 @@ test('each of the 29 source points retains its selected mission, row and scope',
     assert.equal(selected.row,MISSIONS.find(m=>m.id===mission).row,id);
     assert.ok(r.sources.some(source=>source.includes('row '+selected.row+' · DID '+mission)),id);
     if(plan===22){
-      assert.equal(r.status,'review',id);
-      assert.equal(selected.waypoints,undefined,id);
-      assert.match(selected.animationReason,/3J2.*3K1 PF2/,id);
-      continue;
+      assert.equal(r.status,'candidate',id);
+      assert.equal(r.aspModified,true,id);
     }
     for(const service of r.services){
       assert.ok(service.waypoints.length>2,id);

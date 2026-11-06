@@ -43,6 +43,60 @@ test('DID 1533 starts and closes at 3A1 PF2 through the user-confirmed point seq
   assert.match(missionDescription(record),/^3A1 PF2/);
 });
 
+test('DID 1536 loops from 3A1 PF2 through the 3K1 front crossover', () => {
+  const spec={kind:'mission',mission:1536};
+  const {service}=evaluateMovement(spec);
+  assert.equal(service.label,'3A1 PF2 ↔ 3K1 PF2');
+  assert.deepEqual([service.fromTrack,service.toTrack],[2,2]);
+  assert.deepEqual(service.waypoints.filter(v=>v.point).map(v=>v.point),['P02','P01','P29','P24']);
+  assert.deepEqual(service.waypoints[0],{station:'3A1',x:stationX('3A1',2),track:2});
+  assert.deepEqual(service.waypoints[0],service.waypoints.at(-1));
+  const upper=service.waypoints.findIndex(v=>v.point==='P24');
+  assert.equal(service.waypoints[upper+1].station,'3K1');
+  assert.equal(service.waypoints[upper+1].track,2);
+  for(const view of ['compact','full']){
+    const {routes:[route]}=buildScene({}, {services:[service]},view);
+    assert.equal(route.path.points[0][1],railY(2));
+    assert.deepEqual(route.path.points[0],route.path.points.at(-1));
+    const samples=Array.from({length:400},(_,i)=>routePose(route,i/400));
+    assert.ok(samples.some((v,i)=>i&&v.y===railY(1)&&samples[i-1].y===v.y&&v.x>samples[i-1].x));
+    assert.ok(samples.some((v,i)=>i&&v.y===railY(2)&&samples[i-1].y===v.y&&v.x<samples[i-1].x));
+  }
+  for(const point of service.points)assert.equal(evaluateMovement(spec,{failedPoints:[point]}).service,null);
+  for(const scenario of [{ra:[1]},{tp:[1]},{ra:[17]},{tp:[17]},
+    {blockedTracks:[{station:'3K1',track:2}]},{blockedTracks:[{station:'3F1',track:1}]}]){
+    assert.equal(evaluateMovement(spec,scenario).service,null);
+  }
+  for(const scenario of [{failedPoints:['P31','P26']},{plan:22}]){
+    assert.ok(evaluateMovement(spec,scenario).service);
+  }
+  assert.equal(missionForPlan(1539).fromTrack,1);
+  assert.deepEqual(missionForPlan(1539).eastPoints,['P31','P26']);
+  const original=MISSIONS.find(m=>m.id===1536);
+  assert.equal(original.row,26);
+  assert.match(original.description,/^3A1 PL1 TO 3K1 PL2/);
+  assert.match(missionDescription(original),/^3A1 PF2.*P29 → P24/);
+});
+
+test('ASP 22 animates the clarified DID 1536 while preserving its source wording', () => {
+  for(const scenario of [{plan:22},{failedPoints:['P31']},{failedPoints:['P26']}]) {
+    const result=evaluate(scenario);
+    assert.equal(result.aspNumber,22);
+    assert.equal(result.aspModified,true);
+    assert.equal(result.title,'ASP 22 with Modification');
+    assert.deepEqual(result.services.map(s=>s.mission),[1536]);
+    assert.ok(result.services[0].waypoints);
+    assert.ok(result.sources.includes(missionClarifications[1536].source));
+    assert.ok(result.checks.includes(missionClarifications[1536].sourceDifference));
+  }
+  assert.match(PLANS.find(p=>p.id===22).service,/3A1 to 3J2/);
+  assert.match(PLANS.find(p=>p.id===22).mission,/3K1 PF2/);
+  const westernProtection=evaluate({plan:22,ra:[1],tp:[1]});
+  assert.equal(westernProtection.aspNumber,2);
+  assert.ok(westernProtection.services.some(s=>s.mission===1543));
+  assert.ok(!westernProtection.services.some(s=>s.mission===1536));
+});
+
 test('DID 1569 reaches 3G1 PF2 through P23/P18 and closes at 3A1 PF2', () => {
   const spec={kind:'mission',mission:1569};
   const {service}=evaluateMovement(spec);

@@ -21,7 +21,7 @@ const east={
 // ASPs 1, 3, 9, 12–17, 20–22. Keep different endpoints even if their
 // switching junction is at a neighbouring station (e.g. rows 50–51, 85–86).
 const specs=[
-  [1533,'A1R2','B2'],[1536,'A1R','K1F'],[1537,'A1F','K1R'],[1538,'A1F','K1F'],
+  [1533,'A1R2','B2'],[1536,'A1R2','K1F'],[1537,'A1F','K1R'],[1538,'A1F','K1F'],
   [1539,'A1R','K1R'],[1540,'A1F','D1P'],[1541,'A1R','D1P'],[1542,'B2F','D1P1'],
   [1543,'B2F','K1F'],[1544,'B2F','K1R'],[1545,'D1P','E2'],[1546,'D1P','E3viaE2'],
   [1548,'D1P','F1W'],[1551,'D1P','J1W'],[1552,'D1P','J1E'],

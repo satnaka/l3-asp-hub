@@ -26,7 +26,7 @@ test('normal, rear fault and western front fault distinguish their source rules'
   assert.deepEqual(ids(preset('p03')),[1544]);assert.equal(evaluate(preset('p03')).matches[0].plan,3);
   assert.deepEqual(ids({failedPoints:['P02']}),[1537]);
   assert.deepEqual(ids(preset('p31')),[1536]);
-  assert.ok(evaluate(preset('p31')).checks.some(s=>s.includes('discrepancy')));
+  assert.ok(evaluate(preset('p31')).checks.some(s=>s.includes('passenger-service limit remains to be confirmed')));
 });
 test('protection removes both terminal crossovers independently',()=>{
   assert.deepEqual(ids(preset('p02')),[null,1544]);assert.deepEqual(ids(preset('dual')),[null,1543]);
@@ -106,7 +106,10 @@ test('ambiguous east-end signatures stay review-only; all screened loops cite bo
   assert.equal(evaluate({failedPoints:['P09']}).options.find(o=>o.mission===1539).status,'candidate');
 });
 test('ASP 22 keeps its discrepancy visible and cannot override added restrictions',()=>{
-  assert.equal(evaluate({plan:22}).status,'review');
+  const result=evaluate({plan:22});
+  assert.equal(result.status,'candidate');
+  assert.equal(result.aspModified,true);
+  assert.ok(result.checks.some(note=>/3J2.*3K1 PF2/.test(note)));
   assert.deepEqual(ids({plan:22,failedPoints:['P29']}),[]);
   assert.deepEqual(ids({plan:22,blockedTracks:[{station:'3K1',track:2}]}),[]);
   assert.deepEqual(ids({plan:22,ra:[1,5,17]}),[]);
@@ -119,5 +122,5 @@ test('only candidate alternatives expose their exact screened service for previe
       assert.ok(o.service.spans.length);
     }else assert.ok(!('service' in o));
   }
-  assert.equal(evaluate({plan:22}).options.find(o=>o.mission===1536).status,'review');
+  assert.equal(evaluate({plan:22}).options.find(o=>o.mission===1536).status,'candidate');
 });

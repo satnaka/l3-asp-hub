@@ -7,6 +7,13 @@ export const missionClarifications = {
     note: 'Start at 3A1 PF2, use P02 → P01 to reach Track 1, continue to 3B2 PF1, turn back via P05 → P06 onto Track 2, and return to 3A1 PF2. Repeat the loop.',
     sourceDifference: 'The user confirmed the starting platform as 3A1 PF2. Workbook row 23 says PL1/PF1 at 3A1; its P02/P01 and P05/P06 point pairs agree. The original workbook and ASP passenger-service wording are retained separately.',
   },
+  1536: {
+    label: '3A1 PF2 ↔ 3K1 PF2',
+    description: '3A1 PF2 ↔ 3K1 PF2 · P02 → P01 at 3A1 · P29 → P24 at 3K1',
+    source: 'User training · DID 1536 · 6 November 2026',
+    note: 'Start at 3A1 PF2, use P02 → P01 to reach Track 1, cross P29 → P24 onto Track 2 before 3K1 PF2, then return on Track 2 to 3A1 PF2. Repeat the loop.',
+    sourceDifference: 'The user confirmed 3A1 PF2 and the train turnback at 3K1 PF2 via P29/P24. Workbook row 26 starts at 3A1 PL1; ASP 22 names 3J2 in its service wording and 3K1 PF2 in its DID instruction. Preserve those source records and show ASP 22 with Modification. The passenger-service limit remains to be confirmed separately.',
+  },
   1568: {
     label: '3A1 PF1 ↔ 3G1 PF2',
     description: '3A1 PF1 ↔ 3G1 PF2 · P23 → P18 at 3G1 · Return via P04 → P03 at 3A1',

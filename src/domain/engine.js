@@ -160,7 +160,6 @@ export function checkSelectedMovement(route, input, assessment) {
   if(checked.status!=='candidate')return checked;
   const sourceIssue=criticalSourceConflicts[referenceId+':'+route.mission];
   if(sourceIssue)return {status:'review',reason:sourceIssue};
-  if(referenceId===22&&route.mission===1536)return {status:'review',reason:'ASP 22 names 3J2 for the short service and 3K1 PF2 for DID 1536. Confirm the eastern endpoint.'};
   return checked;
 }
 function result() {return {aspNumber:null,aspModified:false,status:'review',title:'Route review required',summary:'Review the selected incident against the source records.',services:[],matches:[],blocked:[],checks:[],sources:[],options:[]};}
@@ -215,6 +214,13 @@ export function evaluate(input={}) {
       out.checks.push(missionClarifications[1569].sourceDifference);
       out.sources.push(missionClarifications[1569].source);
     }
+    if(reference.id===22){
+      out.aspModified=true;
+      out.title='ASP 22 with Modification';
+      out.summary='Train Movement: '+missionClarifications[1536].note;
+      out.checks.push(missionClarifications[1536].sourceDifference);
+      out.sources.push(missionClarifications[1536].source);
+    }
   }
   if(reference&&equipmentMatchIds.includes(reference.id)&&!s.plan)out.checks.push('Station selections establish only the geographic overlap. Confirm the equipment-specific failure in the source condition.');
   if(s.ra.length||s.tp.length||s.failedPoints.length||s.blockedTracks.length)out.sources.push('RA and TP key areas · p. 1');
@@ -231,7 +237,6 @@ export function evaluate(input={}) {
   options.sort((a,b)=>coverage(b)-coverage(a)||commonPoints(b)-commonPoints(a));
   out.options=options.map(({route,...option})=>{
     if(option.status!=='candidate')return option;
-    if(reference?.id===22&&route.mission===1536)return {...option,status:'review',reason:'ASP 22 and the DID 1536 workbook row disagree on the eastern endpoint.'};
     return {...option,service:route};
   });
   // Preserve additional round-trip catalogue entries as review-only until their
@@ -300,18 +305,6 @@ export function evaluate(input={}) {
   }
   if(s.failedPoints.length)out.checks.push('A failed point does not establish an RA, TP isolation or a complete track blockage. Confirm the actual failure limits.');
   if(out.services.length)out.checks.push('Confirm turnout availability, stopping clearance and interlocking before operational use.');
-  if(s.plan===22||reference?.id===22)out.checks.push('DID 1536 is shown with the workbook endpoint. Confirm the 3J2 / 3K1 PF2 discrepancy before use.');
-  // Preserve the published DID for reference without declaring that the
-  // contradicted 3K1 PF2 endpoint has been resolved.
-  if(reference?.id===22&&out.services.some(route=>route.mission===1536)){
-    out.status='review';
-    out.summary='ASP 22 lists DID 1536. The mission note ends at 3K1 PF2 and the service description says 3J2. Confirm the endpoint and the full turnback limits.';
-    out.services=out.services.map(route=>{
-      if(route.mission!==1536)return route;
-      const {waypoints:_heldWaypoints,...held}=route;
-      return {...held,animation:'schematic',animationReason:'ASP 22 p. 25 names 3J2 for the short turnback but 3K1 PF2 for DID 1536. The eastern reversal needs confirmation.'};
-    });
-  }
   if(reference?.id===8){
     if(out.aspModified)out.title='ASP 08 with Modification';
     if(out.p08PlanningVariant){
