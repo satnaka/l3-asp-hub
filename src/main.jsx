@@ -23,7 +23,7 @@ const pages=[['simulator','Service Simulator',Activity],['saved','Saved Scenario
 const read=(k,fallback)=>{try{return JSON.parse(localStorage.getItem('line3-studio:'+k))??fallback;}catch{return fallback;}};
 const write=(k,v)=>{try{localStorage.setItem('line3-studio:'+k,JSON.stringify(v));return true;}catch{return false;}};
 function validScenario(raw) {
- const defaults={...emptyScenario(),movements:[],includeSuggested:false};
+ const defaults={...emptyScenario(),movements:[],includeSuggested:false,emptyStart:false};
  if(!raw||typeof raw!=='object')return defaults;
  const list=(v,pass)=>[...new Set((Array.isArray(v)?v:[]).filter(pass))];
  const movements=normaliseMovements(raw.movements);
@@ -33,12 +33,13 @@ function validScenario(raw) {
    tp:list(raw.tp,n=>Number.isInteger(n)&&n>0&&n<18),
    blockedTracks:(Array.isArray(raw.blockedTracks)?raw.blockedTracks:[]).filter(k=>k&&STATIONS.includes(k.station)&&[1,2].includes(k.track)),
    plan:PLANS.some(p=>p.id===raw.plan)?raw.plan:null,
-   movements,includeSuggested:movements.length>0&&raw.includeSuggested===true,
+   movements,includeSuggested:movements.length>0&&raw.includeSuggested===true,emptyStart:raw.emptyStart===true,
  };
 }
 function scenarioSignature(s) {
  const fields=[s.failedPoints.slice().sort(),s.ra.slice().sort(),s.tp.slice().sort(),s.blockedTracks.map(x=>x.station+x.track).sort(),s.plan];
  if(s.movements?.length)fields.push(s.movements.map(movementKey).sort());
+ if(s.emptyStart)fields.push('empty-start');
  return JSON.stringify(fields);
 }
 const defaultPage=()=>pages.find(p=>p[0]===location.hash.slice(1))?.[0]||'simulator';
@@ -102,7 +103,7 @@ function Shell(){
    const entries=normaliseMovements(specs).map(spec=>evaluateMovement(spec,scenario,result));
    const added=entries.filter(entry=>!movements.some(item=>item.key===entry.key));
    if(!added.length){notify('Movements already selected');return entries;}
-   set(s=>({...s,movements:normaliseMovements([...s.movements,...added.map(entry=>entry.spec)]),includeSuggested:s.movements.length?s.includeSuggested:added.some(entry=>entry.spec.kind==='shuttle')}));
+   set(s=>({...s,movements:normaliseMovements([...s.movements,...added.map(entry=>entry.spec)]),includeSuggested:s.movements.length?s.includeSuggested:!s.emptyStart&&added.some(entry=>entry.spec.kind==='shuttle')}));
    if(added.length>1){const hidden=added.filter(entry=>!entry.service).length;notify(added.length+' movements added'+(hidden?' · '+hidden+' unavailable for preview':''));}
    return entries;
  }
@@ -112,7 +113,7 @@ function Shell(){
  function go(id,options={}){setMobilePane('canvas');setCatalog({key:Date.now(),q:options.q||'',detail:options.detail||null});setPage(id);setModal(null);setDrawer(null);if(location.hash!=='#'+id)location.hash=id;window.scrollTo({top:0});}
  function loadPreset(id){const p=PRESETS.find(x=>x.id===id);if(p){set(p.scenario);go('simulator');}}
  function loadSaved(entry){set(entry.scenario);setActiveSavedId(entry.id);go('simulator');notify('Loaded '+entry.name);}
- function fresh(){resetAspTimer();setTimerSession(i=>i+1);set(emptyScenario());go('simulator');notify('New scenario · normal service');}
+ function fresh(){resetAspTimer();setTimerSession(i=>i+1);set({...emptyScenario(),emptyStart:true});go('simulator');notify('New Scenario · No Train Movements');}
  function togglePoint(point){set(s=>({...s,failedPoints:s.failedPoints.includes(point)?s.failedPoints.filter(p=>p!==point):[...s.failedPoints,point]}));}
  function toggleStation(station,track){set(s=>{
    const selected=b=>b.station===station&&b.track===track;
@@ -147,9 +148,10 @@ function Shell(){
    !result.services.some(s=>s.animation==='verified'&&s.waypoints?.length);
  const previewOffer=!movements.length&&needsPreview?result.options.find(o=>o.status==='candidate'&&o.mission&&
    o.service?.animation==='verified'&&o.service.waypoints?.length):null;
+ const emptyStart=scenario.emptyStart&&!scenario.failedPoints.length&&!scenario.ra.length&&!scenario.tp.length&&!scenario.blockedTracks.length&&!scenario.plan;
  const displayed=useMemo(()=>alt?{...result,status:'candidate',serviceRelationship:null,serviceGap:null,services:[alt.service],
    aspNumber:proposalPreview?8:null,aspModified:proposalPreview,proposalPreview,shuttleProposal:null,
-   title:proposalPreview?'Track 2 Shuttle Proposal':'Independent Mission Preview · '+(alt.mission?'DID '+alt.mission:alt.label),summary:alt.reason}:movementPreview(result,movements,scenario.includeSuggested),[alt,proposalPreview,result,movements,scenario.includeSuggested]);
+   title:proposalPreview?'Track 2 Shuttle Proposal':'Independent Mission Preview · '+(alt.mission?'DID '+alt.mission:alt.label),summary:alt.reason}:movementPreview(result,movements,scenario.includeSuggested,emptyStart),[alt,proposalPreview,result,movements,scenario.includeSuggested,emptyStart]);
  const scenarioName=preset?.label||(selectedPlan?'ASP '+String(selectedPlan.id).padStart(2,'0'):'Custom scenario');
  function previewMission(route){setPreview(route.id);setModal(null);setMobilePane('canvas');}
  return <TipProvider><a className="skip" href="#content" onClick={e=>{e.preventDefault();document.querySelector('main')?.focus();}}>Skip to main content</a>
@@ -166,7 +168,7 @@ function Shell(){
          <SimulatorMap scenarioKey={scenarioKey} timerSession={timerSession} scenario={scenario} result={displayed} missionGlance={missionGlance} areaPreview={areaPreview} scenarioName={displayed.title} onPointClick={togglePoint} onStationClick={toggleStation} theme={theme}
            independentPreview={alt} previewOffer={previewOffer} onPreview={previewMission} onReturn={()=>setPreview(null)}/>
        </main>
-       <ScenarioInspector movements={movements} onAddMovement={addMovement} onAddMovements={addMovements} onRemoveMovement={removeMovement}
+       <ScenarioInspector key={timerSession} movements={movements} onAddMovement={addMovement} onAddMovements={addMovements} onRemoveMovement={removeMovement}
          missionGlance={missionGlance} onPreviewMission={previewMissionGlance}
          includeSuggested={scenario.includeSuggested} onIncludeSuggestedChange={value=>set(s=>({...s,includeSuggested:value}))}
          scenario={scenario} update={set} resultTitle={result.title} onPreviewPoint={previewPoint} onPreviewArea={previewArea} onShowCanvas={()=>setMobilePane('canvas')}/>

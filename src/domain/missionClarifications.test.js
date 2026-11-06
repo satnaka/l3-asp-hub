@@ -9,6 +9,40 @@ import { buildScene, railY, routePose } from '../map/geometry.js';
 
 const did = {kind:'mission', mission:1616};
 
+test('DID 1533 starts and closes at 3A1 PF2 through the user-confirmed point sequence', () => {
+  const spec={kind:'mission',mission:1533};
+  const {service}=evaluateMovement(spec);
+  assert.equal(service.label,'3A1 PF2 ↔ 3B2 PF1');
+  assert.equal(service.fromTrack,2);
+  assert.equal(service.toTrack,1);
+  assert.deepEqual(service.waypoints.filter(v=>v.point).map(v=>v.point),['P02','P01','P05','P06']);
+  assert.equal(service.waypoints[0].station,'3A1');
+  assert.equal(service.waypoints[0].track,2);
+  assert.deepEqual(service.waypoints[0],service.waypoints.at(-1));
+  assert.ok(service.waypoints.some(v=>v.station==='3B2'&&v.track===1));
+  for(const view of ['compact','full']){
+    const {routes:[route]}=buildScene({}, {services:[service]},view);
+    assert.equal(route.path.points[0][1],railY(2));
+    assert.deepEqual(route.path.points[0],route.path.points.at(-1));
+    const samples=Array.from({length:400},(_,i)=>routePose(route,i/400));
+    assert.ok(samples.some((v,i)=>i&&v.y===railY(1)&&samples[i-1].y===v.y&&v.x>samples[i-1].x));
+    assert.ok(samples.some((v,i)=>i&&v.y===railY(2)&&samples[i-1].y===v.y&&v.x<samples[i-1].x));
+  }
+  for(const point of service.points)assert.equal(evaluateMovement(spec,{failedPoints:[point]}).service,null);
+  for(const scenario of [{ra:[1]},{tp:[1]},{ra:[5]},{tp:[5]},{blockedTracks:[{station:'3A1',track:2}]}]){
+    assert.equal(evaluateMovement(spec,scenario).service,null);
+  }
+  for(const scenario of [{plan:8},{failedPoints:['P08']}]){
+    const result=evaluate(scenario);
+    assert.equal(result.services.find(s=>s.mission===1533).fromTrack,2);
+    assert.ok(result.sources.includes(missionClarifications[1533].source));
+  }
+  assert.equal(missionForPlan(1539).fromTrack,1);
+  const record=MISSIONS.find(m=>m.id===1533);
+  assert.match(record.description,/^3A1 PL1/);
+  assert.match(missionDescription(record),/^3A1 PF2/);
+});
+
 test('DID 1616 follows the user-confirmed PF2 loop in both diagram/export layouts', () => {
   const {service} = evaluateMovement(did);
   assert.equal(service.label, '3F1 PF2 ↔ 3K1 PF2');

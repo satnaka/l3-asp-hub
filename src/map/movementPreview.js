@@ -7,8 +7,8 @@ function diagramKey(service) {
 }
 const shuttlePathKey = service => ['shuttle', service.fromTrack, ...[service.from, service.to].sort()].join('-');
 
-export function movementPreview(assessment, entries, includeSuggested) {
-  if (!entries.length) return assessment;
+export function movementPreview(assessment, entries, includeSuggested, emptyStart = false) {
+  if (!entries.length && !emptyStart) return assessment;
   const routes = new Map();
   const suggestions = includeSuggested ? assessment.services : [];
   const selected = entries.filter(entry => entry.service).map(entry => entry.service);
@@ -40,7 +40,8 @@ export function movementPreview(assessment, entries, includeSuggested) {
       (unavailable.length > 1 ? ' See Selected Movements for all ' + unavailable.length + ' unavailable routes.' : '')
     : '';
   return {
-    ...assessment, title: 'Movement Preview', manualPreview: true, movementContext: context,
+    ...assessment, title: entries.length ? 'Movement Preview' : 'New Scenario', manualPreview: true,
+    movementContext: entries.length ? context : 'No Train Movements',
     movementFeedback: feedback, summary: feedback, services,
     aspNumber: null, aspModified: false, shuttleProposal: null,
   };
