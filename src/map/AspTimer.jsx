@@ -115,17 +115,17 @@ export function AspTimer({ scenarioKey }) {
         <span className="l3-timer-readout" role="timer" aria-label="Elapsed ASP Duration" aria-live="off">
           {formatDuration(Math.floor(elapsedAt(timer, now) / 1000))}
         </span>
-        <ActionButton type="button" size="sm" variant="outline" className="l3-timer-action"
+        <ActionButton type="button" size="icon" variant="secondary" className="l3-timer-action"
           aria-label={action + ' ASP Timer'} onClick={running ? () => finish(false) : start}>
-          {running ? <Pause size={12} aria-hidden="true" /> : <Play size={12} aria-hidden="true" />}{action}
+          {running ? <Pause size={14} aria-hidden="true" /> : <Play size={14} aria-hidden="true" />}
         </ActionButton>
-        {hasRun && !timer.stopped && <ActionButton type="button" size="sm" variant="ghost"
+        {hasRun && !timer.stopped && <ActionButton type="button" size="icon" variant="ghost"
           className="l3-timer-stop" aria-label="Stop ASP Timer" onClick={() => finish(true)}>
-          <Square size={11} aria-hidden="true" />Stop
+          <Square size={13} aria-hidden="true" />
         </ActionButton>}
         <ActionButton type="button" size="icon" variant="ghost" className="l3-timer-reset"
           disabled={!hasRun} aria-label="Reset ASP Timer"
-          title="Reset ASP Timer" onClick={() => setTimer(idle)}>
+          onClick={() => setTimer(idle)}>
           <RotateCcw size={13} aria-hidden="true" />
         </ActionButton>
       </div>

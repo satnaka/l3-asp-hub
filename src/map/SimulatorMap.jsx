@@ -3,7 +3,7 @@ import { ChevronDown, Download, ArrowLeftRight, Expand, Focus, LoaderCircle, Min
 import { ActionButton, Tip } from '../components/ProUI';
 import { useNotifications } from '../components/NotificationIsland';
 import { aspLabel, titleCase } from '../titleCase.js';
-import { buildScene, colorsFor, routePose } from './geometry.js';
+import { HEIGHT, buildScene, colorsFor, routePose } from './geometry.js';
 import { TrackDrawing, MovingTrains } from './TrackDrawing.jsx';
 import { AspTimer } from './AspTimer.jsx';
 import './map.css';
@@ -39,7 +39,8 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,result,onPointCl
   independentPreview,previewOffer,onPreview,onReturn}) {
   const [localView,setView]=useState('compact'),view=outerView||localView;
   const [playing,setPlaying]=useState(()=>!window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  const [speed,setSpeed]=useState(1),[zoom,setZoom]=useState(1),[viewport,setViewport]=useState(900);
+  const [speed,setSpeed]=useState(1),[zoom,setZoom]=useState(1);
+  const [{width:viewport,height:viewportHeight},setViewport]=useState({width:900,height:HEIGHT});
   const [expanded,setExpanded]=useState(false),[menu,setMenu]=useState(false),[exporting,setExporting]=useState(false);
   const {notify,beginExport,updateExport,endExport}=useNotifications();
   const scroll=useRef(null),dropdown=useRef(null),trigger=useRef(null),active=useRef(null),slider=useRef(null),clock=useRef(0),pan=useRef(null);
@@ -49,8 +50,11 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,result,onPointCl
   const moving=scene.routes.some(r=>r.path);
   const hasAnimation=moving||scene.alerts.length>0;
   const unresolved=scene.routes.filter(r=>!r.path);
-  const naturalWidth=fitOverview?viewport:Math.max(viewport,scene.width);
-  const width=Math.max(Math.min(300,viewport),Math.round(naturalWidth*zoom));
+  // Fit both dimensions: the timer and service legend can change the map's
+  // available height without changing the browser width.
+  const fittedWidth=Math.min(viewport,viewportHeight*scene.width/HEIGHT);
+  const naturalWidth=fitOverview?fittedWidth:Math.min(Math.max(viewport,scene.width),viewportHeight*scene.width/HEIGHT);
+  const width=Math.max(1,Math.floor(naturalWidth*zoom));
   const previousKey=useRef('');
   const signature=JSON.stringify([scenario,result.services.map(s=>[s.id,s.animation])]);
   useEffect(()=>{
@@ -59,7 +63,7 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,result,onPointCl
   },[signature]);
   useEffect(()=>{
     const el=scroll.current;if(!el)return;
-    const resize=()=>setViewport(Math.max(1,Math.round(el.getBoundingClientRect().width)));
+    const resize=()=>setViewport({width:Math.max(1,el.clientWidth),height:Math.max(1,el.clientHeight)});
     const obs=new ResizeObserver(resize);obs.observe(el);resize();return ()=>obs.disconnect();
   },[]);
   useEffect(()=>()=>{active.current?.abort();},[]);
@@ -155,7 +159,7 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,result,onPointCl
           <div className="l3-zoom">
             <IconButton label="Zoom Out" onClick={()=>clampZoom(zoom-.25)}><Minus size={13}/></IconButton><span>{Math.round(zoom*100)}%</span>
             <IconButton label="Zoom In" disabled={zoom>=2.5} onClick={()=>clampZoom(zoom+.25)}><Plus size={13}/></IconButton>
-            <IconButton label="Fit Diagram" onClick={()=>{setZoom(viewport/naturalWidth);scroll.current.scrollTo(0,0);}}><Focus size={14}/></IconButton>
+            <IconButton label="Fit Diagram" onClick={()=>{setZoom(fittedWidth/naturalWidth);scroll.current.scrollTo(0,0);}}><Focus size={14}/></IconButton>
           </div>
         </div>
       </div>

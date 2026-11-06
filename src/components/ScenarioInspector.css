@@ -157,10 +157,9 @@
 .si-cards > span { min-width: 0; }
 .scenario-inspector .si-choice, .si-track-pair {
   border-radius: 10px;
-  border: 1px solid var(--glass-line);
-  background-color: var(--glass-control);
-  background-image: var(--glass-lustre);
-  box-shadow: var(--glass-outline);
+  border: 1px solid var(--border);
+  background-color: var(--control-surface);
+  box-shadow: none;
 }
 .scenario-inspector .si-choice {
   position: relative;
@@ -186,8 +185,8 @@
 .si-fault-node { fill: var(--card); }
 .si-choice .si-choice-check { position: absolute; right: 3px; top: 3px; color: var(--si-tone); }
 .scenario-inspector .si-choice[aria-pressed=true] {
-  border-color: color-mix(in srgb,var(--si-tone) 65%,var(--glass-line));
-  background-color: color-mix(in srgb,var(--si-tone) 11%,var(--glass-control));
+  border-color: color-mix(in srgb,var(--si-tone) 65%,var(--border));
+  background-color: color-mix(in srgb,var(--si-tone) 11%,var(--control-surface));
 }
 .si-choice[aria-pressed=true] .si-condition-icon, .si-tab[aria-selected=true] .si-condition-icon { color: var(--si-tone); }
 
@@ -195,7 +194,7 @@
 .si-station-code { margin-right: auto; font-size: 11px; font-weight: 640; }
 .scenario-inspector .si-track-key {
   height: 27px; min-width: 30px; padding: 0 4px; border-radius: 6px; font-size: 11px;
-  font-variant-numeric: tabular-nums; color: var(--muted-foreground); background: var(--glass-well);
+  font-variant-numeric: tabular-nums; color: var(--muted-foreground); background: var(--muted);
 }
 .scenario-inspector .si-track-key[aria-pressed=true] {
   background: var(--si-track-selected); color: white; box-shadow: inset 0 0 0 1px var(--ring);
@@ -206,8 +205,8 @@
   color: var(--muted-foreground); font-size: 11px; font-variant-numeric: tabular-nums;
 }
 .scenario-inspector .si-pager button {
-  width: 30px; height: 29px; padding: 0; border: 1px solid var(--glass-line);
-  background: var(--glass-control); border-radius: 8px;
+  width: 30px; height: 29px; padding: 0; border: 1px solid var(--border);
+  background: var(--control-surface); border-radius: 8px;
 }
 .scenario-inspector button:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
 .scenario-inspector :is(.si-tab,.si-choice):focus-visible .si-condition-icon {
@@ -215,7 +214,7 @@
 }
 @media (hover:hover) {
   .scenario-inspector .si-choice:hover, .scenario-inspector .si-track-key:hover {
-    border-color: var(--si-tone); background-color: color-mix(in srgb,var(--si-tone) 12%,var(--glass-control));
+    border-color: var(--si-tone); background-color: color-mix(in srgb,var(--si-tone) 12%,var(--control-surface));
   }
   .scenario-inspector .si-track-key[aria-pressed=true]:hover { background-color: var(--si-track-selected); }
   .scenario-inspector :is(.si-tab,.si-choice):hover .si-condition-icon {
@@ -257,8 +256,8 @@
   display: grid;
   gap: 7px;
   padding: 10px 12px;
-  border-top: 1px solid var(--glass-line);
-  background: var(--glass-control);
+  border-top: 1px solid var(--border);
+  background: var(--control-surface);
 }
 .scenario-inspector .si-movements h3 { font-size: 12px; }
 .si-movement-actions, .si-station-fields {
@@ -273,9 +272,9 @@
   padding-inline: 4px;
   font-size: 11px;
   border-radius: 10px;
-  border: 1px solid var(--glass-line);
-  background: var(--glass-lustre), var(--glass-control);
-  box-shadow: var(--glass-outline);
+  border: 1px solid var(--border);
+  background: var(--control-surface);
+  box-shadow: none;
 }
 .scenario-inspector .si-selected-count {
   height: 23px; padding: 0 5px; gap: 2px;
@@ -287,14 +286,14 @@
 .si-movement-form .form-field { min-width: 0; }
 .si-movement-form .form-field :is(select, input) {
   min-width: 0; width: 100%; min-height: 38px; border-radius: 8px;
-  padding: 6px 8px; background: var(--card); color: var(--foreground); border: 1px solid var(--glass-line);
+  padding: 6px 8px; background: var(--card); color: var(--foreground); border: 1px solid var(--border);
   font: inherit;
 }
 .si-movement-form :is(select, input):focus-visible, .si-include input:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
 .si-movement-form .form-actions { margin-top: 2px; }
 .si-mission-count, .si-mission-source small { color: var(--muted-foreground); font-size: 11px; }
 .si-mission-source, .si-movement-list li {
-  padding: 10px; border-radius: 10px; background: var(--card); border: 1px solid var(--glass-line);
+  padding: 10px; border-radius: 10px; background: var(--card); border: 1px solid var(--border);
 }
 .si-mission-source strong, .si-movement-list strong { font-size: 13px; }
 .si-mission-source p, .si-movement-list li p { font-size: 12px; line-height: 1.4; margin: 3px 0; }
@@ -305,6 +304,14 @@
 .si-movement-list .icon-btn { flex: none; }
 
 .si-mobile-result { display:none }
+@media (min-width:1024px) and (max-height:820px) {
+  .si-head { padding:10px; }
+  .si-scroll { padding:10px; }
+  .si-intro { margin-bottom:8px; }
+  .si-filters { margin-bottom:8px; gap:5px; }
+  .si-choice-space { --si-row:42px; --si-gap:4px; }
+  .si-movements { padding:8px 10px; gap:5px; }
+}
 @media(max-width:1023px) {
   .si-mobile-result { flex:none; display:flex; align-items:center; justify-content:space-between; gap:8px; padding:9px 12px; border-top:1px solid var(--border) }
   .si-mobile-result span { font-size:11px; font-weight:550; line-height:1.3 }

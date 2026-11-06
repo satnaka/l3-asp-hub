@@ -18,7 +18,7 @@ import {Dialog} from './Dialog';
 import {titleCase} from './titleCase';
 import './studio.css';
 import './workspace.css';
-import './macos-glass.css';
+import './beui-theme.css';
 const pages=[['simulator','Service Simulator',Activity],['saved','Saved Scenarios',Bookmark],['plans','Plan Library',BookOpen],['missions','Mission Register',Route],['areas','Protection Areas',ShieldCheck]];
 const read=(k,fallback)=>{try{return JSON.parse(localStorage.getItem('line3-studio:'+k))??fallback;}catch{return fallback;}};
 const write=(k,v)=>{try{localStorage.setItem('line3-studio:'+k,JSON.stringify(v));return true;}catch{return false;}};

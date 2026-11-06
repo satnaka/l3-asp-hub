@@ -80,3 +80,10 @@ main.artboard-slot { width:100%; padding:0; margin:0; max-width:none; position:r
 @media(max-width:420px) { .workspace-ident .workspace-mark>span { display:none } .workspace-ident .workspace-mark strong { font-size:10px; max-width:152px } }
 
 .eyebrow,.micro-heading,.service-kind { text-transform:none }
+
+/* Leave room for the three working panes on shorter laptop viewports. */
+@media (min-width:1024px) and (max-height:820px) {
+  .studio-workspace { padding:8px; gap:8px }
+  .workspace-bar { height:48px; padding-inline:14px }
+  .studio-columns { grid-template-columns:220px minmax(0,1fr) 320px; gap:8px }
+}

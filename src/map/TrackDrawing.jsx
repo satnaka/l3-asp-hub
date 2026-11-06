@@ -1,4 +1,4 @@
-import React, { useId } from 'react';
+import React from 'react';
 import './status.css';
 import { D1_POCKET_END_X } from '../domain/routes.js';
 import { pointById, stationX } from '../domain/network.js';
@@ -28,7 +28,6 @@ function chevrons(route, avoid, color) {
 
 export function TrackDrawing({scene,colors:c,onPointClick,showPoints=true,exportLabel,studio=false,pulseStrength=0}) {
   const {x,scenario}=scene;
-  const glassId='station-glass-'+useId().replace(/[^a-z0-9_-]/gi,'');
   const compactLabel=studio&&scene.condensed;
   const stationWidth=compactLabel?32:42;
   const failed=new Set(scenario.failedPoints||[]);
@@ -40,16 +39,12 @@ export function TrackDrawing({scene,colors:c,onPointClick,showPoints=true,export
 
   const xyStations=scene.stations.flatMap(s=>[platformX(s,1),platformX(s,2)]);
   const avoid=[...xyStations,...scene.points.map(p=>x(p.x))];
-  const label={fontFamily:'Inter, -apple-system, BlinkMacSystemFont, Arial, sans-serif',textAnchor:'middle',fill:c.ink};
+  const label={fontFamily:'Geist Variable, Geist, Arial, sans-serif',textAnchor:'middle',fill:c.ink};
   const mono={fontFamily:'ui-monospace, SFMono-Regular, Menlo, Consolas, monospace',textAnchor:'middle',fill:c.subtle};
   const layers={pointerEvents:'none'};
   const head=exportLabel?.height||0;
   return <svg className="l3-svg" xmlns="http://www.w3.org/2000/svg" width={scene.width} height={HEIGHT+head}
     viewBox={'0 0 '+scene.width+' '+(HEIGHT+head)} aria-label="Line 3 interactive track diagram. Track 2 above Track 1. Select a numbered point to toggle a failure.">
-    <defs><linearGradient id={glassId} x1="0" y1="0" x2="0" y2="1" gradientUnits="objectBoundingBox">
-      <stop offset="0" stopColor="#fff" stopOpacity=".16"/><stop offset=".47" stopColor="#fff" stopOpacity=".045"/>
-      <stop offset=".52" stopColor="#fff" stopOpacity="0"/><stop offset="1" stopColor={c.rail} stopOpacity=".13"/>
-    </linearGradient></defs>
     {!studio&&<rect width="100%" height="100%" fill={c.paper}/>}
     {exportLabel&&<g fontFamily={label.fontFamily}>
       <text x="20" y="23" fontSize="14" fontWeight="700" fill={c.ink}>{exportLabel.title}</text>
@@ -92,8 +87,6 @@ export function TrackDrawing({scene,colors:c,onPointClick,showPoints=true,export
         const active=scene.routes.find(r=>r.service.spans?.some(span=>span.track===t&&span.start<=stationX(s,t)&&stationX(s,t)<=span.end));
         return <g key={t} data-platform={s+'-'+t} data-out-of-service={block||undefined}>
           <rect x={px-stationWidth/2} y={by-11} width={stationWidth} height="22" rx="6" fill={block?c.failBg:c.badge} stroke={block?'none':c.edge}/>
-          <rect x={px-stationWidth/2+1} y={by-10} width={stationWidth-2} height="20" rx="5" fill={'url(#'+glassId+')'}/>
-          <path d={'M'+(px-stationWidth/2+6)+' '+(by-9.4)+'h'+(stationWidth-12)} stroke="#fff" strokeOpacity=".45" strokeWidth=".8" strokeLinecap="round"/>
           {block&&<rect className={studio?'l3-alert-pulse l3-platform-pulse':undefined} x={px-stationWidth/2} y={by-11} width={stationWidth} height="22" rx="6" fill="none" stroke={c.fail} strokeWidth="1" opacity={.32+.68*pulseStrength}/>}
           <text {...label} x={px} y={by+4.5} fontSize={compactLabel?11.5:12.5} fontWeight="700">{s}</text>
           <circle cx={px} cy={py} r={coLocated?5.7:4.2} fill={c.paper} stroke={block?c.rail:active?c[active.color]:c.rail} strokeWidth={coLocated?1.5:2.3}/>

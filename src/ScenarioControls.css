@@ -22,8 +22,8 @@
   min-height: 40px;
   padding: 4px 6px;
   border-radius: 9px;
-  background: var(--glass-control);
-  box-shadow: var(--glass-outline);
+  background: var(--control-surface);
+  box-shadow: none;
 }
 .sc-body .studio-choice-title {
   display: flex;
@@ -50,7 +50,7 @@
 .sc-body .studio-choice:has(input:checked) > [inert] { opacity: 1; }
 .sc-body .studio-choice:has(input:checked) {
   border-color: var(--sc-signal);
-  background: color-mix(in srgb,var(--sc-signal) 10%,var(--glass-control));
+  background: color-mix(in srgb,var(--sc-signal) 10%,var(--control-surface));
 }
 .sc-choice-icon { flex: none; }
 .sc-body .studio-choice:has(input:checked) .sc-choice-icon { color: var(--sc-signal); }
