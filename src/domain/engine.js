@@ -37,18 +37,16 @@ const criticalSourceConflicts={
   '5:1533':'ASP 05 gives different western endpoints on pp. 8 and 28.',
   '9:1594':'ASP 09 gives 3J1 in the service description and 3K1 in the mission instruction.',
   '12:1533':'ASP 12 gives different western endpoints on pp. 15 and 29.',
-  '19:1569':'ASP 19 names P18/P22 at 3G1, but the key-area drawing places P22 at 3J1.',
 };
 const eastG1Conflict='The 3G1 front crossover needs confirmation. ASP 19 names P18/P22 but P22 is drawn at 3J1.';
 export const unresolvedMission={
-  1550:eastG1Conflict,1568:eastG1Conflict,1587:eastG1Conflict,1590:eastG1Conflict,1597:eastG1Conflict,1607:eastG1Conflict,
+  1550:eastG1Conflict,1587:eastG1Conflict,1590:eastG1Conflict,1597:eastG1Conflict,1607:eastG1Conflict,
   1529:'Batch 1A only. The train batch is unspecified.',
   1530:'Batch 1A / 2A restriction. The train batch is unspecified.',
   1534:'No crossover pair or full return path is supplied.',
   1547:'The 3E3 front crossover and PL2 endpoint need a confirmed switching path.',
   1549:'The named rear crossover is at 3F2, beyond the 3F1 endpoint.',
   1557:'The 3B2 PL2 endpoint differs from the point-annotated rear-crossover mission 1533.',
-  1569:'ASP 19 names P18/P22 at 3G1, but P22 is drawn at 3J1.',
   1571:'The named 3A1 front crossover conflicts with the note specifying P02/P01.',
   1576:'The endpoint is printed as E3E. Confirm its identity.',
   1586:'Confirm which 3J1 start and crossover path applies to the PL1 departure.',
@@ -210,6 +208,13 @@ export function evaluate(input={}) {
       out.summary=reference.service.replace('Point 14 & Point 15','Point 16 & Point 17')+' DID 1616: '+missionClarifications[1616].note;
       out.checks.push(missionClarifications[1616].sourceDifference);
       out.sources.push(missionClarifications[1616].source);
+    }
+    if(reference.id===19){
+      out.aspModified=true;
+      out.title='ASP 19 with Modification';
+      out.summary='Short Turnback: '+missionClarifications[1569].note;
+      out.checks.push(missionClarifications[1569].sourceDifference);
+      out.sources.push(missionClarifications[1569].source);
     }
   }
   if(reference&&equipmentMatchIds.includes(reference.id)&&!s.plan)out.checks.push('Station selections establish only the geographic overlap. Confirm the equipment-specific failure in the source condition.');

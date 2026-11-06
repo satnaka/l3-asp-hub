@@ -7,6 +7,20 @@ export const missionClarifications = {
     note: 'Start at 3A1 PF2, use P02 → P01 to reach Track 1, continue to 3B2 PF1, turn back via P05 → P06 onto Track 2, and return to 3A1 PF2. Repeat the loop.',
     sourceDifference: 'The user confirmed the starting platform as 3A1 PF2. Workbook row 23 says PL1/PF1 at 3A1; its P02/P01 and P05/P06 point pairs agree. The original workbook and ASP passenger-service wording are retained separately.',
   },
+  1568: {
+    label: '3A1 PF1 ↔ 3G1 PF2',
+    description: '3A1 PF1 ↔ 3G1 PF2 · P23 → P18 at 3G1 · Return via P04 → P03 at 3A1',
+    source: 'User training · DID 1568 · 6 November 2026',
+    note: 'Start at 3A1 PF1 on Track 1, cross P23 → P18 onto Track 2 before 3G1 PF2, then return on Track 2 via P04 → P03 to 3A1 PF1. Repeat the loop.',
+    sourceDifference: 'The user explicitly corrected the initial P02/P03 return wording to P04 → P03, the 3A1 front crossover. Workbook row 58 names the front crossovers at 3A1 and 3G1; the user supplies the exact point sequence. The original workbook is retained.',
+  },
+  1569: {
+    label: '3A1 PF2 ↔ 3G1 PF2',
+    description: '3A1 PF2 ↔ 3G1 PF2 · P02 → P01 at 3A1 · P23 → P18 at 3G1',
+    source: 'User training · DID 1569 · 6 November 2026',
+    note: 'Start at 3A1 PF2, use P02 → P01 to reach Track 1, cross P23 → P18 onto Track 2 before 3G1 PF2, then return on Track 2 to 3A1 PF2. Repeat the loop.',
+    sourceDifference: 'The user confirmed 3A1 PF2 and P23 → P18 for DID 1569. Workbook row 59 names 3A1 PL1; ASP 19, page 22, prints P18/P22. The original sources are retained, and ASP 19 is shown with Modification using the confirmed movement. Unresolved 3G1 missions are unchanged.',
+  },
   1616: {
     label: '3F1 PF2 ↔ 3K1 PF2',
     description: '3F1 Track 2 ↔ 3K1 Track 2 · P16 → P17 Front Crossover · P31 → P26 Rear Crossover',

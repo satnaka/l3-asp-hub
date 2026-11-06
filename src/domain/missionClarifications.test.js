@@ -43,6 +43,82 @@ test('DID 1533 starts and closes at 3A1 PF2 through the user-confirmed point seq
   assert.match(missionDescription(record),/^3A1 PF2/);
 });
 
+test('DID 1569 reaches 3G1 PF2 through P23/P18 and closes at 3A1 PF2', () => {
+  const spec={kind:'mission',mission:1569};
+  const {service}=evaluateMovement(spec);
+  assert.equal(service.label,'3A1 PF2 ↔ 3G1 PF2');
+  assert.deepEqual([service.fromTrack,service.toTrack],[2,2]);
+  assert.deepEqual(service.waypoints.filter(v=>v.point).map(v=>v.point),['P02','P01','P23','P18']);
+  assert.deepEqual(service.waypoints[0],{station:'3A1',x:stationX('3A1',2),track:2});
+  assert.deepEqual(service.waypoints[0],service.waypoints.at(-1));
+  const upper=service.waypoints.findIndex(v=>v.point==='P18');
+  assert.equal(service.waypoints[upper+1].station,'3G1');
+  assert.equal(service.waypoints[upper+1].track,2);
+  assert.equal(service.spans.find(s=>s.track===1).end,1360);
+  assert.equal(service.spans.find(s=>s.track===2).end,stationX('3G1',2));
+  for(const view of ['compact','full']){
+    const {routes:[route]}=buildScene({}, {services:[service]},view);
+    assert.equal(route.path.points[0][1],railY(2));
+    assert.deepEqual(route.path.points[0],route.path.points.at(-1));
+    const samples=Array.from({length:400},(_,i)=>routePose(route,i/400));
+    assert.ok(samples.some((v,i)=>i&&v.y===railY(1)&&samples[i-1].y===v.y&&v.x>samples[i-1].x));
+    assert.ok(samples.some((v,i)=>i&&v.y===railY(2)&&samples[i-1].y===v.y&&v.x<samples[i-1].x));
+  }
+  for(const point of service.points)assert.equal(evaluateMovement(spec,{failedPoints:[point]}).service,null);
+  for(const scenario of [{ra:[1]},{tp:[1]},{ra:[13]},{tp:[13]},
+    {blockedTracks:[{station:'3G1',track:2}]},{blockedTracks:[{station:'3F1',track:1}]}]){
+    assert.equal(evaluateMovement(spec,scenario).service,null);
+  }
+  for(const scenario of [{failedPoints:['P22']},{ra:[14]},{blockedTracks:[{station:'3G1',track:1}]}]){
+    assert.ok(evaluateMovement(spec,scenario).service);
+  }
+});
+
+test('ASP 19 uses the clarified DID 1569 with modification and preserves the original sources', () => {
+  for(const scenario of [{plan:19},{blockedTracks:['3H1','3J1'].flatMap(station=>[1,2].map(track=>({station,track})))}]){
+    const result=evaluate(scenario);
+    assert.equal(result.aspNumber,19);assert.equal(result.aspModified,true);
+    assert.equal(result.title,'ASP 19 with Modification');
+    assert.deepEqual(result.services.map(s=>s.mission),[1569]);
+    assert.ok(result.sources.includes(missionClarifications[1569].source));
+    assert.ok(result.checks.includes(missionClarifications[1569].sourceDifference));
+  }
+  assert.equal(evaluate({plan:19,failedPoints:['P23']}).services.length,0);
+  assert.match(PLANS.find(p=>p.id===19).service,/Point 18 & Point 22/);
+  const original=MISSIONS.find(m=>m.id===1569);
+  assert.match(original.description,/^3A1 PL1/);
+  assert.match(missionDescription(original),/^3A1 PF2.*P23 → P18/);
+  for(const mission of [1550,1587,1590,1597,1607]){
+    assert.equal(evaluateMovement({kind:'mission',mission}).service,null);
+  }
+});
+
+test('DID 1568 uses its confirmed front crossover return, independently of DID 1569', () => {
+  const spec={kind:'mission',mission:1568};
+  const {service}=evaluateMovement(spec);
+  assert.equal(service.label,'3A1 PF1 ↔ 3G1 PF2');
+  assert.deepEqual(service.waypoints.filter(v=>v.point).map(v=>v.point),['P23','P18','P04','P03']);
+  assert.deepEqual(service.waypoints[0],{station:'3A1',x:stationX('3A1',1),track:1});
+  assert.deepEqual(service.waypoints[0],service.waypoints.at(-1));
+  assert.ok(service.waypoints.some(v=>v.station==='3G1'&&v.track===2));
+  for(const view of ['compact','full']){
+    const {routes:[route]}=buildScene({}, {services:[service]},view);
+    assert.equal(route.path.points[0][1],railY(1));
+    assert.deepEqual(route.path.points[0],route.path.points.at(-1));
+    const samples=Array.from({length:400},(_,i)=>routePose(route,i/400));
+    assert.ok(samples.some((v,i)=>i&&v.y===railY(1)&&samples[i-1].y===v.y&&v.x>samples[i-1].x));
+    assert.ok(samples.some((v,i)=>i&&v.y===railY(2)&&samples[i-1].y===v.y&&v.x<samples[i-1].x));
+  }
+  for(const point of ['P04','P03','P23','P18'])assert.equal(evaluateMovement(spec,{failedPoints:[point]}).service,null);
+  for(const point of ['P01','P02'])assert.ok(evaluateMovement(spec,{failedPoints:[point]}).service);
+  for(const scenario of [{ra:[1]},{tp:[13]},{blockedTracks:[{station:'3G1',track:2}]}])assert.equal(evaluateMovement(spec,scenario).service,null);
+  assert.ok(evaluateMovement(spec,{blockedTracks:[{station:'3A1',track:2}]}).service);
+  assert.deepEqual(missionForPlan(1569).westPoints,['P02','P01']);
+  assert.equal(missionForPlan(1569).fromTrack,2);
+  assert.equal(missionForPlan(1539).fromTrack,1);
+  assert.match(missionDescription(MISSIONS.find(m=>m.id===1568)),/Return via P04 → P03/);
+});
+
 test('DID 1616 follows the user-confirmed PF2 loop in both diagram/export layouts', () => {
   const {service} = evaluateMovement(did);
   assert.equal(service.label, '3F1 PF2 ↔ 3K1 PF2');

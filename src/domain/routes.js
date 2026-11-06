@@ -11,7 +11,7 @@ const west={
 const east={
   B2:['3B2',1,[5,6]], D1P1:['3D1',1,[7,9,8]], D1P:['3D1',2,[7,9,8]], E2:['3E2',1,[11,10]],
   E3:['3E3',2,[13,12]], E3viaE2:['3E3',1,[11,10]], F1W:['3F1',1,[15,14]], F1E:['3F1',2,[17,16]],
-  J1W:['3J1',1,[25,20]], J1E:['3J1',2,[27,22]],
+  G1:['3G1',2,[23,18]], J1W:['3J1',1,[25,20]], J1E:['3J1',2,[27,22]],
   K1F:['3K1',2,[29,24]], K1R:['3K1',2,[31,26]],
 };
 // Explicitly reconstructed endpoint pairs from PDF plans, mission rows with point
@@ -28,7 +28,7 @@ const specs=[
   [1553,'D1P','K1F'],[1554,'D1P','K1R'],[1555,'E2','E3'],[1556,'E2','F1W'],
   [1558,'A1F','E2'],[1559,'A1R','E2'],[1560,'A1F','E3viaE2'],[1561,'A1R','E3viaE2'],
   [1562,'A1F','E3'],[1563,'A1R','E3'],[1564,'A1F','F1W'],[1565,'A1F','F1E'],
-  [1566,'A1R','F1W'],[1567,'A1R','F1E'],
+  [1566,'A1R','F1W'],[1567,'A1R','F1E'],[1568,'A1F','G1'],[1569,'A1R2','G1'],
   [1570,'A1F','J1W'],[1572,'A1R','J1W'],[1573,'A1R','J1E'],
   [1574,'B2F','E2'],[1575,'B2F','E3viaE2'],[1577,'B2F','F1W'],[1578,'B2F','F1E'],
   [1579,'E2','F1E'],[1580,'E3','F1W'],[1581,'E3','F1E'],[1582,'G1','J1W'],
@@ -40,7 +40,7 @@ const specs=[
   [1609,'F1W','J1E'],[1610,'F1W','K1F'],[1616,'F1E','K1R'],[1619,'J1E','K1F'],
 ];
 // Evidence is directional: published east-end 3G1 point wording conflicts
-// with the drawing, even though the west-end 3G1 pair is documented.
+// with the drawing. The user has resolved the eastern pair for DIDs 1568/1569.
 const westEvidence={
   A1R:'Mission Sheet1 rows 23 and 63', A1F:'ASP 01 p. 4 and Sheet1 rows 27 and 60',
   B2F:'Mission Sheet1 rows 34 and 79', D1P:'Mission Sheet1 rows 41, 42 and 44',
@@ -83,7 +83,7 @@ function westernTurnback(signature) {
     return {depart:[start],arrive:[station(name,2),upper,fork,...dwell(end),fork,lower,start]};
   }
   const start=station(name,track);
-  // DID 1533 starts at PF2. Retain the existing rear-turnback envelope;
+  // The user-confirmed 3A1 PF2 departures retain the rear-turnback envelope;
   // only its departure platform and the start of the repeating loop change.
   if(signature==='A1R2')return {
     depart:[start,...dwell(westBuffer.A1R),...switches,station(name,1)],arrive:[start],
@@ -110,7 +110,7 @@ function easternTurnback(signature) {
   const platform=station(name,track);
   const reversal=eastBuffer[signature]||platform;
   if(switches[0].x<switches[1].x){
-    // The eastern 3K1 crossings face an eastbound train on T1.
+    // These eastern crossings face an eastbound train on T1.
     const approach=signature==='K1R'?[station(name,1)]:[];
     return [...approach,...switches,...dwell(reversal),...(reversal===platform?[]:[platform])];
   }

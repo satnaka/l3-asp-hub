@@ -67,7 +67,7 @@ test('all published scenarios and point selections return evaluated outcomes',()
   }
   assert.equal(evaluate({plan:23,ra:[1]}).status,'suspended');
   assert.equal(evaluate({failedPoints:['P30']}).status,'review');
-  assert.equal(evaluate({plan:19}).services.length,0);
+  assert.deepEqual(evaluate({plan:19}).services.map(s=>s.mission),[1569]);
 });
 test('repeated endpoint combinations retain the neighboring-station approaches',()=>{
   const options=evaluate({failedPoints:['P31']}).options;
@@ -99,7 +99,8 @@ test('the schematic reversal beyond P27 is checked separately from its junction'
 test('ambiguous east-end signatures stay review-only; all screened loops cite both ends',async()=>{
   const {loops}=await import('./routes.js');
   for(const route of loops.values())assert.ok(route.geometrySources.every(Boolean));
-  assert.ok(!loops.has(1568)&&!loops.has(1569));
+  assert.deepEqual(loops.get(1568).westPoints,['P04','P03']);
+  assert.deepEqual(loops.get(1569).eastPoints,['P23','P18']);
   assert.deepEqual(loops.get(1554).westPoints,['P08','P09','P07']);
   assert.equal(evaluate({failedPoints:['P09']}).options.find(o=>o.mission===1554).status,'blocked');
   assert.equal(evaluate({failedPoints:['P09']}).options.find(o=>o.mission===1539).status,'candidate');
