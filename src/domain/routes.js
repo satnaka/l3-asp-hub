@@ -1,5 +1,6 @@
 import { MISSIONS } from './catalog.js';
 import { stationX, pointById } from './network.js';
+import { missionClarifications } from './missionClarifications.js';
 
 const west={
   A1R:['3A1',1,[2,1]], A1F:['3A1',1,[4,3]], B2F:['3B2',2,[6,5]],
@@ -36,7 +37,7 @@ const specs=[
   [1592,'E2','J1E'],[1593,'E2','K1F'],[1594,'E2','K1R'],[1595,'E2viaE3','K1F'],
   [1596,'E2viaE3','K1R'],[1598,'E3','J1W'],
   [1605,'E3','K1F'],[1606,'E3','K1R'],[1608,'F1W','J1W'],
-  [1609,'F1W','J1E'],[1610,'F1W','K1F'],[1619,'J1E','K1F'],
+  [1609,'F1W','J1E'],[1610,'F1W','K1F'],[1616,'F1E','K1R'],[1619,'J1E','K1F'],
 ];
 // Evidence is directional: published east-end 3G1 point wording conflicts
 // with the drawing, even though the west-end 3G1 pair is documented.
@@ -143,13 +144,15 @@ export function loop(id,westId,eastId) {
   const record=MISSIONS.find(m=>m.id===id);
   const heading=record?.description.match(/^(3[A-Z][0-9]) (P[LF][12]) TO (3[A-Z][0-9]) (P[LF][12])\b/i);
   const worked=[1536,1537,1539,1543,1544,1573,1589].includes(id);
-  const label=worked||!heading ? from+' PF'+fromTrack+' ↔ '+to+' PF'+toTrack :
-    heading[1].toUpperCase()+' '+heading[2].toUpperCase()+' ↔ '+heading[3].toUpperCase()+' '+heading[4].toUpperCase();
+  const clarification=missionClarifications[id];
+  const label=clarification?.label ?? (worked||!heading ? from+' PF'+fromTrack+' ↔ '+to+' PF'+toTrack :
+    heading[1].toUpperCase()+' '+heading[2].toUpperCase()+' ↔ '+heading[3].toUpperCase()+' '+heading[4].toUpperCase());
   const animationReason=holdReasons[id];
   return {id:'did-'+id,mission:id,label,kind:'loop',from,to,fromTrack,toTrack,westPoints,eastPoints,points,
     detail:westId==='D1P'?'3D1 PF2 → P08 → P09 → pocket reversal → P09 → P07 → 3D1 PF1 · '+to+' via '+eastPoints.join(' → '):from+' via '+westPoints.join(' → ')+' · '+to+' via '+eastPoints.join(' → '),
     ...(animationReason?{animation:'schematic',animationReason}:{animation:'verified',waypoints}),
-    spans:footprint(waypoints),row:record?.row,geometrySources:[westEvidence[westId],eastEvidence[eastId]],
+    spans:footprint(waypoints),row:record?.row,
+    geometrySources:clarification?[clarification.source]:[westEvidence[westId],eastEvidence[eastId]],
   };
 }
 export const loops=new Map(specs.map(s=>[s[0],loop(...s)]));

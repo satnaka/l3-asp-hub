@@ -1,6 +1,7 @@
 import {PLANS,MISSIONS} from './catalog.js';
 import {STATIONS,POINTS,AREAS,pointById,stationX} from './network.js';
 import {loops,loop,shuttle,westShuttle,planShuttles} from './routes.js';
+import {missionClarifications} from './missionClarifications.js';
 
 export {PLANS,MISSIONS,STATIONS,POINTS,AREAS};
 export const emptyScenario=()=>({failedPoints:[],ra:[],tp:[],blockedTracks:[],plan:null});
@@ -57,7 +58,6 @@ export const unresolvedMission={
   1613:'The eastern endpoint is printed as 3JI. Confirm its identity.',
   1614:'The west-end 3F1 front crossover has differing point pairs in the plan sources.',
   1615:'The west-end 3F1 front crossover has differing point pairs in the plan sources.',
-  1616:'ASP 07/11 and ASP 12 give different pairs for its 3F1 turnback.',
   1617:'Confirm which 3J1 start and crossover path applies to the PL1 departure.',
   1618:'The 3J1 rear crossover needs confirmation for the PL2 departure.',
   1620:'The 3J1 crossover is unspecified.',
@@ -121,8 +121,7 @@ function conflict(route,s) {
   return {status:'candidate',reason:'No intersection with selected faults or protections on the drawing. Verify stopping and route-locking limits.'};
 }
 export function missionForPlan(id, planId) {
-  // These two workbook routes only have a confirmed interpretation within the named ASP.
-  if(id===1616&&planId===12)return loop(id,'F1E','K1R');
+  // This workbook route only has a confirmed interpretation within the named ASP.
   if(id===1611&&planId===13)return loop(id,'F1W','K1R');
   return loops.get(id);
 }
@@ -205,6 +204,13 @@ export function evaluate(input={}) {
     const r=planServices(reference);routes=r.routes;out.blocked.push(...r.unresolved);out.checks.push(...reference.caveats);
     out.title='ASP '+String(reference.id).padStart(2,'0')+' · '+reference.title;
     out.summary=reference.service;out.sources.push('ASP '+reference.id+' · pp. '+reference.page+', '+reference.appendix);
+    if([7,11].includes(reference.id)){
+      out.aspModified=true;
+      out.title='ASP '+String(reference.id).padStart(2,'0')+' with Modification';
+      out.summary=reference.service.replace('Point 14 & Point 15','Point 16 & Point 17')+' DID 1616: '+missionClarifications[1616].note;
+      out.checks.push(missionClarifications[1616].sourceDifference);
+      out.sources.push(missionClarifications[1616].source);
+    }
   }
   if(reference&&equipmentMatchIds.includes(reference.id)&&!s.plan)out.checks.push('Station selections establish only the geographic overlap. Confirm the equipment-specific failure in the source condition.');
   if(s.ra.length||s.tp.length||s.failedPoints.length||s.blockedTracks.length)out.sources.push('RA and TP key areas · p. 1');

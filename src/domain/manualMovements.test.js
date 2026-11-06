@@ -78,6 +78,7 @@ test('selected DID reuses verified geometry, preserves plan-only evidence and ho
   assert.match(evaluateMovement(did(1114)).reason, /row 1\b/);
   assert.equal(evaluateMovement(did(1576)).status, 'review');
   assert.equal(evaluateMovement(did(1611)).status, 'review');
+  assert.equal(evaluateMovement(did(1616)).status, 'candidate');
   assert.ok(evaluateMovement(did(1611), {plan:13}).service);
   assert.equal(evaluateMovement(did(1536), {failedPoints:['P31']}).service, null);
   assert.match(evaluateMovement(did(1539), {plan:22}).reason, /P31|P26/);
