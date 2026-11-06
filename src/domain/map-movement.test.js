@@ -103,13 +103,14 @@ test('only unavailable platforms and failed points receive alert halos on the tw
 });
 
 
-test('only effectively coincident platform glyphs use their turnout anchor on each rail',()=>{
+test('platform display anchors preserve pocket coincidence and the requested station alignment',()=>{
   const aligned=[];
   for(const station of STATIONS)for(const track of [1,2]){
     const raw=stationX(station,track),display=displayStationX(station,track);
     if(display!==raw)aligned.push([station,track,raw,display]);
   }
-  assert.deepEqual(aligned,[['3D1',1,594,592],['3D1',2,594,592]]);
+  assert.deepEqual(aligned,[['3D1',1,594,592],['3D1',2,594,592],
+    ['3F1',2,1165,1181],['3J1',2,1632,1649],['3K1',2,1815,1800]]);
   const check={failedPoints:['P07','P08','P09'],blockedTracks:[{station:'3D1',track:1},{station:'3D1',track:2}]};
   for(const mode of ['compact','full']){
     const scene=buildScene(check,evaluate(check),mode,532,true);

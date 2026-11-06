@@ -25,9 +25,22 @@ const stationAnchors=new Map();
 for(const p of POINTS){
   if(p.track&&Math.abs(stationX(p.station,p.track)-p.x)<=2)stationAnchors.set(p.station+'-'+p.track,p.x);
 }
+// Presentation alignment requested by the user. Operational checks still use
+// the original station/point coordinates, not these shared diagram anchors.
+for(const station of ['3F1','3J1','3K1'])stationAnchors.set(station+'-2',stationX(station,1));
 export const displayStationX=(station,track)=>stationAnchors.get(station+'-'+track)??stationX(station,track);
-// Align the 3F1 badges at the lower badge's position; retain each rail anchor.
-export const stationLabelX=(station,track)=>displayStationX(station,station==='3F1'?1:track);
+export const stationLabelX=displayStationX;
+
+// Add space beside the aligned stations without changing infrastructure order.
+// The same continuous axis positions rails, trains, points and protection areas.
+const clearances=[
+  [stationX('3F1',1),pointById.P16.x,24],
+  [stationX('3J1',1),pointById.P22.x,20],
+  [pointById.P24.x,stationX('3K1',1),22],
+];
+const diagramPosition=raw=>raw+clearances.reduce((extra,[from,to,space])=>
+  extra+Math.max(0,Math.min(1,(raw-from)/(to-from)))*space,0);
+const diagramSpan=(from,to)=>diagramPosition(to)-diagramPosition(from);
 
 function compactRanges(scenario,services,serviceGap,blockedPlatforms) {
   const selected = new Set(serviceGap?['3A1','3A2','3B1','3D1','3K1']:['3A1','3K1']);
@@ -77,15 +90,15 @@ function transform(ranges,scale,condensed) {
   let position=left;const sections=[];const breaks=[];
   for (const [lo,hi] of ranges) {
     if (sections.length) {breaks.push(position+gap/2);position+=gap;}
-    sections.push({lo,hi,start:position});position+=(hi-lo)*scale;
+    sections.push({lo,hi,start:position});position+=diagramSpan(lo,hi)*scale;
   }
   function x(raw) {
     for(let i=0;i<sections.length;i++) {
       const s=sections[i];
-      if (raw<s.lo && i) { const p=sections[i-1]; return p.start+(p.hi-p.lo)*scale+gap*(raw-p.hi)/(s.lo-p.hi); }
-      if (raw<=s.hi)return s.start+(raw-s.lo)*scale;
+      if (raw<s.lo && i) { const p=sections[i-1]; return p.start+diagramSpan(p.lo,p.hi)*scale+gap*(raw-p.hi)/(s.lo-p.hi); }
+      if (raw<=s.hi)return s.start+diagramSpan(s.lo,raw)*scale;
     }
-    return position+(raw-sections.at(-1).hi)*scale;
+    return position+diagramSpan(sections.at(-1).hi,raw)*scale;
   }
   return {x,width:Math.ceil(position+right),condensed,breaks,visible:v=>ranges.some(([a,b])=>a<=v&&v<=b)};
 }
@@ -135,7 +148,7 @@ export function buildScene(scenario={},result={},view='compact',availableWidth,f
   const blocked=[...(scenario.blockedTracks||[]),...(result.blockedPlatforms||[])];
   const ranges=view==='full'?[[START,END]]:compactRanges(scenario,services,serviceGap,blocked);
   // Fit the focus stations before scaling the labels. The export keeps its native source scale.
-  const rangeLength=ranges.reduce((total,[a,b])=>total+b-a,0);
+  const rangeLength=ranges.reduce((total,[a,b])=>total+diagramSpan(a,b),0);
   const condensed=fitOverview&&view==='compact'&&availableWidth<690;
   const horizontalSpace=availableWidth-(condensed?76:LEFT+RIGHT)-(ranges.length-1)*(condensed?24:48);
   const scale=availableWidth&&view==='compact'?Math.max(condensed?.48:.78,Math.min(1.27,horizontalSpace/rangeLength)):1.27;
