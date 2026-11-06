@@ -16,30 +16,14 @@ const sets = {
 };
 export const colorsFor = theme => sets[theme] || sets.light;
 
-// These are drawing anchors only. Screening retains stationX and the source
-// turnout coordinates. Keep the 3D1 platform/point glyphs concentric, and place
-// the two platforms at 3F1 and 3K1 on shared columns between their crossovers.
+// The station glyph and turnout glyph share an anchor when their source symbols
+// lie within two drawing units on the same rail (3D1 P07/P08). Screening always
+// uses stationX and the original turnout coordinates from the reference data.
 const stationAnchors=new Map();
 for(const p of POINTS){
   if(p.track&&Math.abs(stationX(p.station,p.track)-p.x)<=2)stationAnchors.set(p.station+'-'+p.track,p.x);
 }
-for(const station of ['3F1','3K1']){
-  const center=(stationX(station,1)+stationX(station,2))/2;
-  for(const track of [1,2])stationAnchors.set(station+'-'+track,center);
-}
 export const displayStationX=(station,track)=>stationAnchors.get(station+'-'+track)??stationX(station,track);
-
-// The requested 3J1 T2 / 3J2 T1 label alignment is deliberately separate from
-// platform positions. Leader lines retain each label's connection to its station.
-const labelGap=condensed=>condensed?42:54;
-export function stationLabelX(scene,station,track){
-  if(track===2&&scene.stations.includes('3J1')&&scene.stations.includes('3J2')){
-    const column=scene.x(displayStationX('3J2',1));
-    if(station==='3J1')return column;
-    if(station==='3J2')return column+labelGap(scene.condensed);
-  }
-  return scene.x(displayStationX(station,track));
-}
 
 function compactRanges(scenario,services,serviceGap,blockedPlatforms) {
   const selected = new Set(serviceGap?['3A1','3A2','3B1','3D1','3K1']:['3A1','3K1']);
@@ -65,7 +49,6 @@ function compactRanges(scenario,services,serviceGap,blockedPlatforms) {
   }
   const centralFocus=[...selected].some(code=>!compactStations.includes(code));
   if(!centralFocus)for(const station of compactStations)selected.add(station);
-  if(selected.has('3J1'))selected.add('3J2');
   intervals.push([START,serviceGap||!centralFocus?380:145],[centralFocus?1749:1574,END]);
   for (const id of scenario.failedPoints || []) {
     const p=pointById[id];if(p)intervals.push([Math.max(START,p.x-24),Math.min(END,p.x+24)]);
@@ -101,15 +84,6 @@ function transform(ranges,scale,condensed) {
     return position+(raw-sections.at(-1).hi)*scale;
   }
   return {x,width:Math.ceil(position+right),condensed,breaks,visible:v=>ranges.some(([a,b])=>a<=v&&v<=b)};
-}
-
-function spaceEasternLabels(axis,stations){
-  if(!['3J1','3J2','3K1'].every(code=>stations.includes(code)))return axis;
-  const start=axis.x(displayStationX('3J2',1)),end=axis.x(displayStationX('3K1',2));
-  const extra=Math.max(0,2*labelGap(axis.condensed)-(end-start));
-  if(!extra)return axis;
-  const spread=p=>p<=start?p:p>=end?p+extra:p+extra*(p-start)/(end-start);
-  return {...axis,x:raw=>spread(axis.x(raw)),width:Math.ceil(axis.width+extra),breaks:axis.breaks.map(spread)};
 }
 
 function movementFor(service,x) {
@@ -161,10 +135,9 @@ export function buildScene(scenario={},result={},view='compact',availableWidth,f
   const condensed=fitOverview&&view==='compact'&&availableWidth<690;
   const horizontalSpace=availableWidth-(condensed?76:LEFT+RIGHT)-(ranges.length-1)*(condensed?24:48);
   const scale=availableWidth&&view==='compact'?Math.max(condensed?.48:.78,Math.min(1.27,horizontalSpace/rangeLength)):1.27;
-  const initialAxis=transform(ranges,scale,condensed);
-  const stations=STATIONS.filter(code=>initialAxis.visible(stationX(code,2)));
-  const axis=spaceEasternLabels(initialAxis,stations);
+  const axis=transform(ranges,scale,condensed);
   const pts=POINTS.filter(p=>axis.visible(p.x));
+  const stations=STATIONS.filter(code=>axis.visible(stationX(code,2)));
   const usedColors=new Set();
   const routes=services.map((service,i)=>{
     const movement=movementFor(service,axis.x);
@@ -199,7 +172,7 @@ export function buildScene(scenario={},result={},view='compact',availableWidth,f
     const unavailable=blocked.some(b=>b.station===station&&(Number(b.track)===track||b.track==='both'||b.track===0));
     if(result.status==='suspended'||outside||unavailable||areas.some(a=>a.start<=raw&&raw<=a.end)){
       outages.add(station+'-'+track);
-      alerts.push({kind:'platform',station,track,x:stationLabelX({...axis,stations},station,track),y:track===2?45:249});
+      alerts.push({kind:'platform',station,track,x:axis.x(displayStationX(station,track)),y:track===2?45:249});
     }
   }
   for(const p of pts)if((scenario.failedPoints||[]).includes(p.id))alerts.push({kind:'point',id:p.id,x:axis.x(p.x),y:railY(p.track)});

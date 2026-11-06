@@ -2,7 +2,7 @@ import React from 'react';
 import './status.css';
 import { D1_POCKET_END_X } from '../domain/routes.js';
 import { pointById, stationX } from '../domain/network.js';
-import { HEIGHT, displayStationX, stationLabelX, lines, railY, svgPath, trainColor, routePose } from './geometry.js';
+import { HEIGHT, displayStationX, lines, railY, svgPath, trainColor, routePose } from './geometry.js';
 
 function chevrons(route, avoid, color) {
   const list=[];
@@ -32,7 +32,6 @@ export function TrackDrawing({scene,colors:c,onPointClick,showPoints=true,export
   const stationWidth=compactLabel?32:42;
   const failed=new Set(scenario.failedPoints||[]);
   const platformX=(s,t)=>x(displayStationX(s,t));
-  const badgeX=(s,t)=>stationLabelX(scene,s,t);
   const point=(id)=>[x(pointById[id].x),railY(pointById[id].track)];
   const visible=new Set(scene.points.map(p=>p.id));
   const activePoint=new Map(scene.routes.filter(r=>r.path).flatMap(r=>r.service.points.map(id=>[id,c[r.color]])));
@@ -59,8 +58,8 @@ export function TrackDrawing({scene,colors:c,onPointClick,showPoints=true,export
         <text {...mono} x={(x(a.start)+x(a.end))/2} y={a.type==='ra'?13:281} fontSize="10" fontWeight="700" fill={c.protected}>{a.type.toUpperCase()}{a.id}</text>
       </g>)}
       {scene.stations.map(s=><g key={s} {...layers}>
-        <line x1={badgeX(s,2)} y1="58" x2={platformX(s,2)} y2={railY(2)-5} stroke={c.edge} strokeDasharray="2 4"/>
-        <line x1={platformX(s,1)} y1={railY(1)+5} x2={badgeX(s,1)} y2="238" stroke={c.edge} strokeDasharray="2 4"/>
+        <line x1={platformX(s,2)} y1="58" x2={platformX(s,2)} y2={railY(2)-5} stroke={c.edge} strokeDasharray="2 4"/>
+        <line x1={platformX(s,1)} y1={railY(1)+5} x2={platformX(s,1)} y2="238" stroke={c.edge} strokeDasharray="2 4"/>
       </g>)}
       {[2,1].map(t=><g key={t} {...layers}>
         <line x1={x(14)} x2={x(1882)} y1={railY(t)} y2={railY(t)} stroke={c.rail} strokeWidth="3.5" strokeLinecap="round"/>
@@ -82,13 +81,13 @@ export function TrackDrawing({scene,colors:c,onPointClick,showPoints=true,export
       </g>)}
       {scene.breaks.map(v=><g key={v} {...layers}><text {...mono} x={v} y="150" fontSize="16" letterSpacing="2">···</text><title>Intermediate stations omitted in compact view</title></g>)}
       {scene.stations.map(s=><g key={s} {...layers}>{[2,1].map(t=>{
-        const px=platformX(s,t),bx=badgeX(s,t),py=railY(t),by=t===2?45:249;
+        const px=platformX(s,t),py=railY(t),by=t===2?45:249;
         const block=scene.outages.has(s+'-'+t);
         const active=scene.routes.find(r=>r.service.spans?.some(span=>span.track===t&&span.start<=stationX(s,t)&&stationX(s,t)<=span.end));
         return <g key={t} data-platform={s+'-'+t} data-out-of-service={block||undefined}>
-          <rect x={bx-stationWidth/2} y={by-11} width={stationWidth} height="22" rx="6" fill={block?c.failBg:c.badge} stroke={block?'none':c.edge}/>
-          {block&&<rect className={studio?'l3-alert-pulse l3-platform-pulse':undefined} x={bx-stationWidth/2} y={by-11} width={stationWidth} height="22" rx="6" fill="none" stroke={c.fail} strokeWidth="1" opacity={.32+.68*pulseStrength}/>}
-          <text {...label} x={bx} y={by+4.5} fontSize={compactLabel?11.5:12.5} fontWeight="700">{s}</text>
+          <rect x={px-stationWidth/2} y={by-11} width={stationWidth} height="22" rx="6" fill={block?c.failBg:c.badge} stroke={block?'none':c.edge}/>
+          {block&&<rect className={studio?'l3-alert-pulse l3-platform-pulse':undefined} x={px-stationWidth/2} y={by-11} width={stationWidth} height="22" rx="6" fill="none" stroke={c.fail} strokeWidth="1" opacity={.32+.68*pulseStrength}/>}
+          <text {...label} x={px} y={by+4.5} fontSize={compactLabel?11.5:12.5} fontWeight="700">{s}</text>
           <circle className="l3-station-node" cx={px} cy={py} r="2.3" fill={c.paper} stroke={block?c.rail:active?c[active.color]:c.rail} strokeWidth="1.2"/>
           {block&&<title>{s+' Track '+t+' Out of Service'}</title>}
         </g>;
