@@ -317,3 +317,33 @@
   .si-mobile-result span { font-size:11px; font-weight:550; line-height:1.3 }
   .si-mobile-result button { flex:none; font-size:11px }
 }
+
+.si-configuration { display:flex; flex-direction:column; flex:1; min-height:0; }
+.si-configuration[hidden] { display:none; }
+.si-mission-browser { display:flex; flex-direction:column; flex:1; min-height:0; overflow:hidden; }
+.si-mission-head { display:flex; align-items:center; gap:7px; }
+.si-mission-head>button { flex:none; width:28px; height:28px; }
+.si-mission-head p { margin:3px 0 0; color:var(--muted-foreground); font-size:11px; }
+.si-mission-search { display:grid; gap:8px; padding:12px; }
+.si-mission-search input { width:100%; min-width:0; padding:8px; border:1px solid var(--border); border-radius:8px; background:var(--control-surface); color:var(--foreground); font:inherit; }
+.si-mission-search input:focus-visible { outline:2px solid var(--ring); outline-offset:1px; }
+.si-mission-picks { list-style:none; display:flex; flex-wrap:wrap; gap:4px; padding:0; margin:0; max-height:72px; overflow:auto; }
+.si-mission-picks button { height:25px; padding:3px 7px; gap:4px; font-size:10px; }
+.si-mission-results { flex:1; min-height:100px; overflow:auto; padding:0 10px 10px; scrollbar-width:thin; }
+.si-mission-option { border:1px solid var(--border); background:var(--control-surface); border-radius:10px; padding:10px; margin-bottom:6px; }
+.si-mission-option[data-preview] { border-color:var(--primary); background:var(--accent-soft); }
+.si-mission-choice { width:100%; gap:8px; }
+.si-mission-choice>span { overflow-wrap:anywhere; }
+.si-mission-row-meta { display:flex; align-items:center; justify-content:space-between; margin:3px 0 -4px 28px; }
+.si-mission-row-meta small { color:var(--muted-foreground); font-size:10px; }
+.si-mission-row-meta button { width:24px; height:24px; }
+.si-mission-empty { color:var(--muted-foreground); font-size:12px; padding:12px 2px; }
+.si-mission-glance-info { flex:none; max-height:150px; overflow:auto; padding:10px 12px; border-top:1px solid var(--border); font-size:11px; }
+.si-mission-glance-info strong { font-size:12px; }
+.si-mission-glance-info p { margin:4px 0 0; line-height:1.4; color:var(--muted-foreground); }
+.si-mission-glance-info details { margin-top:6px; }
+.si-mission-glance-info summary { cursor:pointer; }
+.si-mission-submit { padding:10px 12px; border-top:1px solid var(--border); }
+.si-mission-submit>button { width:100%; }
+.si-mobile-preview { display:none; }
+@media(max-width:1023px) { .si-mobile-preview { display:inline-flex; margin-top:6px; } }

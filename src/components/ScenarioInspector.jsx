@@ -3,6 +3,7 @@ import { Check, ChevronLeft, ChevronRight, GitBranch, TrainTrack, Shield, Zap } 
 import { titleCase } from '../titleCase.js';
 import { ActionButton, Tip } from './ProUI';
 import { MovementControls } from './MovementControls';
+import { MissionBrowser } from './MissionBrowser';
 import { AREAS, POINTS, STATIONS, stationX } from '../domain/network';
 import './ScenarioInspector.css';
 
@@ -84,7 +85,10 @@ function useChoiceCapacity(space, tabKey, count) {
 }
 
 export function ScenarioInspector({ scenario, update, resultTitle, onShowCanvas, onPreviewPoint,
-  movements = [], onAddMovement, onRemoveMovement, includeSuggested, onIncludeSuggestedChange }) {
+  movements = [], onAddMovement, onAddMovements, onRemoveMovement, includeSuggested, onIncludeSuggestedChange,
+  missionGlance, onPreviewMission }) {
+  const [missionOpen,setMissionOpen]=useState(false);
+  const inspector=useRef(null);
   const [tabKey, setTabKey] = useState('failedPoints');
   const [filter, setFilter] = useState('All');
   const [page, setPage] = useState(0);
@@ -136,9 +140,14 @@ export function ScenarioInspector({ scenario, update, resultTitle, onShowCanvas,
     changeTab(target);
     tabButtons.current[target]?.focus();
   }
+  function closeMissions(){
+    setMissionOpen(false);onPreviewMission(null);
+    requestAnimationFrame(()=>inspector.current?.querySelector('[data-open-missions]')?.focus());
+  }
 
   return (
-    <aside className="scenario-inspector stage-panel" aria-labelledby={baseId + '-title'}>
+    <aside ref={inspector} className="scenario-inspector stage-panel" aria-labelledby={baseId + (missionOpen?'-mission-title':'-title')}>
+      <div className="si-configuration" hidden={missionOpen}>
       <header className="si-head">
         <div className="si-header-line">
           <h2 id={baseId + '-title'}>Tune the Scenario</h2>
@@ -211,11 +220,16 @@ export function ScenarioInspector({ scenario, update, resultTitle, onShowCanvas,
         </div>
       </div>
       <MovementControls movements={movements} onAddMovement={onAddMovement} onRemoveMovement={onRemoveMovement}
+        onBrowseMissions={()=>setMissionOpen(true)}
         includeSuggested={includeSuggested} onIncludeSuggestedChange={onIncludeSuggestedChange} onShowCanvas={onShowCanvas}/>
       <div className="si-mobile-result">
         <span aria-live="polite">{titleCase(resultTitle)}</span>
         <ActionButton size="sm" onClick={onShowCanvas}>View Result on Canvas</ActionButton>
       </div>
+      </div>
+      {missionOpen&&<MissionBrowser titleId={baseId+'-mission-title'} movements={movements}
+        onPreview={onPreviewMission} glance={missionGlance} onClose={closeMissions} onShowCanvas={onShowCanvas}
+        onAdd={specs=>{onAddMovements(specs);closeMissions();if(window.matchMedia('(max-width:1023px)').matches)onShowCanvas();}}/>}
     </aside>
   );
 }

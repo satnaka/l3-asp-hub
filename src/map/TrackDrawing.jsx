@@ -34,7 +34,7 @@ export function TrackDrawing({scene,colors:c,onPointClick,showPoints=true,export
   const platformX=(s,t)=>x(displayStationX(s,t));
   const point=(id)=>[x(pointById[id].x),railY(pointById[id].track)];
   const visible=new Set(scene.points.map(p=>p.id));
-  const activePoint=new Map(scene.routes.filter(r=>r.path).flatMap(r=>r.service.points.map(id=>[id,c[r.color]])));
+  const activePoint=new Map(scene.routes.filter(r=>r.path&&!r.service.glance).flatMap(r=>r.service.points.map(id=>[id,c[r.color]])));
   const gap=scene.serviceGap;
 
   const xyStations=scene.stations.flatMap(s=>[platformX(s,1),platformX(s,2)]);
@@ -52,7 +52,7 @@ export function TrackDrawing({scene,colors:c,onPointClick,showPoints=true,export
       {exportLabel.note&&<text x="20" y={head-17} fontSize="12" fill={c.ink}>{exportLabel.note}</text>}
     </g>}
     <g transform={'translate(0 '+head+')'}>
-      {scene.areas.map(a=><g key={a.type+a.id} {...layers}>
+      {scene.areas.map(a=><g key={a.type+a.id} {...layers} className={studio?'l3-protection-pulse':undefined} data-protection-area={a.type.toUpperCase()+a.id}>
         <rect x={x(a.start)} y={18} width={Math.max(1,x(a.end)-x(a.start))} height={250} fill={c.strip} opacity={a.type==='ra'?.13:.09} rx="5"/>
         <path d={svgPath(a.type==='ra'?[[x(a.start),21],[x(a.start),18],[x(a.end),18],[x(a.end),21]]:[[x(a.start),263],[x(a.start),266],[x(a.end),266],[x(a.end),263]])} fill="none" stroke={c.protected} strokeWidth="1" opacity=".65"/>
         <text {...mono} x={(x(a.start)+x(a.end))/2} y={a.type==='ra'?13:281} fontSize="10" fontWeight="700" fill={c.protected}>{a.type.toUpperCase()}{a.id}</text>
@@ -75,8 +75,8 @@ export function TrackDrawing({scene,colors:c,onPointClick,showPoints=true,export
         </g>)}
 
       </g>}
-      {scene.routes.map(r=><g key={r.service.id} {...layers}>
-        {r.path?<><path d={svgPath(r.path.points)} stroke={c[r.color]} strokeWidth="4.8" strokeLinejoin="round" strokeLinecap="round" fill="none"/>{chevrons(r,avoid,c[r.color])}</>:
+      {scene.routes.map(r=><g key={r.service.id} {...layers} data-mission-glance={r.service.glance?r.service.mission:undefined}>
+        {r.path?<><path className={r.service.glance?'l3-glance-route':undefined} d={svgPath(r.path.points)} stroke={c[r.color]} strokeWidth={r.service.glance?3.6:4.8} strokeDasharray={r.service.glance?'9 7':undefined} strokeLinejoin="round" strokeLinecap="round" fill="none"/>{!r.service.glance&&chevrons(r,avoid,c[r.color])}</>:
           (r.service.spans||[]).map((s,i)=><line key={i} x1={x(s.start)} x2={x(s.end)} y1={railY(s.track)} y2={railY(s.track)} stroke={c[r.color]} strokeWidth="4" strokeDasharray="5 7"/>)}
       </g>)}
       {scene.breaks.map(v=><g key={v} {...layers}><text {...mono} x={v} y="150" fontSize="16" letterSpacing="2">···</text><title>Intermediate stations omitted in compact view</title></g>)}
@@ -127,6 +127,6 @@ export function Train({pose,color,variant}) {
 
 export function MovingTrains({scene,colors,phase}) {
   return <svg className="l3-moving" viewBox={'0 0 '+scene.width+' '+HEIGHT} xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-    {scene.routes.filter(r=>r.path).map(r=><Train key={r.service.id} pose={routePose(r,phase)} color={trainColor(r,colors)} variant={r.service.trainMovementNote?'DID '+r.service.mission+' Train Movement · '+r.service.label:r.service.label}/>)}
+    {scene.routes.filter(r=>r.path&&!r.service.glance).map(r=><Train key={r.service.id} pose={routePose(r,phase)} color={trainColor(r,colors)} variant={r.service.trainMovementNote?'DID '+r.service.mission+' Train Movement · '+r.service.label:r.service.label}/>)}
   </svg>;
 }

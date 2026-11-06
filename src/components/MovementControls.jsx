@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { ArrowLeftRight, ChevronRight, Route, X } from 'lucide-react';
 import { Dialog } from '../Dialog';
-import { MISSIONS } from '../domain/catalog';
 import { STATIONS } from '../domain/network';
 import { ActionButton } from './ProUI';
 
@@ -43,45 +42,7 @@ function ShuttleForm({onAdd, onCancel}) {
   </form>;
 }
 
-function MissionForm({onAdd, onCancel}) {
-  const [query, setQuery] = useState('');
-  const [selected, setSelected] = useState('');
-  const words = query.trim().toUpperCase().split(/\s+/).filter(Boolean);
-  const matches = MISSIONS.filter(mission => {
-    const text = ['DID', mission.id, mission.type, mission.description, mission.notes].join(' ').toUpperCase();
-    return words.every(word => text.includes(word));
-  });
-  const mission = matches.find(item => String(item.id) === selected) || (matches.length === 1 ? matches[0] : null);
-
-  return <form className="dialog-body si-movement-form" onSubmit={event => {
-    event.preventDefault();
-    if (mission) onAdd({ kind: 'mission', mission: mission.id });
-  }}>
-    <label className="form-field">Search Missions
-      <input type="search" placeholder="DID, station or crossover" value={query}
-        onChange={event => { setQuery(event.target.value); setSelected(''); }}/>
-    </label>
-    <label className="form-field">Mission DID
-      <select value={mission?.id ?? ''} disabled={!matches.length} onChange={event => setSelected(event.target.value)}>
-        <option value="">{matches.length ? 'Choose a Mission' : 'No Matching Missions'}</option>
-        {matches.map(item => <option key={item.id} value={item.id}>DID {item.id} · {item.type} · {item.description}</option>)}
-      </select>
-    </label>
-    <small className="si-mission-count" role="status">{matches.length} {matches.length === 1 ? 'mission' : 'missions'} in the register{words.length ? ' match your search' : ''}.</small>
-    {mission && <div className="si-mission-source">
-      <strong>DID {mission.id} · {mission.type}</strong>
-      <p>{mission.description}</p>
-      {mission.notes && <p>{mission.notes}</p>}
-      <small>Mission workbook · Sheet1 row {mission.row}</small>
-    </div>}
-    <div className="form-actions">
-      <ActionButton variant="outline" type="button" onClick={onCancel}>Cancel</ActionButton>
-      <ActionButton type="submit" disabled={!mission}><Route size={14} aria-hidden/>Show Mission</ActionButton>
-    </div>
-  </form>;
-}
-
-export function MovementControls({movements, onAddMovement, onRemoveMovement, includeSuggested, onIncludeSuggestedChange, onShowCanvas}) {
+export function MovementControls({movements, onAddMovement, onRemoveMovement, includeSuggested, onIncludeSuggestedChange, onShowCanvas, onBrowseMissions}) {
   const [mode, setMode] = useState(null);
   const hidden = movements.filter(item => !item.service).length;
   const close = () => setMode(null);
@@ -106,16 +67,15 @@ export function MovementControls({movements, onAddMovement, onRemoveMovement, in
     </div>
     <div className="si-movement-actions">
       <ActionButton variant="outline" size="sm" onClick={() => setMode('shuttle')}><ArrowLeftRight size={14} aria-hidden/>Add Shuttle Train</ActionButton>
-      <ActionButton variant="outline" size="sm" onClick={() => setMode('mission')}><Route size={14} aria-hidden/>Mission DID</ActionButton>
+      <ActionButton variant="outline" size="sm" data-open-missions onClick={onBrowseMissions}><Route size={14} aria-hidden/>Mission DID</ActionButton>
     </div>
     {movements.length > 0 && <label className="si-include">
       <input type="checkbox" checked={includeSuggested} onChange={event => onIncludeSuggestedChange(event.target.checked)}/>
       Include Suggested Trains
     </label>}
-    {mode && <Dialog title={{shuttle:'Add Shuttle Train',mission:'Mission DID',selected:'Selected Movements'}[mode]}
+    {mode && <Dialog title={{shuttle:'Add Shuttle Train',selected:'Selected Movements'}[mode]}
       eyebrow="Movement Preview" close={close}>
       {mode === 'shuttle' && <ShuttleForm onAdd={add} onCancel={close}/>}
-      {mode === 'mission' && <MissionForm onAdd={add} onCancel={close}/>}
       {mode === 'selected' && <div className="dialog-body si-movement-list">
         <p>Each movement is previewed individually. Shared-track clearance requires separate review.</p>
         {movements.length ? <ul>{movements.map(item => <li key={item.key}>

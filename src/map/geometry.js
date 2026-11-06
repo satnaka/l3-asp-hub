@@ -15,6 +15,8 @@ const sets = {
   dark: {paper:'#000000',grid:'#292D32',ink:'#E9F0F7',subtle:'#A4B2C2',rail:'#677B90',edge:'#444950',badge:'#181A1E',route:'#66AAEF',shuttle:'#C095EF',other:'#72D1CA',amber:'#F7BF6C',indigo:'#ABA7FF',green:'#85D6A7',fail:'#FF7988',failBg:'#482933',protected:'#D6A362',zone:'#3D3428',strip:'#B99662',train:'#367FC9',train2:'#8955B9'}
 };
 export const colorsFor = theme => sets[theme] || sets.light;
+sets.light.glance='#A72AA2';
+sets.dark.glance='#F286D7';
 
 // The station glyph and turnout glyph share an anchor when their source symbols
 // lie within two drawing units on the same rail (3D1 P07/P08). Screening always
@@ -146,10 +148,11 @@ export function buildScene(scenario={},result={},view='compact',availableWidth,f
       const choices=service.kind==='shuttle'?['shuttle','amber','other','indigo','green','route']:['route','other','amber','indigo','green','shuttle'];
       color=choices.find(option=>!usedColors.has(option)) || choices[i%choices.length];
     }
+    if(service.glance)color='glance';
     usedColors.add(color);
     return {service,color,...movement};
   });
-  const moving=routes.filter(r=>r.path);
+  const moving=routes.filter(r=>r.path&&!r.service.glance);
   const max=Math.max(1,...moving.map(r=>r.path.total));
   const pathCounts=new Map();
   for(const route of moving){

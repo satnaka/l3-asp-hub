@@ -18,7 +18,7 @@ function Playback({scene,colors,playing,speed,slider,clock}) {
   useEffect(()=>{
     let previous,raf=0;
     const cars=[...wrap.current.querySelectorAll('.l3-moving > g')];
-    const routes=scene.routes.filter(r=>r.path);
+    const routes=scene.routes.filter(r=>r.path&&!r.service.glance);
     function tick(time){
       if(playing && previous!==undefined)clock.current=(clock.current+Math.min(time-previous,120)*speed/1000/scene.cycleSeconds)%1;
       previous=time;
@@ -36,7 +36,7 @@ function Playback({scene,colors,playing,speed,slider,clock}) {
 }
 
 export function SimulatorMap({scenario,scenarioKey,timerSession,result,onPointClick,onPoint,theme='light',view:outerView,onViewChange,scenarioName,
-  independentPreview,previewOffer,onPreview,onReturn}) {
+  independentPreview,previewOffer,onPreview,onReturn,missionGlance}) {
   const [localView,setView]=useState('compact'),view=outerView||localView;
   const [playing,setPlaying]=useState(()=>!window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const [speed,setSpeed]=useState(1),[zoom,setZoom]=useState(1);
@@ -46,15 +46,31 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,result,onPointCl
   const scroll=useRef(null),dropdown=useRef(null),trigger=useRef(null),active=useRef(null),slider=useRef(null),clock=useRef(0),pan=useRef(null);
   const id=useId().replace(/:/g,''),c=colorsFor(theme);
   const fitOverview=view==='compact'&&window.matchMedia('(min-width:1024px)').matches;
-  const scene=useMemo(()=>buildScene(scenario,result,view,viewport,fitOverview),[scenario,result,view,viewport,fitOverview]);
-  const moving=scene.routes.some(r=>r.path);
+  const scene=useMemo(()=>{
+    const peek=missionGlance?.service;
+    const drawing=peek?{...result,services:[...result.services,{...peek,id:'glance-'+peek.id,glance:true}]}:result;
+    return buildScene(scenario,drawing,view,viewport,fitOverview);
+  },[scenario,result,missionGlance,view,viewport,fitOverview]);
+  const committedRoutes=scene.routes.filter(r=>!r.service.glance);
+  const moving=committedRoutes.some(r=>r.path);
   const hasAnimation=moving||scene.alerts.length>0;
-  const unresolved=scene.routes.filter(r=>!r.path);
+  const unresolved=committedRoutes.filter(r=>!r.path);
   // Fit both dimensions: the timer and service legend can change the map's
   // available height without changing the browser width.
   const fittedWidth=Math.min(viewport,viewportHeight*scene.width/HEIGHT);
   const naturalWidth=fitOverview?fittedWidth:Math.min(Math.max(viewport,scene.width),viewportHeight*scene.width/HEIGHT);
   const width=Math.max(1,Math.floor(naturalWidth*zoom));
+  const beforeGlance=useRef(null);
+  const glanceRoute=scene.routes.find(r=>r.service.glance&&r.path);
+  const glanceXs=glanceRoute?.path.points.map(point=>point[0]);
+  const glanceCenter=glanceXs?(Math.min(...glanceXs)+Math.max(...glanceXs))/2:null;
+  useEffect(()=>{
+    const el=scroll.current;if(!el)return;
+    if(glanceCenter!==null){
+      if(!beforeGlance.current)beforeGlance.current={left:el.scrollLeft,top:el.scrollTop};
+      el.scrollTo({left:Math.max(0,glanceCenter*width/scene.width-el.clientWidth/2)});
+    }else if(beforeGlance.current){el.scrollTo(beforeGlance.current);beforeGlance.current=null;}
+  },[glanceCenter,width,scene.width,viewport]);
   const previousKey=useRef('');
   const signature=JSON.stringify([scenario,result.services.map(s=>[s.id,s.animation])]);
   useEffect(()=>{
@@ -95,12 +111,12 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,result,onPointCl
   }
   const clampZoom=n=>setZoom(Math.max(Math.min(.2,viewport/naturalWidth),Math.min(2.5,n)));
   const routeLegend=[];const known=new Set();
-  for(const r of scene.routes){
+  for(const r of committedRoutes){
     const s=r.service;
     const text=s.mission?'DID '+s.mission:s.manualSelection?'Track '+s.fromTrack+' Shuttle · '+s.from+' ↔ '+s.to:'Temporary Shuttle · Track '+s.fromTrack;
     if(!known.has(text)){known.add(text);routeLegend.push({text,color:c[r.color],schematic:!r.path});}
   }
-  const primary=scene.routes.find(r=>r.service.kind==='loop')?.service||scene.routes[0]?.service;
+  const primary=committedRoutes.find(r=>r.service.kind==='loop')?.service||committedRoutes[0]?.service;
   const statusLabel={normal:'Normal Service',candidate:'Suggested Option',review:'Review Required',suspended:'Suspended'}[result.status]||'Route Review';
   const planLabel=aspLabel(result);
   const caption=planLabel||titleCase(scenarioName||result.title||'Line 3 Mainline');
@@ -110,14 +126,17 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,result,onPointCl
   const contextLabel=result.manualPreview?[result.movementContext,faultTitle].filter(Boolean).join(' · '):result.proposalPreview?'Track 2 Shuttle Proposal · Review Only':
     [planLabel&&faultTitle,d1Blockage&&'Both tracks at 3D1 blocked'].filter(Boolean).join(' · ')||(!gap&&statusLabel);
   const context=[contextLabel,width>viewport+2&&'Pan to explore'].filter(Boolean).join(' · ');
-  const hasPattern=Boolean(result.manualPreview||planLabel||faultTitle||scene.routes.length>1);
+  const hasPattern=Boolean(result.manualPreview||planLabel||faultTitle||committedRoutes.length>1);
   const originKeys=result.aspNumber===8?scene.areas.filter(a=>a.stations.includes('3D2')).map(a=>a.type.toUpperCase()+a.id):[];
   const proposal=result.shuttleProposal;
-  const loopsWithTurnbacks=hasPattern?scene.routes.filter(({service:s,path})=>path&&s.kind==='loop'&&s.westPoints?.length&&s.eastPoints?.length):[];
+  const loopsWithTurnbacks=hasPattern?committedRoutes.filter(({service:s,path})=>path&&s.kind==='loop'&&s.westPoints?.length&&s.eastPoints?.length):[];
   const statusMessage=result.movementFeedback||unresolved.map(r=>(r.service.mission?'DID '+r.service.mission:r.service.label)+' · '+(r.animationReason||result.summary)).join(' ')||(!moving?result.summary:'');
   return <section className={'l3-map'+(expanded?' l3-map-expanded':'')} data-theme={theme}
     data-movement-preview={result.manualPreview || undefined} aria-label="Network Canvas">
     <div className="l3-map-header">
+      {missionGlance&&<span className="l3-glance-caption" style={{color:c.glance}} role="status">
+        <i/>Preview · {missionGlance.title}{missionGlance.service?' · Dashed Route':' · Unavailable'}
+      </span>}
       <div className="l3-tools">
         <div className="l3-tabs" role="group" aria-label="Diagram View">
           {['compact','full'].map(v=><ActionButton key={v} size="sm" variant="ghost" aria-pressed={v===view} className="l3-tab" onClick={()=>changeView(v)}>{v==='compact'?'Compact':'Full Line'}</ActionButton>)}
@@ -131,7 +150,7 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,result,onPointCl
         <div className="l3-stage-heading">
           <h2>{result.manualPreview?result.title:planLabel||(independentPreview?'Mission Preview':faultTitle)||(primary?<>{primary.from}<ArrowLeftRight aria-label="to and from"/>{primary.to}</>:'Line 3 Mainline')}</h2>
           {context&&<p>{context}</p>}
-          {hasPattern&&scene.routes.length>0&&<ul className="l3-pattern" aria-label="Services">{scene.routes.map(({service:s,color})=><li key={s.id}><i style={{background:c[color]}}/>{s.mission?'DID '+s.mission+(s.kind==='shuttle'?' · Track '+s.fromTrack+' Shuttle':''):'Track '+s.fromTrack+' Shuttle'} · {s.from} ↔ {s.to}{s.trainMovementNote?' · Train Movement':''}</li>)}</ul>}
+          {hasPattern&&committedRoutes.length>0&&<ul className="l3-pattern" aria-label="Services">{committedRoutes.map(({service:s,color})=><li key={s.id}><i style={{background:c[color]}}/>{s.mission?'DID '+s.mission+(s.kind==='shuttle'?' · Track '+s.fromTrack+' Shuttle':''):'Track '+s.fromTrack+' Shuttle'} · {s.from} ↔ {s.to}{s.trainMovementNote?' · Train Movement':''}</li>)}</ul>}
           {originKeys.length>0&&<p>Both 3D2 shuttles are unavailable at 3D2 under {originKeys.join(' and ')}.</p>}
           {result.proposalPreview&&<p>DID 1606 also uses 3E3 PF2. This preview shows only the proposed shuttle.</p>}
         </div>
