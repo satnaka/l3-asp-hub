@@ -4,7 +4,7 @@ import { evaluate, PLANS, POINTS } from './engine.js';
 import { STATIONS, stationX } from './network.js';
 import { loops } from './routes.js';
 import { Gif } from '../map/gif.js';
-import { buildScene, displayStationX, railY, trainPose } from '../map/geometry.js';
+import { buildScene, displayStationX, stationLabelX, railY, trainPose } from '../map/geometry.js';
 
 function assertMovement(route,scene){
   const service=route.service;
@@ -103,13 +103,14 @@ test('only unavailable platforms and failed points receive alert halos on the tw
 });
 
 
-test('only effectively coincident platform glyphs use their turnout anchor on each rail',()=>{
+test('presentation anchors align platforms without altering source station coordinates',()=>{
   const aligned=[];
   for(const station of STATIONS)for(const track of [1,2]){
     const raw=stationX(station,track),display=displayStationX(station,track);
     if(display!==raw)aligned.push([station,track,raw,display]);
   }
-  assert.deepEqual(aligned,[['3D1',1,594,592],['3D1',2,594,592]]);
+  assert.deepEqual(aligned,[['3D1',1,594,592],['3D1',2,594,592],
+    ['3F1',1,1181,1173],['3F1',2,1165,1173],['3K1',1,1800,1807.5],['3K1',2,1815,1807.5]]);
   const check={failedPoints:['P07','P08','P09'],blockedTracks:[{station:'3D1',track:1},{station:'3D1',track:2}]};
   for(const mode of ['compact','full']){
     const scene=buildScene(check,evaluate(check),mode,532,true);
@@ -117,6 +118,24 @@ test('only effectively coincident platform glyphs use their turnout anchor on ea
       assert.equal(scene.alerts.find(a=>a.station==='3D1'&&a.track===track).x,scene.alerts.find(a=>a.id===id).x);
     }
     assert.deepEqual(scene.alerts.find(a=>a.id==='P09'),{kind:'point',id:'P09',x:scene.x(545),y:railY(0)});
+  }
+});
+
+test('eastern label alignment retains platform identity, ordered points and separate alert locations',()=>{
+  const scenario={blockedTracks:[{station:'3J1',track:2}],failedPoints:['P22']};
+  for(const [view,width] of [['compact',532],['compact',900],['compact',undefined],['full',undefined]]){
+    const scene=buildScene(scenario,evaluate(scenario),view,width,true);
+    assert.equal(stationLabelX(scene,'3J1',2),stationLabelX(scene,'3J2',1));
+    assert.notEqual(stationLabelX(scene,'3J1',2),scene.x(displayStationX('3J1',2)));
+    const gap=scene.condensed?42:54;
+    const labels=['3J1','3J2','3K1'].map(station=>stationLabelX(scene,station,2));
+    for(let i=1;i<labels.length;i++)assert.ok(labels[i]-labels[i-1]>=gap-.001,'eastern badges must not overlap');
+    for(const station of ['3F1','3K1'])assert.equal(displayStationX(station,1),displayStationX(station,2));
+    const rawPoints=scene.points.toSorted((a,b)=>a.x-b.x);
+    for(let i=1;i<rawPoints.length;i++)assert.ok(scene.x(rawPoints[i].x)>=scene.x(rawPoints[i-1].x));
+    assert.equal(scene.alerts.find(a=>a.station==='3J1'&&a.track===2).x,labels[0]);
+    assert.equal(scene.alerts.find(a=>a.id==='P22').x,scene.x(1663));
+    assert.equal(scene.outages.has('3J2-1'),false);
   }
 });
 
