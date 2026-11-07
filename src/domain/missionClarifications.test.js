@@ -9,9 +9,10 @@ import { buildScene, railY, routePose } from '../map/geometry.js';
 
 const did = {kind:'mission', mission:1616};
 
-test('confirmed DIDs 1586, 1597, 1599, 1611, 1615, 1617 and 1618 follow their complete loops in both diagram and GIF layouts',()=>{
+test('confirmed DIDs 1586, 1590, 1597, 1599, 1611, 1615, 1617 and 1618 follow their complete loops in both diagram and GIF layouts',()=>{
   const cases=[
     {id:1586,from:'3J1',track:1,points:['P29','P24','P20','P25'],returnPoint:'P20',row:76,ra:15},
+    {id:1590,from:'3E2',track:1,to:'3G2',points:['P23','P18','P10','P11'],returnPoint:'P10',row:80,ra:9,eastRa:13,blockStation:'3F1'},
     {id:1597,from:'3E3',track:2,to:'3G1',points:['P12','P13','P23','P18'],row:87,ra:10,eastRa:13,blockStation:'3F1'},
     {id:1599,from:'3E3',track:2,to:'3J1',points:['P12','P13','P27','P22'],row:89,ra:10,eastRa:15,blockStation:'3F1'},
     {id:1611,from:'3F1',track:1,points:['P31','P26','P14','P15'],returnPoint:'P14',row:100,ra:11},
@@ -63,6 +64,12 @@ test('confirmed DIDs 1586, 1597, 1599, 1611, 1615, 1617 and 1618 follow their co
   assert.deepEqual(missionForPlan(1616).waypoints.filter(p=>p.point).map(p=>p.point),['P16','P17','P31','P26']);
   for(const mission of [1612,1613,1614])assert.equal(evaluateMovement({kind:'mission',mission}).status,'review');
   assert.ok(evaluateMovement({kind:'mission',mission:1597},{failedPoints:['P22'],ra:[17],tp:[17]}).service);
+  const g2=evaluateMovement({kind:'mission',mission:1590}).service;
+  assert.equal(g2.to,'3G2');
+  assert.ok(g2.spans.find(s=>s.track===2).end>=stationX('3G2',2));
+  assert.ok(g2.spans.find(s=>s.track===1).end<stationX('3G2',1));
+  assert.match(MISSIONS.find(m=>m.id===1590).description,/TO 3G1 PL2/);
+  assert.match(missionDescription(MISSIONS.find(m=>m.id===1590)),/^3E2 PF1 ↔ 3G2 PF2/);
   assert.match(MISSIONS.find(m=>m.id===1599).description,/3J1 PL12/);
   assert.match(missionDescription(MISSIONS.find(m=>m.id===1599)),/^3E3 PF2 ↔ 3J1 PF2/);
   assert.match(MISSIONS.find(m=>m.id===1618).description,/^3J1 PL2/);
@@ -209,7 +216,7 @@ test('ASP 19 uses the clarified DID 1569 with modification and preserves the ori
   const original=MISSIONS.find(m=>m.id===1569);
   assert.match(original.description,/^3A1 PL1/);
   assert.match(missionDescription(original),/^3A1 PF2.*P23 → P18/);
-  for(const mission of [1550,1587,1590,1607]){
+  for(const mission of [1550,1587,1607]){
     assert.equal(evaluateMovement({kind:'mission',mission}).service,null);
   }
 });

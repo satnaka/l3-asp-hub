@@ -33,6 +33,8 @@ test('DID lookup, empty queries and no matches remain available',()=>{
 
 test('From and To filters match the directional endpoints, including corrected mission wording',()=>{
   const ids=(from,to,query='')=>searchMissions(query,'start',{from,to}).matches.map(record=>record.id);
+  assert.ok(ids('3E2','3G2').includes(1590));
+  assert.ok(!ids('3E2','3G1').includes(1590));
   assert.deepEqual(ids('3F1','3K1'),[1610,1611,1615,1616]);
   assert.deepEqual(ids('3F1','3K1','1616'),[1616]);
   assert.deepEqual(ids('3F1','3K1','1608'),[]);

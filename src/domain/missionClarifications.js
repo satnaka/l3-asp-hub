@@ -35,6 +35,13 @@ export const missionClarifications = {
     note: 'Start at 3J1 PF1 on Track 1, cross P29 → P24 onto Track 2 before 3K1 PF2, then return on Track 2 to 3J1 PF2. Use P20 → P25 to reach 3J1 PF1 and repeat the loop.',
     sourceDifference: 'Workbook row 76 names the 3J1 rear and 3K1 front crossovers without point numbers. The user confirms the PF1 departure and P29/P24 followed by P20/P25, resolving the previous 3J1 return-path hold for DID 1586 only. Retain the original row.',
   },
+  1590: {
+    label: '3E2 PF1 ↔ 3G2 PF2',
+    description: '3E2 PF1 ↔ 3G2 PF2 · P23 → P18 at 3G1 · Return via 3E2 PF2 and P10 → P11',
+    source: 'User training · DID 1590 · 7 November 2026',
+    note: 'Start at 3E2 PF1 on Track 1, cross P23 → P18 onto Track 2 at 3G1, and continue to 3G2 PF2. Reverse and return on Track 2 to 3E2 PF2, use P10 → P11 to reach 3E2 PF1, and repeat the loop.',
+    sourceDifference: 'The user explicitly names 3G2 PF2 as the destination and confirms P23/P18 followed by P10/P11. Workbook row 80 instead names 3G1 PL2. Preserve the raw 3G1 endpoint separately; use the taught 3G2 endpoint for DID 1590 without changing other missions.',
+  },
   1597: {
     label: '3E3 PF2 ↔ 3G1 PF2',
     description: '3E3 PF2 ↔ 3G1 PF2 · P12 → P13 at 3E3 · P23 → P18 at 3G1',

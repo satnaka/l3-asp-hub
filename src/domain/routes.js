@@ -11,7 +11,7 @@ const west={
 const east={
   B2:['3B2',1,[5,6]], D1P1:['3D1',1,[7,9,8]], D1P:['3D1',2,[7,9,8]], E2:['3E2',1,[11,10]],
   E3:['3E3',2,[13,12]], E3viaE2:['3E3',1,[11,10]], F1W:['3F1',1,[15,14]], F1E:['3F1',2,[17,16]],
-  G1:['3G1',2,[23,18]], J1W:['3J1',1,[25,20]], J1E:['3J1',2,[27,22]],
+  G1:['3G1',2,[23,18]], G2viaG1:['3G2',2,[23,18]], J1W:['3J1',1,[25,20]], J1E:['3J1',2,[27,22]],
   K1F:['3K1',2,[29,24]], K1R:['3K1',2,[31,26]],
 };
 // Explicitly reconstructed endpoint pairs from PDF plans, mission rows with point
@@ -33,7 +33,7 @@ const specs=[
   [1574,'B2F','E2'],[1575,'B2F','E3viaE2'],[1577,'B2F','F1W'],[1578,'B2F','F1E'],
   [1579,'E2','F1E'],[1580,'E3','F1W'],[1581,'E3','F1E'],[1582,'G1','J1W'],
   [1583,'G1','J1E'],[1584,'G1','K1F'],[1585,'G1','K1R'],[1586,'J1W','K1F'],
-  [1588,'B2F','J1W'],[1589,'B2F','J1E'],[1591,'E2','J1W'],
+  [1588,'B2F','J1W'],[1589,'B2F','J1E'],[1590,'E2','G2viaG1'],[1591,'E2','J1W'],
   [1592,'E2','J1E'],[1593,'E2','K1F'],[1594,'E2','K1R'],[1595,'E2viaE3','K1F'],
   [1596,'E2viaE3','K1R'],[1597,'E3','G1'],[1598,'E3','J1W'],[1599,'E3','J1E'],
   [1605,'E3','K1F'],[1606,'E3','K1R'],[1608,'F1W','J1W'],
@@ -148,7 +148,7 @@ export function loop(id,westId,eastId) {
   const westPoints=wp.map(pid),eastPoints=ep.map(pid),points=[...westPoints,...eastPoints];
   const westPath=westernTurnback(westId);
   // The confirmed PF1 loops pass their PF2 platform before returning via the rear crossover.
-  const arrival=[1586,1611,1617,1618].includes(id)?[station(from,2),...westPath.arrive]:westPath.arrive;
+  const arrival=[1586,1590,1611,1617,1618].includes(id)?[station(from,2),...westPath.arrive]:westPath.arrive;
   const waypoints=[...westPath.depart,...easternTurnback(eastId),...arrival];
   const fromTrack=westPath.depart[0].track;
   const record=MISSIONS.find(m=>m.id===id);

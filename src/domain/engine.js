@@ -40,7 +40,7 @@ const criticalSourceConflicts={
 };
 const eastG1Conflict='The 3G1 front crossover needs confirmation. ASP 19 names P18/P22 but P22 is drawn at 3J1.';
 export const unresolvedMission={
-  1550:eastG1Conflict,1587:eastG1Conflict,1590:eastG1Conflict,1607:eastG1Conflict,
+  1550:eastG1Conflict,1587:eastG1Conflict,1607:eastG1Conflict,
   1529:'Batch 1A only. The train batch is unspecified.',
   1530:'Batch 1A / 2A restriction. The train batch is unspecified.',
   1534:'No crossover pair or full return path is supplied.',
