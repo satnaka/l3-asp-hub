@@ -10,13 +10,29 @@ export const lines = [
   ['P18','P23'], ['P20','P25'], ['P22','P27'], ['P24','P29'], ['P26','P31']
 ];
 
+// Saturated sRGB colors keep the diagram vivid on standard laptop displays.
+// The canvas, legends and GIF encoder all consume this same palette.
 const sets = {
-  light: {paper:'#FCFCFB', grid:'#D9DFE6', ink:'#17283C', subtle:'#617182', rail:'#9CAABA', edge:'#D5DCE2', badge:'#FFFFFF', route:'#216FC4', shuttle:'#9053C8', other:'#087D87',amber:'#9A6114',indigo:'#5D55B5',green:'#287147', fail:'#C72943', failBg:'#FBE8EC', protected:'#D5984A', zone:'#FBF0D9', strip:'#E3AC60', train:'#155197', train2:'#6B34A0'},
-  dark: {paper:'#000000',grid:'#292D32',ink:'#E9F0F7',subtle:'#A4B2C2',rail:'#677B90',edge:'#444950',badge:'#181A1E',route:'#66AAEF',shuttle:'#C095EF',other:'#72D1CA',amber:'#F7BF6C',indigo:'#ABA7FF',green:'#85D6A7',fail:'#FF7988',failBg:'#482933',protected:'#D6A362',zone:'#3D3428',strip:'#B99662',train:'#367FC9',train2:'#8955B9'}
+  light: {
+    paper:'#FCFCFB', grid:'#D9DFE6', ink:'#17283C', subtle:'#617182',
+    rail:'#9CAABA', edge:'#D5DCE2', badge:'#FFFFFF',
+    route:'#006ADD', shuttle:'#8426D8', other:'#007F77',
+    amber:'#A35C00', indigo:'#5141D9', green:'#087B43',
+    fail:'#D8113B', failBg:'#FFE8EE',
+    protected:'#9D5900', zone:'#FFF0CE', strip:'#FFB522',
+    train:'#0061C9', train2:'#7620C6', glance:'#B50B9F'
+  },
+  dark: {
+    paper:'#000000', grid:'#292D32', ink:'#E9F0F7', subtle:'#A4B2C2',
+    rail:'#677B90', edge:'#444950', badge:'#181A1E',
+    route:'#249BFF', shuttle:'#B875FF', other:'#16E0C0',
+    amber:'#FFBE32', indigo:'#8F84FF', green:'#32E68C',
+    fail:'#FF4564', failBg:'#481725',
+    protected:'#FFBF40', zone:'#3D2C0E', strip:'#FFC048',
+    train:'#087FE8', train2:'#8D3DE6', glance:'#FF59D7'
+  }
 };
 export const colorsFor = theme => sets[theme] || sets.light;
-sets.light.glance='#A72AA2';
-sets.dark.glance='#F286D7';
 
 // The station glyph and turnout glyph share an anchor when their source symbols
 // lie within two drawing units on the same rail (3D1 P07/P08). Screening always
