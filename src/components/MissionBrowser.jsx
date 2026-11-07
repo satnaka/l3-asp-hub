@@ -22,12 +22,12 @@ export function MissionBrowser({titleId,movements,onAdd,onClose,onPreview,glance
   const clarification=missionClarifications[record?.id];
   function toggle(id,checked){setSelected(previous=>checked?[...new Set([...previous,id])]:previous.filter(value=>value!==id));onPreview(id);}
 
-  return <form className="si-mission-browser" aria-label="Mission DID Browser" onKeyDown={event=>{
+  return <form className="si-mission-browser" aria-label="Mission ID Browser" onKeyDown={event=>{
     if(event.key==='Escape'){event.preventDefault();onClose();}
   }} onSubmit={event=>{event.preventDefault();if(pending.length)onAdd(pending.map(mission=>({kind:'mission',mission})));}}>
     <header className="si-head si-mission-head">
       <ActionButton variant="ghost" size="icon" aria-label="Close Mission Browser" onClick={onClose}><ArrowLeft size={16}/></ActionButton>
-      <div><h2 id={titleId}>Mission DID</h2><p>Select multiple missions to add together.</p></div>
+      <div><h2 id={titleId}>Mission ID</h2><p>Select multiple missions to add together.</p></div>
     </header>
     <div className="si-mission-search">
       <label className="form-field">Search Missions

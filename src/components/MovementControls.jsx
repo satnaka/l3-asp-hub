@@ -67,7 +67,7 @@ export function MovementControls({movements, onAddMovement, onRemoveMovement, in
     </div>
     <div className="si-movement-actions">
       <ActionButton variant="outline" size="sm" onClick={() => setMode('shuttle')}><ArrowLeftRight size={14} aria-hidden/>Add Shuttle Train</ActionButton>
-      <ActionButton variant="outline" size="sm" data-open-missions onClick={onBrowseMissions}><Route size={14} aria-hidden/>Mission DID</ActionButton>
+      <ActionButton variant="outline" size="sm" data-open-missions onClick={onBrowseMissions}><Route size={14} aria-hidden/>Mission ID</ActionButton>
     </div>
     {movements.length > 0 && <label className="si-include">
       <input type="checkbox" checked={includeSuggested} onChange={event => onIncludeSuggestedChange(event.target.checked)}/>
