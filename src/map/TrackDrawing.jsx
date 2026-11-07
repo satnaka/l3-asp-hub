@@ -84,7 +84,7 @@ export function TrackDrawing({scene,colors:c,onPointClick,onStationClick,showPoi
       {gap&&<g data-service-gap={gap.from+'-'+gap.to} aria-hidden="true" {...layers}>
         {gap.tracks.map(t=><g key={t}>
           <line x1={platformX(gap.from,t)} x2={platformX(gap.to,t)} y1={railY(t)} y2={railY(t)} stroke={c.paper} strokeWidth="5"/>
-          <line x1={platformX(gap.from,t)} x2={platformX(gap.to,t)} y1={railY(t)} y2={railY(t)} stroke={c.subtle} strokeWidth="3.5" strokeDasharray="4 5" strokeLinecap="round"/>
+          <line x1={platformX(gap.from,t)} x2={platformX(gap.to,t)} y1={railY(t)} y2={railY(t)} stroke={c.rail} strokeWidth="3.5" strokeDasharray="4 5" strokeLinecap="round"/>
         </g>)}
 
       </g>}

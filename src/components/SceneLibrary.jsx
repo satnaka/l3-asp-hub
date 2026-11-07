@@ -12,7 +12,7 @@ const details = {
   normal: { title: 'Normal service', description: 'Full-line loop · DID 1539' },
   p03: { title: 'P03 failure', description: 'Point failure at 3A1' },
   p06: { title: 'P06 failure', description: 'ASP 04 · 3B2 crossover' },
-  p02: { title: 'P02 repair', description: '3A1 with RA1 and TP1 active' },
+  p02: { title: 'P02 rectification', description: '3A1 with RA1 and TP1 active' },
   p31: { title: 'P31 failure', description: 'Point failure at 3K1' },
   dual: { title: 'Western protection', description: 'P31 failure with RA1 and TP1' },
   epaf: { title: 'P31 possession', description: 'EPAF with both ends protected' },

@@ -10,12 +10,15 @@ function routePalette(result,view,theme,width) {
   return {scene,colors,byId:Object.fromEntries(scene.routes.map(r=>[r.service.id,colors[r.color]]))};
 }
 
-test('each automatic DID and shuttle gets a distinct matching route and train color',()=>{
+test('DID loops stay distinct while all shuttles share a matching route and train color',()=>{
   for(const scenario of [{failedPoints:['P06']},{failedPoints:['P08']}]){
     const result=evaluate(scenario);
     for(const theme of ['light','dark']){
       const {scene,colors,byId}=routePalette(result,'compact',theme,532);
-      assert.equal(new Set(Object.values(byId)).size,result.services.length);
+      const loops=scene.routes.filter(r=>r.service.kind!=='shuttle');
+      const shuttles=scene.routes.filter(r=>r.service.kind==='shuttle');
+      assert.equal(new Set(Object.values(byId)).size,loops.length+1);
+      for(const route of shuttles)assert.equal(colors[route.color],colors.shuttle);
       for(const route of scene.routes)assert.equal(trainColor(route,colors),byId[route.service.id]);
       assert.deepEqual(routePalette(result,'compact',theme).byId,byId);
       assert.deepEqual(routePalette(result,'full',theme).byId,byId);
@@ -28,7 +31,7 @@ test('large mixed selections do not recycle colors and GIF quantization preserve
   services.push(shuttle('3A1','3B1',1),shuttle('3A1','3B1',2));
   for(const theme of ['light','dark']){
     const {scene,colors,byId}=routePalette({services},'compact',theme,532);
-    assert.equal(new Set(Object.values(byId)).size,services.length);
+    assert.equal(new Set(Object.values(byId)).size,services.length-1);
     assert.deepEqual(routePalette({services:[...services].reverse()},'full',theme).byId,byId);
     const preview={...services[0],id:'glance-'+services[0].id,glance:true};
     const withPreview=routePalette({services:[preview,...services]},'compact',theme);
@@ -41,4 +44,13 @@ test('large mixed selections do not recycle colors and GIF quantization preserve
       assert.deepEqual([...palette.slice(index*3,index*3+3)],rgb);
     }
   }
+});
+
+test('light-theme infrastructure keeps its high-contrast gray in GIF conversion',()=>{
+  const colors=colorsFor('light');
+  assert.equal(colors.rail,'#4B5563');
+  const rgb=[75,85,99];
+  const {palette,convert}=makePalette(colors),index=convert([...rgb,255])[0];
+  assert.notEqual(index,0,'Rails must not use the transparent GIF index');
+  assert.deepEqual([...palette.slice(index*3,index*3+3)],rgb);
 });

@@ -10,7 +10,7 @@ export const PRESETS=[
   {id:'normal',label:'Normal service',scenario:scenario({})},
   {id:'p03',label:'P03 failure',scenario:scenario({failedPoints:['P03']})},
   {id:'p06',label:'P06 failure',scenario:scenario({failedPoints:['P06']})},
-  {id:'p02',label:'P02 repair',scenario:scenario({failedPoints:['P02'],ra:[1],tp:[1]})},
+  {id:'p02',label:'P02 rectification',scenario:scenario({failedPoints:['P02'],ra:[1],tp:[1]})},
   {id:'p31',label:'P31 failure',scenario:scenario({failedPoints:['P31']})},
   {id:'dual',label:'P31 failure with western protection',scenario:scenario({failedPoints:['P02','P31'],ra:[1],tp:[1]})},
   {id:'epaf',label:'P31 emergency possession',scenario:scenario({failedPoints:['P02','P31'],ra:[1,17],tp:[1,17]})}
@@ -72,7 +72,7 @@ function matchesFor(s) {
   if(s.plan)add(s.plan,'Selected published scenario');
   const has=(station,track)=>s.blockedTracks.some(b=>b.station===station&&Number(b.track)===track);
   for(const n of stationMatchIds)if(blockedConditions[n].every(b=>has(b.station,b.track)))add(n,'Selected station blockage matches the published condition.');
-  if(twoTracks(['3B2','3D3']).every(b=>has(b.station,b.track)))add(4,'The selected endpoints match ASP 04. The repair note additionally names 3C2.');
+  if(twoTracks(['3B2','3D3']).every(b=>has(b.station,b.track)))add(4,'The selected endpoints match ASP 04. The rectification note additionally names 3C2.');
   for(const n of equipmentMatchIds)if(blockedConditions[n].every(b=>has(b.station,b.track)))add(n,'The selected tracks cover the published affected stations. Confirm the specified equipment failure.');
   if(blockedConditions[17].every(b=>has(b.station,b.track)))add(16,'ASP 16 also lists an ODS2 failure affecting both tracks from 3F2 to 3G1. Verify the failure extent.');
   if(has('3J2',1)&&has('3J2',2))add(21,'Both tracks at 3J2 are blocked.');

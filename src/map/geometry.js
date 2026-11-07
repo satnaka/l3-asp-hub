@@ -16,8 +16,8 @@ export const lines = [
 const sets = {
   light: {
     paper:'#FCFCFB', grid:'#D9DFE6', ink:'#17283C', subtle:'#617182',
-    rail:'#9CAABA', edge:'#D5DCE2', badge:'#FFFFFF',
-    route:'#006ADD', shuttle:'#8426D8', other:'#007F77',
+    rail:'#4B5563', edge:'#D5DCE2', badge:'#FFFFFF',
+    route:'#006ADD', shuttle:'#8A18D8', other:'#007F77',
     amber:'#A35C00', indigo:'#5141D9', green:'#087B43',
     fail:'#D8113B', failBg:'#FFE8EE',
     protected:'#9D5900', zone:'#FFF0CE', strip:'#FFB522',

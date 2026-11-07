@@ -19,7 +19,7 @@ test('overlay draws a selected DID once and keeps distinct numbered shuttles vis
   assert.match(preview.movementContext, /Shared Track/);
   for (const view of ['compact', 'full']) {
     const {routes:[a, b]} = buildScene({}, preview, view);
-    assert.notEqual(a.color, b.color);
+    assert.equal(a.color, b.color,'All shuttles use the shared shuttle color');
     assert.notEqual(routePose(a, 0).x, routePose(b, 0).x);
   }
 });

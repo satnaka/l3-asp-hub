@@ -1,9 +1,9 @@
-// One swatch per displayed movement, shared by the live diagram and GIF.
+// Distinct DID loop swatches and one shared shuttle color in the diagram and GIF.
 // Keep the search preview pink and failure red separate from the route palette.
 const swatches = {
-  dark: ['#00B7FF','#C56BFF','#00F5C8','#B7F52A','#FF963B','#829FFF',
+  dark: ['#00B7FF','#00F5C8','#B7F52A','#FF963B','#829FFF',
     '#FFE14A','#38F477','#48E9FF','#ED91FF','#FFBC86','#66CFFF'],
-  light: ['#0066DF','#8A18D8','#008477','#567A00','#AF4E00','#4849CF',
+  light: ['#0066DF','#008477','#567A00','#AF4E00','#4849CF',
     '#856400','#007D36','#007A9E','#A522AD','#A6532A','#2464AA']
 };
 
@@ -38,13 +38,13 @@ function movementSwatches(count,theme) {
 
 const movementIdentity=s=>s.mission?'did-'+s.mission:s.id;
 export function assignMovementColors(services) {
-  const identities=[...new Set(services.filter(s=>!s.glance).map(movementIdentity))].sort();
+  const identities=[...new Set(services.filter(s=>!s.glance&&s.kind!=='shuttle').map(movementIdentity))].sort();
   const slots=new Map(identities.map((id,i)=>[id,'movement'+i]));
-  return services.map(s=>s.glance?'glance':slots.get(movementIdentity(s)));
+  return services.map(s=>s.glance?'glance':s.kind==='shuttle'?'shuttle':slots.get(movementIdentity(s)));
 }
 
 export function withMovementColors(base,theme,routes) {
-  const count=routes.filter(r=>!r.service.glance).length;
+  const count=routes.filter(r=>!r.service.glance&&r.service.kind!=='shuttle').length;
   const colors=movementSwatches(count,theme);
   return {...base,...Object.fromEntries(colors.map((color,i)=>['movement'+i,color]))};
 }
