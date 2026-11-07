@@ -1,6 +1,6 @@
 import React,{useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
-import {Activity,Bookmark,BookOpen,CircleDot,CircleHelp,Layers3,MonitorPlay,Route,Save,ShieldCheck,SlidersHorizontal,Trash2} from 'lucide-react';
+import {Activity,Bookmark,BookOpen,CircleDot,Layers3,MonitorPlay,Route,Save,ShieldCheck,SlidersHorizontal,Trash2} from 'lucide-react';
 import {ActionButton,ScenarioMetrics,TipProvider} from './components/ProUI';
 import {StudioHeader} from './components/StudioHeader';
 import {NotificationProvider,useNotifications} from './components/NotificationIsland';
@@ -140,7 +140,7 @@ function Shell(){
  }
  function restorePresets(){if(write('hiddenPresets',[])){setHiddenPresets([]);notify('Built-in scenarios restored');}else notify('Browser storage is unavailable','error');}
  const assessmentAction={id:'assessment',label:'Service Assessment',icon:BookOpen,group:'Workspace',onSelect:()=>setModal('assessment')};
- const actions=[...(page==='simulator'?[assessmentAction]:[]),{id:'guide',label:'Workspace Guide',icon:CircleHelp,group:'Help',onSelect:()=>setModal('guide')},...pages.map(([id,label,icon])=>({id,label,icon,group:'Workspace',onSelect:()=>go(id)})),...libraryPresets.map(p=>({id:'preset-'+p.id,label:titleCase(p.label),icon:SlidersHorizontal,group:'Load Scenario',onSelect:()=>loadPreset(p.id)})),...saved.map(entry=>({id:'saved-'+entry.id,label:entry.name,icon:Bookmark,group:'Saved Scenarios',onSelect:()=>loadSaved(entry)})),...POINTS.map(p=>({id:'point-'+p.id,label:p.id+' · '+p.station,description:'Toggle point failure',group:'Points',icon:CircleDot,onSelect:()=>{go('simulator');togglePoint(p.id);}})),...PLANS.map(p=>({id:'plan-'+p.id,label:'ASP '+String(p.id).padStart(2,'0')+' · '+titleCase(p.title),group:'Plans',keywords:[p.failure],icon:BookOpen,onSelect:()=>openPlan(p.id)})),...MISSIONS.map(m=>({id:'mission-'+m.id,label:'DID '+m.id,description:m.description,group:'Missions',icon:Route,onSelect:()=>go('missions',{detail:m})}))];
+ const actions=[...(page==='simulator'?[assessmentAction]:[]),...pages.map(([id,label,icon])=>({id,label,icon,group:'Workspace',onSelect:()=>go(id)})),...libraryPresets.map(p=>({id:'preset-'+p.id,label:titleCase(p.label),icon:SlidersHorizontal,group:'Load Scenario',onSelect:()=>loadPreset(p.id)})),...saved.map(entry=>({id:'saved-'+entry.id,label:entry.name,icon:Bookmark,group:'Saved Scenarios',onSelect:()=>loadSaved(entry)})),...POINTS.map(p=>({id:'point-'+p.id,label:p.id+' · '+p.station,description:'Toggle point failure',group:'Points',icon:CircleDot,onSelect:()=>{go('simulator');togglePoint(p.id);}})),...PLANS.map(p=>({id:'plan-'+p.id,label:'ASP '+String(p.id).padStart(2,'0')+' · '+titleCase(p.title),group:'Plans',keywords:[p.failure],icon:BookOpen,onSelect:()=>openPlan(p.id)})),...MISSIONS.map(m=>({id:'mission-'+m.id,label:'DID '+m.id,description:m.description,group:'Missions',icon:Route,onSelect:()=>go('missions',{detail:m})}))];
  const proposal=result.shuttleProposal;
  const proposalPreview=Boolean(preview&&proposal?.status==='candidate'&&proposal.service?.id===preview);
  const alt=proposalPreview?proposal:result.options.find(o=>preview&&o.status==='candidate'&&o.service?.id===preview);
