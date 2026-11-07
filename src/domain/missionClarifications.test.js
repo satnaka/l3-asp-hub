@@ -9,6 +9,73 @@ import { buildScene, railY, routePose } from '../map/geometry.js';
 
 const did = {kind:'mission', mission:1616};
 
+test('confirmed DIDs 1586, 1597, 1599, 1611, 1615, 1617 and 1618 follow their complete loops in both diagram and GIF layouts',()=>{
+  const cases=[
+    {id:1586,from:'3J1',track:1,points:['P29','P24','P20','P25'],returnPoint:'P20',row:76,ra:15},
+    {id:1597,from:'3E3',track:2,to:'3G1',points:['P12','P13','P23','P18'],row:87,ra:10,eastRa:13,blockStation:'3F1'},
+    {id:1599,from:'3E3',track:2,to:'3J1',points:['P12','P13','P27','P22'],row:89,ra:10,eastRa:15,blockStation:'3F1'},
+    {id:1611,from:'3F1',track:1,points:['P31','P26','P14','P15'],returnPoint:'P14',row:100,ra:11},
+    {id:1615,from:'3F1',track:2,points:['P16','P17','P29','P24'],row:104,ra:11},
+    {id:1617,from:'3J1',track:1,points:['P29','P24','P20','P25'],returnPoint:'P20',row:106,ra:15},
+    {id:1618,from:'3J1',track:1,points:['P31','P26','P20','P25'],returnPoint:'P20',row:107,ra:15},
+  ];
+  for(const c of cases){
+    const to=c.to??'3K1',eastRa=c.eastRa??17;
+    const spec={kind:'mission',mission:c.id};
+    const entry=evaluateMovement(spec),service=entry.service;
+    assert.equal(entry.status,'candidate');
+    assert.equal(service.label,c.from+' PF'+c.track+' ↔ '+to+' PF2');
+    assert.deepEqual(service.waypoints[0],{station:c.from,x:stationX(c.from,c.track),track:c.track});
+    assert.deepEqual(service.waypoints.at(-1),service.waypoints[0]);
+    assert.deepEqual(service.waypoints.filter(p=>p.point).map(p=>p.point),c.points);
+    const far=service.waypoints.findIndex(p=>p.station===to&&p.track===2);
+    assert.ok(far>0);
+    if(c.returnPoint){
+      const home=service.waypoints.findIndex((p,i)=>i>far&&p.station===c.from&&p.track===2);
+      const crossover=service.waypoints.findIndex(p=>p.point===c.returnPoint);
+      assert.ok(home>far&&crossover>home,'Return through PF2 before the western crossover');
+    }
+    for(const view of ['compact','full']){
+      const scene=buildScene({}, {services:[service]},view,view==='compact'?532:undefined,true);
+      const route=scene.routes[0];
+      assert.equal(route.path.points[0][1],railY(c.track));
+      assert.deepEqual(route.path.points[0],route.path.points.at(-1));
+      for(const id of c.points)assert.ok(scene.points.some(p=>p.id===id));
+      const samples=Array.from({length:400},(_,i)=>routePose(route,i/400));
+      assert.ok(samples.some((p,i)=>i&&p.y===railY(1)&&samples[i-1].y===p.y&&p.x>samples[i-1].x));
+      assert.ok(samples.some((p,i)=>i&&p.y===railY(2)&&samples[i-1].y===p.y&&p.x<samples[i-1].x));
+    }
+    for(const point of c.points){
+      const fault=evaluateMovement(spec,{failedPoints:[point]});
+      assert.equal(fault.status,'blocked');assert.equal(fault.service,null);
+    }
+    for(const scenario of [{ra:[c.ra]},{tp:[c.ra]},{ra:[eastRa]},{tp:[eastRa]},
+      {blockedTracks:[{station:c.from,track:c.track}]},{blockedTracks:[{station:to,track:2}]},
+      {blockedTracks:[{station:c.blockStation??'3J2',track:1}]}]){
+      assert.equal(evaluateMovement(spec,scenario).service,null);
+    }
+    assert.equal(MISSIONS.find(m=>m.id===c.id).row,c.row);
+    assert.ok(service.geometrySources.includes(missionClarifications[c.id].source));
+  }
+  for(const mission of [1586,1615,1617]){
+    assert.ok(evaluateMovement({kind:'mission',mission},{failedPoints:['P31','P26']}).service);
+  }
+  assert.deepEqual(missionForPlan(1616).waypoints.filter(p=>p.point).map(p=>p.point),['P16','P17','P31','P26']);
+  for(const mission of [1612,1613,1614])assert.equal(evaluateMovement({kind:'mission',mission}).status,'review');
+  assert.ok(evaluateMovement({kind:'mission',mission:1597},{failedPoints:['P22'],ra:[17],tp:[17]}).service);
+  assert.match(MISSIONS.find(m=>m.id===1599).description,/3J1 PL12/);
+  assert.match(missionDescription(MISSIONS.find(m=>m.id===1599)),/^3E3 PF2 ↔ 3J1 PF2/);
+  assert.match(MISSIONS.find(m=>m.id===1618).description,/^3J1 PL2/);
+  assert.match(missionDescription(MISSIONS.find(m=>m.id===1618)),/^3J1 PF1/);
+  const samePath=[1586,1617].map(mission=>missionForPlan(mission));
+  assert.notEqual(samePath[0].id,samePath[1].id);
+  assert.deepEqual(samePath[0].waypoints,samePath[1].waypoints);
+  const sharedScene=buildScene({}, {services:samePath,manualPreview:true});
+  assert.equal(sharedScene.routes.length,2);
+  assert.notEqual(sharedScene.routes[0].color,sharedScene.routes[1].color);
+  assert.notEqual(sharedScene.routes[0].phaseOffset,sharedScene.routes[1].phaseOffset);
+});
+
 test('DID 1533 starts and closes at 3A1 PF2 through the user-confirmed point sequence', () => {
   const spec={kind:'mission',mission:1533};
   const {service}=evaluateMovement(spec);
@@ -142,7 +209,7 @@ test('ASP 19 uses the clarified DID 1569 with modification and preserves the ori
   const original=MISSIONS.find(m=>m.id===1569);
   assert.match(original.description,/^3A1 PL1/);
   assert.match(missionDescription(original),/^3A1 PF2.*P23 → P18/);
-  for(const mission of [1550,1587,1590,1597,1607]){
+  for(const mission of [1550,1587,1590,1607]){
     assert.equal(evaluateMovement({kind:'mission',mission}).service,null);
   }
 });
@@ -208,7 +275,7 @@ test('DID 1616 respects its actual points and the full protected route', () => {
   }
 });
 
-test('DID 1616 is resolved across its plans while DID 1611 and ASP 13 are restored', () => {
+test('DID 1616 keeps its distinct plan corrections while confirmed DID 1611 retains the ASP 13 path', () => {
   for (const plan of [7,11,12]) {
     const result=evaluate({plan});
     assert.deepEqual(result.services.find(route=>route.mission===1616).westPoints,['P16','P17']);
@@ -221,12 +288,13 @@ test('DID 1616 is resolved across its plans while DID 1611 and ASP 13 are restor
   }
   const restored=evaluate({plan:13});
   assert.equal(restored.aspModified,false);
-  assert.equal(evaluateMovement({kind:'mission',mission:1611}).status,'review');
+  assert.equal(evaluateMovement({kind:'mission',mission:1611}).status,'candidate');
   const route=restored.services.find(route=>route.mission===1611);
   assert.equal(route.fromTrack,1);
   assert.deepEqual(route.westPoints,['P14','P15']);
   assert.deepEqual(route.eastPoints,['P31','P26']);
-  assert.equal(missionClarifications[1611],undefined);
+  assert.strictEqual(missionForPlan(1611,13),missionForPlan(1611));
+  assert.ok(restored.sources.includes(missionClarifications[1611].source));
 });
 
 test('DID 1620 loops from 3J1 PF2 through P22/P27 and the 3K1 rear crossover', () => {
@@ -267,7 +335,9 @@ test('clarified mission wording preserves raw source records and other missions'
   assert.match(original.description,/3F1 PL2.*FRONT CROSSOVER/);
   assert.match(PLANS.find(plan=>plan.id===11).service,/Point 14.*Point 15/);
   assert.match(missionDescription(original),/3F1 Track 2.*P16 → P17.*P31 → P26/);
-  for (const id of [1611,2213]) {
+  assert.match(MISSIONS.find(record=>record.id===1611).description,/3KI/);
+  assert.match(missionDescription(MISSIONS.find(record=>record.id===1611)),/^3F1 PF1.*3K1 PF2/);
+  for (const id of [1612,1613,1614,2213]) {
     const record=MISSIONS.find(record=>record.id===id);
     assert.equal(missionDescription(record),record.description);
   }

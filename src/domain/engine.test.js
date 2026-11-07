@@ -76,7 +76,9 @@ test('repeated endpoint combinations retain the neighboring-station approaches',
   // 1561 reaches 3E3 PF1 then returns to the pair at 3E2, so even the
   // unused-direction 3E2 Track 1 segment must be screened.
   assert.equal(evaluate({tp:[9]}).options.find(o=>o.mission===1561).status,'blocked');
-  assert.ok([1529,1530,1571,1576,1599,1611,1613].every(id=>options.find(o=>o.mission===id)?.status==='review'));
+  assert.ok([1529,1530,1571,1576,1613].every(id=>options.find(o=>o.mission===id)?.status==='review'));
+  for(const id of [1611,1618])assert.equal(options.find(o=>o.mission===id).status,'blocked');
+  for(const id of [1586,1615,1617])assert.equal(options.find(o=>o.mission===id).status,'candidate');
   assert.equal(options.find(o=>o.mission===1616).status,'blocked');
 });
 test('hard protection and station blockages outrank unresolved straight passage',()=>{

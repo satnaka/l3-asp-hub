@@ -1,6 +1,6 @@
 import {PLANS,MISSIONS} from './catalog.js';
 import {STATIONS,POINTS,AREAS,pointById,stationX} from './network.js';
-import {loops,loop,shuttle,westShuttle,planShuttles} from './routes.js';
+import {loops,shuttle,westShuttle,planShuttles} from './routes.js';
 import {missionClarifications} from './missionClarifications.js';
 
 export {PLANS,MISSIONS,STATIONS,POINTS,AREAS};
@@ -40,7 +40,7 @@ const criticalSourceConflicts={
 };
 const eastG1Conflict='The 3G1 front crossover needs confirmation. ASP 19 names P18/P22 but P22 is drawn at 3J1.';
 export const unresolvedMission={
-  1550:eastG1Conflict,1587:eastG1Conflict,1590:eastG1Conflict,1597:eastG1Conflict,1607:eastG1Conflict,
+  1550:eastG1Conflict,1587:eastG1Conflict,1590:eastG1Conflict,1607:eastG1Conflict,
   1529:'Batch 1A only. The train batch is unspecified.',
   1530:'Batch 1A / 2A restriction. The train batch is unspecified.',
   1534:'No crossover pair or full return path is supplied.',
@@ -49,15 +49,9 @@ export const unresolvedMission={
   1557:'The 3B2 PL2 endpoint differs from the point-annotated rear-crossover mission 1533.',
   1571:'The named 3A1 front crossover conflicts with the note specifying P02/P01.',
   1576:'The endpoint is printed as E3E. Confirm its identity.',
-  1586:'Confirm which 3J1 start and crossover path applies to the PL1 departure.',
-  1599:'The endpoint is printed as 3J1 PL12. Confirm the platform.',
-  1611:'Workbook endpoint is printed as 3KI. ASP 13 independently specifies 3K1 for that plan.',
   1612:'The west-end 3F1 front crossover has differing point pairs in the plan sources.',
   1613:'The eastern endpoint is printed as 3JI. Confirm its identity.',
   1614:'The west-end 3F1 front crossover has differing point pairs in the plan sources.',
-  1615:'The west-end 3F1 front crossover has differing point pairs in the plan sources.',
-  1617:'Confirm which 3J1 start and crossover path applies to the PL1 departure.',
-  1618:'The 3J1 rear crossover needs confirmation for the PL2 departure.',
 };
 const affected=(selection,id)=>selection.ra.includes(id)||selection.tp.includes(id);
 function normalize(input) {
@@ -117,9 +111,7 @@ function conflict(route,s) {
   }
   return {status:'candidate',reason:'No intersection with selected faults or protections on the drawing. Verify stopping and route-locking limits.'};
 }
-export function missionForPlan(id, planId) {
-  // This workbook route only has a confirmed interpretation within the named ASP.
-  if(id===1611&&planId===13)return loop(id,'F1W','K1R');
+export function missionForPlan(id) {
   return loops.get(id);
 }
 function planServices(p) {

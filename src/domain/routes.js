@@ -6,7 +6,7 @@ const west={
   A1R:['3A1',1,[2,1]], A1R2:['3A1',2,[2,1]], A1F:['3A1',1,[4,3]], B2F:['3B2',2,[6,5]],
   D1P:['3D1',2,[8,9,7]], E2viaE3:['3E2',2,[12,13]], E2:['3E2',1,[10,11]], E3:['3E3',2,[12,13]],
   F1W:['3F1',1,[14,15]], F1E:['3F1',2,[16,17]], G1:['3G1',1,[18,23]],
-  J1E:['3J1',2,[22,27]],
+  J1W:['3J1',1,[20,25]], J1E:['3J1',2,[22,27]],
 };
 const east={
   B2:['3B2',1,[5,6]], D1P1:['3D1',1,[7,9,8]], D1P:['3D1',2,[7,9,8]], E2:['3E2',1,[11,10]],
@@ -32,12 +32,13 @@ const specs=[
   [1570,'A1F','J1W'],[1572,'A1R','J1W'],[1573,'A1R','J1E'],
   [1574,'B2F','E2'],[1575,'B2F','E3viaE2'],[1577,'B2F','F1W'],[1578,'B2F','F1E'],
   [1579,'E2','F1E'],[1580,'E3','F1W'],[1581,'E3','F1E'],[1582,'G1','J1W'],
-  [1583,'G1','J1E'],[1584,'G1','K1F'],[1585,'G1','K1R'],
+  [1583,'G1','J1E'],[1584,'G1','K1F'],[1585,'G1','K1R'],[1586,'J1W','K1F'],
   [1588,'B2F','J1W'],[1589,'B2F','J1E'],[1591,'E2','J1W'],
   [1592,'E2','J1E'],[1593,'E2','K1F'],[1594,'E2','K1R'],[1595,'E2viaE3','K1F'],
-  [1596,'E2viaE3','K1R'],[1598,'E3','J1W'],
+  [1596,'E2viaE3','K1R'],[1597,'E3','G1'],[1598,'E3','J1W'],[1599,'E3','J1E'],
   [1605,'E3','K1F'],[1606,'E3','K1R'],[1608,'F1W','J1W'],
-  [1609,'F1W','J1E'],[1610,'F1W','K1F'],[1616,'F1E','K1R'],[1619,'J1E','K1F'],[1620,'J1E','K1R'],
+  [1609,'F1W','J1E'],[1610,'F1W','K1F'],[1611,'F1W','K1R'],[1615,'F1E','K1F'],
+  [1616,'F1E','K1R'],[1617,'J1W','K1F'],[1618,'J1W','K1R'],[1619,'J1E','K1F'],[1620,'J1E','K1R'],
 ];
 // Evidence is directional: published east-end 3G1 point wording conflicts
 // with the drawing. The user has resolved the eastern pair for DIDs 1568/1569.
@@ -68,6 +69,8 @@ const point=id=>({point:id,x:pointById[id].x,track:pointById[id].track});
 const dwell=location=>[location,location];
 const westBuffer={
   A1R:vertex(48,2), E2:vertex(744,2), F1W:vertex(1129,2), G1:vertex(1348,1),
+  // Same schematic 12-unit rear-turnback stub as F1W; not a stopping clearance.
+  J1W:vertex(pointById.P20.x-12,2),
 };
 const eastBuffer={
   B2:vertex(372,1), E3:vertex(929,1), F1E:vertex(1217,1), J1E:vertex(1689,1), K1R:vertex(1860,2),
@@ -144,7 +147,9 @@ export function loop(id,westId,eastId) {
   const [from,,wp]=west[westId], [to,toTrack,ep]=east[eastId];
   const westPoints=wp.map(pid),eastPoints=ep.map(pid),points=[...westPoints,...eastPoints];
   const westPath=westernTurnback(westId);
-  const waypoints=[...westPath.depart,...easternTurnback(eastId),...westPath.arrive];
+  // The confirmed PF1 loops pass their PF2 platform before returning via the rear crossover.
+  const arrival=[1586,1611,1617,1618].includes(id)?[station(from,2),...westPath.arrive]:westPath.arrive;
+  const waypoints=[...westPath.depart,...easternTurnback(eastId),...arrival];
   const fromTrack=westPath.depart[0].track;
   const record=MISSIONS.find(m=>m.id===id);
   const heading=record?.description.match(/^(3[A-Z][0-9]) (P[LF][12]) TO (3[A-Z][0-9]) (P[LF][12])\b/i);
