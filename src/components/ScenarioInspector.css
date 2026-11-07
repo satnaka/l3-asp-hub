@@ -321,8 +321,8 @@
 .si-mission-head>button { flex:none; width:28px; height:28px; }
 .si-mission-head p { margin:3px 0 0; color:var(--muted-foreground); font-size:11px; }
 .si-mission-search { display:grid; gap:8px; padding:12px; }
-.si-mission-search input { width:100%; min-width:0; padding:8px; border:1px solid var(--border); border-radius:8px; background:var(--control-surface); color:var(--foreground); font:inherit; }
-.si-mission-search input:focus-visible { outline:2px solid var(--ring); outline-offset:1px; }
+.si-mission-search :is(input,select) { width:100%; min-width:0; padding:8px; border:1px solid var(--border); border-radius:8px; background:var(--control-surface); color:var(--foreground); font:inherit; }
+.si-mission-search :is(input,select):focus-visible { outline:2px solid var(--ring); outline-offset:1px; }
 .si-mission-scope { display:flex; gap:4px; }
 .si-mission-scope button { flex:1; min-width:0; height:27px; padding:4px 7px; font-size:11px; }
 .si-mission-scope button[aria-pressed=true] { background:var(--primary); color:var(--primary-foreground); }

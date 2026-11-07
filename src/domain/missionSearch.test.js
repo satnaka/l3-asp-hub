@@ -30,3 +30,18 @@ test('DID lookup, empty queries and no matches remain available',()=>{
   assert.equal(searchMissions('3F9').matches.length,0);
   assert.equal(searchMissions('no-such-mission').matches.length,0);
 });
+
+test('From and To filters match the directional endpoints, including corrected mission wording',()=>{
+  const ids=(from,to,query='')=>searchMissions(query,'start',{from,to}).matches.map(record=>record.id);
+  assert.deepEqual(ids('3F1','3K1'),[1610,1611,1615,1616]);
+  assert.deepEqual(ids('3F1','3K1','1616'),[1616]);
+  assert.deepEqual(ids('3F1','3K1','1608'),[]);
+  assert.deepEqual(ids('3K1','3F1'),[]);
+  assert.ok(ids('','3K1').includes(1616));
+  assert.ok(!ids('','3K1').includes(1565));
+  assert.ok(ids('3F1','').includes(1608));
+  // DID 1546 ends at 3E3 even though its crossover is named 3E2.
+  assert.ok(ids('3D1','3E3').includes(1546));
+  assert.ok(!ids('3D1','3E2').includes(1546));
+  assert.deepEqual(searchMissions('','start',{from:'',to:''}).matches,MISSIONS);
+});
