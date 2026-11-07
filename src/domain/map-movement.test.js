@@ -4,7 +4,7 @@ import { evaluate, PLANS, POINTS } from './engine.js';
 import { AREAS, STATIONS, stationX } from './network.js';
 import { loops } from './routes.js';
 import { Gif } from '../map/gif.js';
-import { buildScene, displayStationX, railY, trainPose } from '../map/geometry.js';
+import { buildScene, displayStationX, stationBadges, railY, trainPose } from '../map/geometry.js';
 
 function assertMovement(route,scene){
   const service=route.service;
@@ -102,6 +102,25 @@ test('only unavailable platforms and failed points receive alert halos on the tw
   assert.equal(buildScene({plan:23},evaluate({plan:23}),'full').outages.size,44);
 });
 
+
+test('central stations share one centered badge and GIF alert while track outages remain independent',()=>{
+  for(const station of ['3H1','3J2'])for(const tracks of [[1],[2],[1,2]]){
+    const scenario={blockedTracks:tracks.map(track=>({station,track}))};
+    for(const view of ['compact','full']){
+      const scene=buildScene(scenario,evaluate(scenario),view,532,true);
+      assert.ok(scene.stations.includes(station));
+      const [badge,...extra]=stationBadges(station);
+      assert.equal(extra.length,0);
+      assert.equal(badge.y,(railY(1)+railY(2))/2);
+      assert.deepEqual(badge.tracks,[2,1]);
+      assert.deepEqual([1,2].filter(track=>scene.outages.has(station+'-'+track)),tracks);
+      assert.deepEqual(scene.alerts.filter(a=>a.station===station),[
+        {kind:'platform',station,track:null,x:scene.x(badge.x),y:badge.y},
+      ]);
+    }
+  }
+  assert.deepEqual(stationBadges('3J1').map(b=>b.y),[45,249]);
+});
 
 test('RA and TP previews retain exact family bounds without activating protections or changing services',()=>{
   const scenario={failedPoints:[],ra:[],tp:[],blockedTracks:[]};

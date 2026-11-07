@@ -2,7 +2,7 @@ import React from 'react';
 import './status.css';
 import { D1_POCKET_END_X } from '../domain/routes.js';
 import { pointById, stationX } from '../domain/network.js';
-import { HEIGHT, displayStationX, stationLabelX, lines, railY, svgPath, trainColor, routePose } from './geometry.js';
+import { HEIGHT, displayStationX, stationBadges, lines, railY, svgPath, trainColor, routePose } from './geometry.js';
 
 function chevrons(route, avoid, color) {
   const list=[];
@@ -26,14 +26,13 @@ function chevrons(route, avoid, color) {
   return list;
 }
 
-export function TrackDrawing({scene,colors:c,onPointClick,onStationClick,showPoints=true,exportLabel,studio=false,pulseStrength=0}) {
+export function TrackDrawing({scene,colors:c,onPointClick,onStationClick,onCentralStationClick,showPoints=true,exportLabel,studio=false,pulseStrength=0}) {
   const {x,scenario}=scene;
   const compactLabel=studio&&scene.condensed;
   const stationWidth=compactLabel?32:42;
   const failed=new Set(scenario.failedPoints||[]);
   const selectedPlatforms=new Set((scenario.blockedTracks||[]).map(b=>b.station+'-'+b.track));
   const platformX=(s,t)=>x(displayStationX(s,t));
-  const badgeX=(s,t)=>x(stationLabelX(s,t));
   const point=(id)=>[x(pointById[id].x),railY(pointById[id].track)];
   const visible=new Set(scene.points.map(p=>p.id));
   const activePoint=new Map(scene.routes.filter(r=>r.path&&!r.service.glance).flatMap(r=>r.service.points.map(id=>[id,c[r.color]])));
@@ -70,9 +69,11 @@ export function TrackDrawing({scene,colors:c,onPointClick,onStationClick,showPoi
         {!scene.areas.some(area=>area.type===preview.type&&area.id===preview.id)&&<text {...mono} x={(x(preview.start)+x(preview.end))/2} y={preview.type==='ra'?13:281} fontSize="10" fontWeight="700" fill={previewColor}>{preview.type.toUpperCase()+preview.id}</text>}
         <title>Coverage Preview · Click the Key to Activate</title>
       </g>}
-      {scene.stations.map(s=><g key={s} {...layers}>
-        <line x1={badgeX(s,2)} y1="58" x2={platformX(s,2)} y2={railY(2)-5} stroke={c.edge} strokeDasharray="2 4"/>
-        <line x1={platformX(s,1)} y1={railY(1)+5} x2={badgeX(s,1)} y2="238" stroke={c.edge} strokeDasharray="2 4"/>
+      {scene.stations.map(s=><g key={s} {...layers} data-station-guides={s}>
+        {stationBadges(s).flatMap(b=>b.tracks.map(t=>{
+          const above=b.y<railY(t);
+          return <line key={t} x1={x(b.x)} y1={b.y+(above?13:-13)} x2={platformX(s,t)} y2={railY(t)+(above?-5:5)} stroke={c.edge} strokeDasharray="2 4"/>;
+        }))}
       </g>)}
       {[2,1].map(t=><g key={t} {...layers}>
         <line x1={x(14)} x2={x(1882)} y1={railY(t)} y2={railY(t)} stroke={c.rail} strokeWidth="3.5" strokeLinecap="round"/>
@@ -93,28 +94,37 @@ export function TrackDrawing({scene,colors:c,onPointClick,onStationClick,showPoi
           (r.service.spans||[]).map((s,i)=><line key={i} x1={x(s.start)} x2={x(s.end)} y1={railY(s.track)} y2={railY(s.track)} stroke={c[r.color]} strokeWidth="4" strokeDasharray="5 7"/>)}
       </g>)}
       {scene.breaks.map(v=><g key={v} {...layers}><text {...mono} x={v} y="150" fontSize="16" letterSpacing="2">···</text><title>Intermediate stations omitted in compact view</title></g>)}
-      {scene.stations.map(s=><g key={s} {...layers}>{[2,1].map(t=>{
-        const px=platformX(s,t),bx=badgeX(s,t),py=railY(t),by=t===2?45:249;
-        const block=scene.outages.has(s+'-'+t);
-        const selected=selectedPlatforms.has(s+'-'+t);
-        const active=scene.routes.find(r=>r.service.spans?.some(span=>span.track===t&&span.start<=stationX(s,t)&&stationX(s,t)<=span.end));
-        return <g key={t} data-platform={s+'-'+t} data-out-of-service={block||undefined}>
-          <g className={onStationClick?'l3-station-button':undefined} role={onStationClick?'button':undefined}
-            tabIndex={onStationClick?0:undefined} style={onStationClick?{pointerEvents:'all'}:undefined}
-            aria-label={onStationClick?s+' Track '+t+', '+(selected?'Remove Track Blockage':'Block Track'):undefined}
-            aria-pressed={onStationClick?selected:undefined}
-            aria-description={onStationClick&&block&&!selected?'Out of service under the current scenario.':undefined}
-            onClick={onStationClick?()=>onStationClick(s,t):undefined}
-            onKeyDown={onStationClick?event=>{
+      {scene.stations.map(s=><g key={s} {...layers}>
+        {stationBadges(s).map(b=>{
+          const central=b.tracks.length===2,bx=x(b.x),by=b.y,t=b.tracks[0];
+          const affected=b.tracks.filter(track=>scene.outages.has(s+'-'+track)),block=affected.length>0;
+          const selected=selectedPlatforms.has(s+'-'+t);
+          const handler=central?onCentralStationClick:onStationClick;
+          const activate=()=>central?handler?.(s):handler?.(s,t);
+          return <g key={t} data-station-badge={s} data-central-station={central||undefined}
+            className={handler?'l3-station-button':undefined} role={handler?'button':undefined}
+            tabIndex={handler?0:undefined} style={handler?{pointerEvents:'all'}:undefined}
+            aria-label={handler?(central?s+' Central Station, Choose Track':s+' Track '+t+', '+(selected?'Remove Track Blockage':'Block Track')):undefined}
+            aria-haspopup={handler&&central?'dialog':undefined}
+            aria-pressed={handler&&!central?selected:undefined}
+            aria-description={handler&&block?'Out of Service: '+affected.map(track=>'Track '+track).join(' and ')+'.':undefined}
+            onClick={handler?activate:undefined}
+            onKeyDown={handler?event=>{
               if(event.key===' '||event.key==='Enter'){
-                event.preventDefault();if(!event.repeat)onStationClick(s,t);
+                event.preventDefault();if(!event.repeat)activate();
               }
             }:undefined}>
             <rect x={bx-stationWidth/2} y={by-11} width={stationWidth} height="22" rx="6" fill={block?c.failBg:c.badge} stroke={block?'none':c.edge}/>
             {block&&<rect className={studio?'l3-alert-pulse l3-platform-pulse':undefined} x={bx-stationWidth/2} y={by-11} width={stationWidth} height="22" rx="6" fill="none" stroke={c.fail} strokeWidth="1" opacity={.32+.68*pulseStrength}/>}
             {onStationClick&&<rect className="l3-station-hover" x={bx-stationWidth/2} y={by-11} width={stationWidth} height="22" rx="6" fill={c.failBg} stroke={c.fail} strokeWidth="1" opacity="0"/>}
             <text {...label} x={bx} y={by+4.5} fontSize={compactLabel?11.5:12.5} fontWeight="700">{s}</text>
-          </g>
+            {block&&<title>{s+' · Out of Service: '+affected.map(track=>'Track '+track).join(' and ')}</title>}
+          </g>;
+        })}
+        {[2,1].map(t=>{
+          const px=platformX(s,t),py=railY(t),block=scene.outages.has(s+'-'+t);
+          const active=scene.routes.find(r=>r.service.spans?.some(span=>span.track===t&&span.start<=stationX(s,t)&&stationX(s,t)<=span.end));
+          return <g key={t} data-platform={s+'-'+t} data-out-of-service={block||undefined}>
           <circle className="l3-station-node" cx={px} cy={py} r="2.3" fill={c.paper} stroke={block?c.rail:active?c[active.color]:c.rail} strokeWidth="1.2"/>
           {block&&<title>{s+' Track '+t+' Out of Service'}</title>}
         </g>;

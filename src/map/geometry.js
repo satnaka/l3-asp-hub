@@ -48,6 +48,13 @@ for(const station of ['3F1','3J1','3K1'])stationAnchors.set(station+'-2',station
 export const displayStationX=(station,track)=>stationAnchors.get(station+'-'+track)??stationX(station,track);
 export const stationLabelX=displayStationX;
 
+// User-confirmed central stations use one shared badge between the rails.
+// Track-specific station coordinates and outage screening remain independent.
+export const isCentralStation=station=>station==='3H1'||station==='3J2';
+export const stationBadges=station=>isCentralStation(station)
+  ?[{tracks:[2,1],x:stationLabelX(station,2),y:(railY(2)+railY(1))/2}]
+  :[2,1].map(track=>({tracks:[track],x:stationLabelX(station,track),y:track===2?45:249}));
+
 // Add space beside the aligned stations without changing infrastructure order.
 // The same continuous axis positions rails, trains, points and protection areas.
 const clearances=[
@@ -206,8 +213,12 @@ export function buildScene(scenario={},result={},view='compact',availableWidth,f
     const unavailable=blocked.some(b=>b.station===station&&(Number(b.track)===track||b.track==='both'||b.track===0));
     if(result.status==='suspended'||outside||unavailable||areas.some(a=>a.start<=raw&&raw<=a.end)){
       outages.add(station+'-'+track);
-      alerts.push({kind:'platform',station,track,x:axis.x(stationLabelX(station,track)),y:track===2?45:249});
     }
+  }
+  for(const station of stations)for(const badge of stationBadges(station)){
+    const affected=badge.tracks.filter(track=>outages.has(station+'-'+track));
+    if(affected.length)alerts.push({kind:'platform',station,track:badge.tracks.length===1?badge.tracks[0]:null,
+      x:axis.x(badge.x),y:badge.y});
   }
   for(const p of pts)if((scenario.failedPoints||[]).includes(p.id))alerts.push({kind:'point',id:p.id,x:axis.x(p.x),y:railY(p.track)});
   return {...axis,points:pts,stations,routes,areas,areaPreview,serviceGap,scenario,view,alerts,outages,cycleSeconds:view==='full'?32:20};

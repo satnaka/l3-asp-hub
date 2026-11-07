@@ -11,6 +11,11 @@
 
 .l3-station-button {cursor:pointer;outline:none}
 .l3-station-hover {pointer-events:none}
+.l3-central-dialog {z-index:140}
+.l3-central-tracks {display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.l3-central-tracks button {height:auto;min-height:70px;white-space:normal;display:flex;flex-direction:column;gap:4px;padding:12px}
+.l3-central-tracks button[aria-pressed="true"] {border-color:var(--red);color:var(--red);background:var(--red-soft)}
+.l3-central-tracks button span,.l3-central-tracks button small {font-size:12px}
 .l3-station-button:focus-visible .l3-station-hover {opacity:.8;animation:l3-station-preview 2.4s ease-in-out infinite}
 @media (hover:hover) {
   .l3-station-button:hover .l3-station-hover {opacity:.8;animation:l3-station-preview 2.4s ease-in-out infinite}

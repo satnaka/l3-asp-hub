@@ -2,6 +2,7 @@ import React, { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, u
 import { ChevronDown, Download, ArrowLeftRight, Expand, Focus, LoaderCircle, Minimize2, Minus, Pause, Play, Plus } from 'lucide-react';
 import { ActionButton, Tip } from '../components/ProUI';
 import { useNotifications } from '../components/NotificationIsland';
+import { Dialog } from '../Dialog.jsx';
 import { aspLabel, titleCase } from '../titleCase.js';
 import { HEIGHT, buildScene, colorsFor, routePose } from './geometry.js';
 import { TrackDrawing, MovingTrains } from './TrackDrawing.jsx';
@@ -57,6 +58,7 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,result,onPointCl
   const [speed,setSpeed]=useState(1),[zoom,setZoom]=useState(1);
   const [{width:viewport,height:viewportHeight},setViewport]=useState({width:900,height:HEIGHT});
   const [expanded,setExpanded]=useState(false),[menu,setMenu]=useState(false),[exporting,setExporting]=useState(false);
+  const [centralStation,setCentralStation]=useState(null);
   const {notify,beginExport,updateExport,endExport}=useNotifications();
   const viewportHost=useRef(null),scroll=useRef(null),dropdown=useRef(null),trigger=useRef(null),active=useRef(null),slider=useRef(null),clock=useRef(0),pan=useRef(null);
   const id=useId().replace(/:/g,'');
@@ -112,10 +114,10 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,result,onPointCl
   useEffect(()=>()=>{active.current?.abort();},[]);
   useEffect(()=>{
     function click(e){if(dropdown.current&&!dropdown.current.contains(e.target))setMenu(false);}
-    function key(e){if(e.key==='Escape'){if(menu){setMenu(false);trigger.current?.focus();}else if(expanded)setExpanded(false);}}
+    function key(e){if(e.key==='Escape'&&!centralStation){if(menu){setMenu(false);trigger.current?.focus();}else if(expanded)setExpanded(false);}}
     document.addEventListener('pointerdown',click);document.addEventListener('keydown',key);
     return ()=>{document.removeEventListener('pointerdown',click);document.removeEventListener('keydown',key);};
-  },[menu,expanded]);
+  },[menu,expanded,centralStation]);
   useEffect(()=>{if(!expanded)return;const before=document.body.style.overflow;document.body.style.overflow='hidden';return()=>{document.body.style.overflow=before;};},[expanded]);
   function changeView(v){setView(v);onViewChange?.(v);setZoom(1);if(scroll.current)scroll.current.scrollLeft=0;}
   async function download(v) {
@@ -194,7 +196,7 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,result,onPointCl
           onPointerMove={e=>{if(pan.current){const p=pan.current;scroll.current.scrollLeft=p.left+(p.start-e.clientX)/p.scale;scroll.current.scrollTop=p.top+(p.y-e.clientY)/p.scale;}}}
           onPointerUp={()=>{pan.current=null;}} onPointerCancel={()=>{pan.current=null;}}>
           <div className="l3-artboard" style={{width}}>
-            <Base scene={scene} colors={c} studio onPointClick={onPointClick||onPoint} onStationClick={onStationClick}/>
+            <Base scene={scene} colors={c} studio onPointClick={onPointClick||onPoint} onStationClick={onStationClick} onCentralStationClick={onStationClick?setCentralStation:undefined}/>
             <Playback scene={scene} colors={c} playing={playing&&moving} speed={speed} slider={slider} clock={clock} resetKey={signature}/>
           </div>
         </div>
@@ -239,5 +241,18 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,result,onPointCl
       {independentPreview?<ActionButton size="sm" variant="ghost" onClick={onReturn}>Return to Service Pattern</ActionButton>:
         <ActionButton size="sm" variant="ghost" onClick={()=>onPreview(previewOffer.service)}>Preview DID {previewOffer.mission}</ActionButton>}
     </div>}
+    {centralStation&&<Dialog title={centralStation+' Tracks'} eyebrow="Central Station" layerClassName="l3-central-dialog" close={()=>setCentralStation(null)}>
+      <div className="dialog-body">
+        <p>Choose the track to block or reopen.</p>
+        <div className="l3-central-tracks">{[2,1].map(track=>{
+          const selected=scenario.blockedTracks.some(b=>b.station===centralStation&&b.track===track);
+          const unavailable=scene.outages.has(centralStation+'-'+track);
+          return <ActionButton key={track} variant="outline" aria-pressed={selected} onClick={()=>onStationClick(centralStation,track)}>
+            <strong>Track {track}</strong><span>{selected?'Remove Blockage':'Block Track'}</span>
+            {unavailable&&!selected&&<small>Out of Service in This Scenario</small>}
+          </ActionButton>;
+        })}</div>
+      </div>
+    </Dialog>}
   </section>;
 }
