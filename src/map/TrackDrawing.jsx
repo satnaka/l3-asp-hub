@@ -53,6 +53,10 @@ export function TrackDrawing({scene,colors:c,onPointClick,onStationClick,showPoi
     {exportLabel&&<g fontFamily={label.fontFamily}>
       <text x="20" y="23" fontSize="14" fontWeight="700" fill={c.ink}>{exportLabel.title}</text>
       {exportLabel.detailLines.map((line,i)=><text key={i} x="20" y={45+i*16} fontSize="12" fill={c.subtle}>{line}</text>)}
+      {exportLabel.legend?.map((item,i)=><g key={i}>
+        <rect x={item.x} y={item.y-7} width="8" height="4" rx="2" fill={item.color}/>
+        <text x={item.x+14} y={item.y} fontSize="12" fill={c.ink}>{item.text}</text>
+      </g>)}
       {exportLabel.note&&<text x="20" y={head-17} fontSize="12" fill={c.ink}>{exportLabel.note}</text>}
     </g>}
     <g transform={'translate(0 '+head+')'}>

@@ -38,23 +38,38 @@ function wrapCaption(text, width) {
   }
   return [...lines,line];
 }
+function exportLegend(routes,colors,width,detailRows) {
+  const ctx=document.createElement('canvas').getContext('2d');
+  ctx.font='12px Geist, Arial, sans-serif';
+  const items=[];let x=20,row=0;
+  for(const route of routes){
+    for(const text of wrapCaption(serviceCaption(route.service),width-56)){
+      const length=ctx.measureText(text).width+14;
+      if(x>20&&x+length>width-20){x=20;row++;}
+      items.push({text,color:colors[route.color],x,y:45+(detailRows+row)*16});
+      x+=length+18;
+    }
+  }
+  return {items,rows:items.length?row+1:0};
+}
 export async function exportGif({scenario,result,view,theme,onProgress,signal,showPoints=true}) {
-  const scene=buildScene(scenario,result,view),c=colorsFor(theme);
+  const scene=buildScene(scenario,result,view),c=colorsFor(theme,scene.routes);
   const figureTitle=result.manualPreview?result.title+' · '+result.movementContext:aspLabel(result)||titleCase(result.title||'Service Planning');
   const title=(view==='full'?'Full Line':'Compact View')+'   /   '+figureTitle;
   const inputs=[...(scenario.failedPoints||[]),...(scenario.ra||[]).map(i=>'RA'+i),...(scenario.tp||[]).map(i=>'TP'+i),...(scenario.blockedTracks||[]).map(b=>b.station+' T'+b.track)];
   const planning=scene.routes.filter(r=>r.path);
   if(!planning.length&&!scene.alerts.length)throw new Error('No movement or alerts to animate.');
-  const detail=(inputs.length?inputs.join(' · ')+'   /   ':'')+(scene.routes.map(r=>serviceCaption(r.service)).join('   ·   ')||'No route plotted')+'   /   Planning illustration';
+  const detail=(inputs.length?inputs.join(' · ')+'   /   ':'')+(!scene.routes.length?'No route plotted   /   ':'')+'Planning illustration';
   const westernTrain=scene.routes.find(r=>r.service.trainMovementNote)?.service;
   const note=result.proposalPreview?'Track 2 proposal for review only. DID 1606 also uses 3E3 PF2.':
     westernTrain?'DID '+westernTrain.mission+' · '+westernTrain.trainMovementNote:'';
   const detailLines=wrapCaption(detail,scene.width-40);
-  const headerHeight=(note?84:62)+(detailLines.length-1)*16;
+  const legend=exportLegend(scene.routes,c,scene.width,detailLines.length);
+  const headerHeight=(note?84:62)+(detailLines.length-1+legend.rows)*16;
   const zoom=Math.min(1.6,3000/scene.width);
   const width=Math.round(scene.width*zoom),height=Math.round((HEIGHT+headerHeight)*zoom);
   async function raster(strength){
-    const svg=renderToStaticMarkup(<TrackDrawing scene={scene} colors={c} showPoints={showPoints} pulseStrength={strength} exportLabel={{title,detailLines,note,height:headerHeight}}/>);
+    const svg=renderToStaticMarkup(<TrackDrawing scene={scene} colors={c} showPoints={showPoints} pulseStrength={strength} exportLabel={{title,detailLines,legend:legend.items,note,height:headerHeight}}/>);
     const url=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml;charset=UTF-8'}));
     const canvas=newCanvas(width,height),ctx=canvas.getContext('2d',{willReadFrequently:true});
     try{

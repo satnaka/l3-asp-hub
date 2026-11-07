@@ -59,13 +59,14 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,result,onPointCl
   const [expanded,setExpanded]=useState(false),[menu,setMenu]=useState(false),[exporting,setExporting]=useState(false);
   const {notify,beginExport,updateExport,endExport}=useNotifications();
   const viewportHost=useRef(null),scroll=useRef(null),dropdown=useRef(null),trigger=useRef(null),active=useRef(null),slider=useRef(null),clock=useRef(0),pan=useRef(null);
-  const id=useId().replace(/:/g,''),c=colorsFor(theme);
+  const id=useId().replace(/:/g,'');
   const fitOverview=view==='compact'&&window.matchMedia('(min-width:1024px)').matches;
   const scene=useMemo(()=>{
     const peek=missionGlance?.service;
     const drawing=peek?{...result,services:[...result.services,{...peek,id:'glance-'+peek.id,glance:true}]}:result;
     return buildScene(scenario,drawing,view,viewport,fitOverview,areaPreview);
   },[scenario,result,missionGlance,areaPreview,view,viewport,fitOverview]);
+  const c=useMemo(()=>colorsFor(theme,scene.routes),[theme,scene.routes]);
   const committedRoutes=scene.routes.filter(r=>!r.service.glance);
   const moving=committedRoutes.some(r=>r.path);
   const hasAnimation=moving||scene.alerts.length>0;

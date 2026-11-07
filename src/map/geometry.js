@@ -1,4 +1,5 @@
 import { AREAS, POINTS, STATIONS, pointById, stationX } from '../domain/network.js';
+import { assignMovementColors, withMovementColors } from './routeColors.js';
 
 export const HEIGHT = 294;
 export const railY = track => track === 2 ? 104 : track === 1 ? 192 : 148;
@@ -25,14 +26,14 @@ const sets = {
   dark: {
     paper:'#000000', grid:'#292D32', ink:'#E9F0F7', subtle:'#A4B2C2',
     rail:'#677B90', edge:'#444950', badge:'#181A1E',
-    route:'#249BFF', shuttle:'#B875FF', other:'#16E0C0',
-    amber:'#FFBE32', indigo:'#8F84FF', green:'#32E68C',
-    fail:'#FF4564', failBg:'#481725',
+    route:'#00B7FF', shuttle:'#C56BFF', other:'#00F5C8',
+    amber:'#FFD12A', indigo:'#829FFF', green:'#38F477',
+    fail:'#FF3657', failBg:'#481725',
     protected:'#FFBF40', zone:'#3D2C0E', strip:'#FFC048',
-    train:'#087FE8', train2:'#8D3DE6', glance:'#FF59D7'
+    train:'#00B7FF', train2:'#C56BFF', glance:'#FF4BD8'
   }
 };
-export const colorsFor = theme => sets[theme] || sets.light;
+export const colorsFor = (theme,routes=[]) => withMovementColors(sets[theme] || sets.light,theme,routes);
 
 // The station glyph and turnout glyph share an anchor when their source symbols
 // lie within two drawing units on the same rail (3D1 P07/P08). Screening always
@@ -177,17 +178,10 @@ export function buildScene(scenario={},result={},view='compact',availableWidth,f
   const axis=transform(ranges,scale,condensed);
   const pts=POINTS.filter(p=>axis.visible(p.x));
   const stations=STATIONS.filter(code=>axis.visible(stationX(code,2)));
-  const usedColors=new Set();
+  const movementColors=assignMovementColors(services);
   const routes=services.map((service,i)=>{
     const movement=movementFor(service,axis.x);
-    let color=service.kind==='shuttle'?'shuttle':usedColors.has('route')?'other':'route';
-    if(service.manualSelection) {
-      const choices=service.kind==='shuttle'?['shuttle','amber','other','indigo','green','route']:['route','other','amber','indigo','green','shuttle'];
-      color=choices.find(option=>!usedColors.has(option)) || choices[i%choices.length];
-    }
-    if(service.glance)color='glance';
-    usedColors.add(color);
-    return {service,color,...movement};
+    return {service,color:movementColors[i],...movement};
   });
   const moving=routes.filter(r=>r.path&&!r.service.glance);
   const max=Math.max(1,...moving.map(r=>r.path.total));
@@ -220,5 +214,5 @@ export function buildScene(scenario={},result={},view='compact',availableWidth,f
 }
 
 export const routePose = (route,phase) => trainPose(route.path,phase*route.repeats+route.phaseOffset);
-export const trainColor = (route,colors) => route.color==='shuttle'?colors.train2:route.color==='route'?colors.train:colors[route.color];
+export const trainColor = (route,colors) => colors[route.color];
 export const svgPath = coords => coords.map(([x,y],i)=>(i?'L':'M')+x.toFixed(2)+' '+y.toFixed(2)).join(' ');
