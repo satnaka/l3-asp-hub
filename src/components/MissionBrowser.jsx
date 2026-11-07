@@ -1,20 +1,21 @@
-import {useEffect, useMemo, useRef, useState} from 'react';
+import {useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {ArrowLeft, Eye, Plus, X} from 'lucide-react';
 import {MISSIONS} from '../domain/catalog';
 import {missionClarifications, missionDescription} from '../domain/missionClarifications';
+import {searchMissions} from '../domain/missionSearch';
 import {ActionButton} from './ProUI';
 import {Checkbox} from './beui/motion/checkbox';
 
 export function MissionBrowser({titleId,movements,onAdd,onClose,onPreview,glance,onShowCanvas}) {
   const [query,setQuery]=useState('');
+  const [scope,setScope]=useState('start');
   const [selected,setSelected]=useState([]);
   const search=useRef(null);
+  const results=useRef(null);
   const added=new Set(movements.filter(item=>item.spec.kind==='mission').map(item=>item.spec.mission));
   const pending=selected.filter(id=>!added.has(id));
-  const matches=useMemo(()=>{
-    const words=query.trim().toUpperCase().split(/\s+/).filter(Boolean);
-    return MISSIONS.filter(item=>words.every(word=>['DID',item.id,item.type,missionDescription(item),item.notes].join(' ').toUpperCase().includes(word)));
-  },[query]);
+  const {matches,station}=useMemo(()=>searchMissions(query,scope),[query,scope]);
+  useLayoutEffect(()=>{if(results.current)results.current.scrollTop=0;},[query,scope]);
   useEffect(()=>{search.current?.focus();return()=>onPreview(null);},[onPreview]);
   useEffect(()=>{onPreview(query.trim()?matches[0]?.id??null:null);},[query,matches,onPreview]);
   const record=MISSIONS.find(item=>item.id===glance?.spec?.mission);
@@ -30,14 +31,19 @@ export function MissionBrowser({titleId,movements,onAdd,onClose,onPreview,glance
     </header>
     <div className="si-mission-search">
       <label className="form-field">Search Missions
-        <input ref={search} type="search" placeholder="DID, station or crossover" value={query} onChange={event=>setQuery(event.target.value)}/>
+        <input ref={search} type="search" placeholder="Start station (3F1), DID or route" autoComplete="off"
+          aria-controls={titleId+'-results'} value={query} onChange={event=>setQuery(event.target.value)}/>
       </label>
-      <small className="si-mission-count" role="status">{matches.length} matches · {pending.length} selected{added.size?' · '+added.size+' added':''}</small>
+      {station&&<div className="si-mission-scope" role="group" aria-label="Station Search Scope">
+        <ActionButton variant="ghost" size="sm" aria-pressed={scope==='start'} onClick={()=>setScope('start')}>Starts At {station}</ActionButton>
+        <ActionButton variant="ghost" size="sm" aria-pressed={scope==='anywhere'} onClick={()=>setScope('anywhere')}>Anywhere</ActionButton>
+      </div>}
+      <small className="si-mission-count" role="status" aria-atomic="true">{matches.length} {matches.length===1?'match':'matches'} · {pending.length} selected{added.size?' · '+added.size+' added':''}</small>
       {pending.length>0&&<ul className="si-mission-picks" aria-label="Missions to Add">{pending.map(id=><li key={id}>
         <ActionButton variant="outline" size="sm" aria-label={'Remove DID '+id+' from selection'} onClick={()=>setSelected(ids=>ids.filter(value=>value!==id))}>DID {id}<X size={11}/></ActionButton>
       </li>)}</ul>}
     </div>
-    <div className="si-mission-results" role="group" aria-label="Mission Search Results">
+    <div ref={results} id={titleId+'-results'} className="si-mission-results" role="group" aria-label="Mission Search Results">
       {matches.map(item=><div key={item.id} className="si-mission-option" data-preview={glance?.spec?.mission===item.id||undefined}
         onMouseEnter={()=>onPreview(item.id)} onFocus={()=>onPreview(item.id)}>
         <Checkbox checked={pending.includes(item.id)||added.has(item.id)} disabled={added.has(item.id)}
@@ -47,7 +53,7 @@ export function MissionBrowser({titleId,movements,onAdd,onClose,onPreview,glance
           <ActionButton variant="ghost" size="icon" aria-label={'Preview DID '+item.id} onClick={()=>onPreview(item.id)}><Eye size={13}/></ActionButton>
         </div>
       </div>)}
-      {!matches.length&&<p className="si-mission-empty">No matching missions. Try another DID or station.</p>}
+      {!matches.length&&<p className="si-mission-empty">{station&&scope==='start'?'No missions start here. Try Anywhere or another station.':'No matching missions. Try another DID or station.'}</p>}
     </div>
     {record&&<div className="si-mission-glance-info" aria-live="polite">
       <strong>Preview · DID {record.id}</strong>

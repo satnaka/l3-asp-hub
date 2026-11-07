@@ -323,9 +323,12 @@
 .si-mission-search { display:grid; gap:8px; padding:12px; }
 .si-mission-search input { width:100%; min-width:0; padding:8px; border:1px solid var(--border); border-radius:8px; background:var(--control-surface); color:var(--foreground); font:inherit; }
 .si-mission-search input:focus-visible { outline:2px solid var(--ring); outline-offset:1px; }
+.si-mission-scope { display:flex; gap:4px; }
+.si-mission-scope button { flex:1; min-width:0; height:27px; padding:4px 7px; font-size:11px; }
+.si-mission-scope button[aria-pressed=true] { background:var(--primary); color:var(--primary-foreground); }
 .si-mission-picks { list-style:none; display:flex; flex-wrap:wrap; gap:4px; padding:0; margin:0; max-height:72px; overflow:auto; }
 .si-mission-picks button { height:25px; padding:3px 7px; gap:4px; font-size:10px; }
-.si-mission-results { flex:1; min-height:100px; overflow:auto; padding:0 10px 10px; scrollbar-width:thin; }
+.si-mission-results { flex:1; min-height:100px; overflow:auto; overflow-anchor:none; padding:0 10px 10px; scrollbar-width:thin; }
 .si-mission-option { border:1px solid var(--border); background:var(--control-surface); border-radius:10px; padding:10px; margin-bottom:6px; }
 .si-mission-option[data-preview] { border-color:var(--primary); background:var(--accent-soft); }
 .si-mission-choice { width:100%; gap:8px; }
