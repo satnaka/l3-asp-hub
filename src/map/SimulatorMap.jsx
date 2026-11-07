@@ -1,4 +1,4 @@
-import React, { memo, useEffect, useId, useMemo, useRef, useState } from 'react';
+import React, { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { ChevronDown, Download, ArrowLeftRight, Expand, Focus, LoaderCircle, Minimize2, Minus, Pause, Play, Plus } from 'lucide-react';
 import { ActionButton, Tip } from '../components/ProUI';
 import { useNotifications } from '../components/NotificationIsland';
@@ -6,6 +6,7 @@ import { aspLabel, titleCase } from '../titleCase.js';
 import { HEIGHT, buildScene, colorsFor, routePose } from './geometry.js';
 import { TrackDrawing, MovingTrains } from './TrackDrawing.jsx';
 import { AspTimer } from './AspTimer.jsx';
+import { canvasViewport } from './viewport.js';
 import './map.css';
 
 const Base = memo(TrackDrawing);
@@ -13,25 +14,39 @@ function IconButton({label,children,...props}) {
   return <Tip label={label}><ActionButton variant="ghost" size="icon" aria-label={label} title={label} {...props}>{children}</ActionButton></Tip>;
 }
 
-function Playback({scene,colors,playing,speed,slider,clock}) {
-  const wrap=useRef(null);
+function Playback({scene,colors,playing,speed,slider,clock,resetKey}) {
+  const wrap=useRef(null),live=useRef(null),previousKey=useRef(null);
+  const moving=scene.routes.some(r=>r.path&&!r.service.glance);
+  const paint=useCallback(()=>{
+    const current=live.current;if(!current)return;
+    for(let i=0;i<current.routes.length;i++){
+      const p=routePose(current.routes[i],clock.current);
+      current.cars[i]?.setAttribute('transform','translate('+p.x+' '+p.y+') rotate('+p.angle+')');
+    }
+    if(slider.current)slider.current.value=String(Math.round(clock.current*1000));
+  },[clock,slider]);
+  // Commit the new track geometry and its train positions before the same paint.
+  // Hover previews and resizes update this snapshot without restarting playback.
+  useLayoutEffect(()=>{
+    if(previousKey.current!==resetKey){clock.current=0;previousKey.current=resetKey;}
+    live.current={routes:scene.routes.filter(r=>r.path&&!r.service.glance),
+      cars:[...wrap.current.querySelectorAll('.l3-moving > g')],cycleSeconds:scene.cycleSeconds};
+    paint();
+  },[scene,resetKey,paint,clock]);
   useEffect(()=>{
     let previous,raf=0;
-    const cars=[...wrap.current.querySelectorAll('.l3-moving > g')];
-    const routes=scene.routes.filter(r=>r.path&&!r.service.glance);
     function tick(time){
-      if(playing && previous!==undefined)clock.current=(clock.current+Math.min(time-previous,120)*speed/1000/scene.cycleSeconds)%1;
+      if(playing && previous!==undefined)clock.current=(clock.current+Math.min(time-previous,120)*speed/1000/live.current.cycleSeconds)%1;
       previous=time;
-      for(let i=0;i<routes.length;i++){
-        const r=routes[i],p=routePose(r,clock.current);cars[i]?.setAttribute('transform','translate('+p.x+' '+p.y+') rotate('+p.angle+')');
-      }
-      if(slider.current)slider.current.value=String(Math.round(clock.current*1000));
-      if(playing && routes.length)raf=requestAnimationFrame(tick);
+      paint();
+      if(playing && moving && !document.hidden)raf=requestAnimationFrame(tick);
     }
     const scrub=()=>{if(!playing)tick(performance.now());};
-    const el=slider.current;el?.addEventListener('l3-scrub',scrub);raf=requestAnimationFrame(tick);
-    return ()=>{cancelAnimationFrame(raf);el?.removeEventListener('l3-scrub',scrub);};
-  },[scene,playing,speed,clock,slider]);
+    const resume=()=>{cancelAnimationFrame(raf);previous=undefined;if(!document.hidden)raf=requestAnimationFrame(tick);};
+    const el=slider.current;el?.addEventListener('l3-scrub',scrub);
+    document.addEventListener('visibilitychange',resume);resume();
+    return ()=>{cancelAnimationFrame(raf);el?.removeEventListener('l3-scrub',scrub);document.removeEventListener('visibilitychange',resume);};
+  },[playing,moving,speed,clock,slider,paint]);
   return <div ref={wrap} className="l3-motion-layer"><MovingTrains scene={scene} colors={colors} phase={clock.current}/></div>;
 }
 
@@ -43,7 +58,7 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,result,onPointCl
   const [{width:viewport,height:viewportHeight},setViewport]=useState({width:900,height:HEIGHT});
   const [expanded,setExpanded]=useState(false),[menu,setMenu]=useState(false),[exporting,setExporting]=useState(false);
   const {notify,beginExport,updateExport,endExport}=useNotifications();
-  const scroll=useRef(null),dropdown=useRef(null),trigger=useRef(null),active=useRef(null),slider=useRef(null),clock=useRef(0),pan=useRef(null);
+  const viewportHost=useRef(null),scroll=useRef(null),dropdown=useRef(null),trigger=useRef(null),active=useRef(null),slider=useRef(null),clock=useRef(0),pan=useRef(null);
   const id=useId().replace(/:/g,''),c=colorsFor(theme);
   const fitOverview=view==='compact'&&window.matchMedia('(min-width:1024px)').matches;
   const scene=useMemo(()=>{
@@ -75,13 +90,23 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,result,onPointCl
   const previousKey=useRef('');
   const signature=JSON.stringify([scenario,result.services.map(s=>[s.id,s.animation])]);
   useEffect(()=>{
-    if(previousKey.current!==signature){clock.current=0;active.current?.abort();setMenu(false);}
+    if(previousKey.current!==signature){active.current?.abort();setMenu(false);}
     previousKey.current=signature;
   },[signature]);
-  useEffect(()=>{
-    const el=scroll.current;if(!el)return;
-    const resize=()=>setViewport({width:Math.max(1,el.clientWidth),height:Math.max(1,el.clientHeight)});
-    const obs=new ResizeObserver(resize);obs.observe(el);resize();return ()=>obs.disconnect();
+  useLayoutEffect(()=>{
+    const host=viewportHost.current;if(!host)return;
+    let frame=0;
+    function resize(){
+      // The outer slot never changes size when the inner scrollbars appear.
+      // Stable vertical gutters also give us the native horizontal bar's size.
+      const el=scroll.current,style=getComputedStyle(host);
+      const gutter=Math.max(0,el.offsetWidth-el.clientWidth);
+      const next=canvasViewport(parseFloat(style.width),parseFloat(style.height),gutter);
+      if(next)setViewport(previous=>previous.width===next.width&&previous.height===next.height?previous:next);
+    }
+    const obs=new ResizeObserver(()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(resize);});
+    obs.observe(host);resize();
+    return ()=>{cancelAnimationFrame(frame);obs.disconnect();};
   },[]);
   useEffect(()=>()=>{active.current?.abort();},[]);
   useEffect(()=>{
@@ -126,7 +151,8 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,result,onPointCl
   const faultTitle=scenario.failedPoints.length?scenario.failedPoints.join(' + ')+' Failure':'';
   const contextLabel=result.manualPreview?[result.movementContext,faultTitle].filter(Boolean).join(' · '):result.proposalPreview?'Track 2 Shuttle Proposal · Review Only':
     [planLabel&&faultTitle,d1Blockage&&'Both tracks at 3D1 blocked'].filter(Boolean).join(' · ')||(!gap&&statusLabel);
-  const context=[contextLabel,width>viewport+2&&'Pan to explore'].filter(Boolean).join(' · ');
+  const pannable=view==='full'||zoom>1||(!fitOverview&&scene.width>viewport);
+  const context=[contextLabel,pannable&&'Pan to explore'].filter(Boolean).join(' · ');
   const hasPattern=Boolean(result.manualPreview||planLabel||faultTitle||committedRoutes.length>1);
   const originKeys=result.aspNumber===8?scene.areas.filter(a=>a.stations.includes('3D2')).map(a=>a.type.toUpperCase()+a.id):[];
   const proposal=result.shuttleProposal;
@@ -155,6 +181,7 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,result,onPointCl
           {originKeys.length>0&&<p>Both 3D2 shuttles are unavailable at 3D2 under {originKeys.join(' and ')}.</p>}
           {result.proposalPreview&&<p>DID 1606 also uses 3E3 PF2. This preview shows only the proposed shuttle.</p>}
         </div>
+        <div className="l3-viewport" ref={viewportHost}>
         <div className="l3-scroll" ref={scroll} aria-label="Scrollable Track Map" tabIndex="0"
           onPointerDown={e=>{
             if(!e.target.closest('.l3-point, .l3-station-button')&&e.button===0&&e.pointerType!=='touch'){
@@ -167,8 +194,9 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,result,onPointCl
           onPointerUp={()=>{pan.current=null;}} onPointerCancel={()=>{pan.current=null;}}>
           <div className="l3-artboard" style={{width}}>
             <Base scene={scene} colors={c} studio onPointClick={onPointClick||onPoint} onStationClick={onStationClick}/>
-            <Playback scene={scene} colors={c} playing={playing&&moving} speed={speed} slider={slider} clock={clock}/>
+            <Playback scene={scene} colors={c} playing={playing&&moving} speed={speed} slider={slider} clock={clock} resetKey={signature}/>
           </div>
+        </div>
         </div>
         <div className="l3-stage-controls">
           <div className="l3-playback">
