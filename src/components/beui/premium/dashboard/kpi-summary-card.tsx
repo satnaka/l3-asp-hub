@@ -12,6 +12,8 @@ export type KpiSummaryMetric = {
   id: string;
   label: string;
   value: number;
+  /** Static text for summaries that identify selections instead of counting them. */
+  displayValue?: string;
   format?: ReportValueFormat;
   /** An optional limit shown beside the value using the same format. */
   limit?: number;
@@ -97,13 +99,17 @@ export function KpiSummaryCard({
                 )}
               </dt>
               <dd className="mt-1 flex min-h-7 flex-wrap items-center gap-x-2 gap-y-1">
-                <NumberTicker
+                {metric.displayValue !== undefined ? (
+                  <span className="min-w-0 whitespace-normal break-words text-base font-medium leading-relaxed text-foreground">
+                    {metric.displayValue}
+                  </span>
+                ) : <NumberTicker
                   value={metric.value}
                   format={() => formatReportValue(metric.value, metric.format)}
                   duration={0.6}
                   stagger={0.02}
                   className="whitespace-nowrap text-xl font-medium tabular-nums tracking-tight text-foreground"
-                />
+                />}
                 {metric.limit !== undefined && (
                   <span className="inline-flex items-center gap-1 text-sm text-muted-foreground">
                     <span aria-hidden="true">/</span>
