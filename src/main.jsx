@@ -16,6 +16,7 @@ import {ResultPanel} from './Results';
 import {Catalog} from './pages/Catalog';
 import {ScenarioManager} from './pages/ScenarioManager';
 import {normalizeSavedScenarios,scenarioSnapshot,saveScenarioRecord,duplicateScenarioRecord,scenarioRecordRevision,assertScenarioRevision} from './domain/scenarioLibrary';
+import {createScenarioFromPlan} from './domain/planCopies';
 import {Dialog} from './Dialog';
 import {titleCase} from './titleCase';
 import './studio.css';
@@ -35,6 +36,7 @@ function validScenario(raw) {
    tp:list(raw.tp,n=>Number.isInteger(n)&&n>0&&n<18),
    blockedTracks:(Array.isArray(raw.blockedTracks)?raw.blockedTracks:[]).filter(k=>k&&STATIONS.includes(k.station)&&[1,2].includes(k.track)),
    plan:PLANS.some(p=>p.id===raw.plan)?raw.plan:null,
+   ...(PLANS.some(p=>p.id===raw.sourcePlan)?{sourcePlan:raw.sourcePlan}:{}),
    movements,includeSuggested:movements.length>0&&raw.includeSuggested===true,emptyStart:raw.emptyStart===true,
  };
 }
@@ -42,6 +44,7 @@ function scenarioSignature(s) {
  const fields=[s.failedPoints.slice().sort(),s.ra.slice().sort(),s.tp.slice().sort(),s.blockedTracks.map(x=>x.station+x.track).sort(),s.plan];
  if(s.movements?.length)fields.push(s.movements.map(movementKey).sort());
  if(s.emptyStart)fields.push('empty-start');
+ if(s.sourcePlan)fields.push('source-plan-'+s.sourcePlan);
  return JSON.stringify(fields);
 }
 const defaultPage=()=>pages.find(p=>p[0]===location.hash.slice(1))?.[0]||'simulator';
@@ -127,6 +130,8 @@ function Shell(){
  function addMovement(spec){return addMovements([spec])[0];}
  function removeMovement(key){set(s=>({...s,movements:s.movements.filter(spec=>movementKey(spec)!==key)}));}
  const selectedPlan=PLANS.find(p=>p.id===scenario.plan);
+ const sourcePlan=PLANS.find(p=>p.id===scenario.sourcePlan);
+ const draftTitle=sourcePlan?'ASP '+String(sourcePlan.id).padStart(2,'0')+' Copy':'New Scenario';
  function go(id,options={}){setMobilePane('canvas');setCatalog({key:Date.now(),q:options.q||'',detail:options.detail||null});setPage(id);setModal(null);setDrawer(null);if(location.hash!=='#'+id)location.hash=id;window.scrollTo({top:0});}
  function switchWorkspace(next,id=null){
    resetAspTimer();setTimerSession(i=>i+1);set(next);setActiveSavedId(id);
@@ -143,9 +148,9 @@ function Shell(){
  });}
  function addArea(kind,id){const k=kind.toLowerCase();set(s=>({...s,[k]:[...new Set([...s[k],id])]}));go('simulator');notify(kind+id+' added to scenario');}
  function openPlan(id){go('plans',{detail:PLANS.find(p=>p.id===id)});}
- function loadPlan(id){requestSwitch(()=>{switchWorkspace({...emptyScenario(),plan:id});notify('Loaded ASP '+String(id).padStart(2,'0'));});}
+ function loadPlan(id){requestSwitch(()=>{switchWorkspace(createScenarioFromPlan(id));notify('Created an editable copy of ASP '+String(id).padStart(2,'0'));});}
  function saveDialog(copy=false,after=null){
-   setName((activeSaved?.name||titleCase(preset?.label||selectedPlan?.title||'New Scenario'))+(copy?' Copy':''));
+   setName((activeSaved?.name||(sourcePlan?draftTitle:titleCase(preset?.label||selectedPlan?.title||'New Scenario')))+(copy?' Copy':''));
    setDescription(activeSaved?.description||'');setSaveIntent({kind:'current',id:copy?null:activeSaved?.id,revision:copy?null:activeRevision,after});setModal('save');
  }
  function renameScenario(entry){setName(entry.name);setDescription(entry.description||'');setSaveIntent({kind:'metadata',id:entry.id,revision:scenarioRecordRevision(entry)});setModal('save');}
@@ -196,10 +201,10 @@ function Shell(){
    !result.services.some(s=>s.animation==='verified'&&s.waypoints?.length);
  const previewOffer=!movements.length&&needsPreview?result.options.find(o=>o.status==='candidate'&&o.mission&&
    o.service?.animation==='verified'&&o.service.waypoints?.length):null;
- const emptyStart=scenario.emptyStart&&!scenario.failedPoints.length&&!scenario.ra.length&&!scenario.tp.length&&!scenario.blockedTracks.length&&!scenario.plan;
+ const emptyStart=Boolean(sourcePlan)||scenario.emptyStart&&!scenario.failedPoints.length&&!scenario.ra.length&&!scenario.tp.length&&!scenario.blockedTracks.length&&!scenario.plan;
  const displayed=useMemo(()=>alt?{...result,status:'candidate',serviceRelationship:null,serviceGap:null,services:[alt.service],
    aspNumber:proposalPreview?8:null,aspModified:proposalPreview,proposalPreview,shuttleProposal:null,
-   title:proposalPreview?'Track 2 Shuttle Proposal':'Independent Mission Preview · '+(alt.mission?'DID '+alt.mission:alt.label),summary:alt.reason}:movementPreview(result,movements,scenario.includeSuggested,emptyStart),[alt,proposalPreview,result,movements,scenario.includeSuggested,emptyStart]);
+   title:proposalPreview?'Track 2 Shuttle Proposal':'Independent Mission Preview · '+(alt.mission?'DID '+alt.mission:alt.label),summary:alt.reason}:movementPreview(result,movements,scenario.includeSuggested,emptyStart,sourcePlan?.id),[alt,proposalPreview,result,movements,scenario.includeSuggested,emptyStart,sourcePlan?.id]);
  const scenarioName=preset?.label||(selectedPlan?'ASP '+String(selectedPlan.id).padStart(2,'0'):'Custom scenario');
  function previewMission(route){setPreview(route.id);setModal(null);setMobilePane('canvas');}
  return <TipProvider><a className="skip" href="#content" onClick={e=>{e.preventDefault();document.querySelector('main')?.focus();}}>Skip to main content</a>
@@ -208,7 +213,7 @@ function Shell(){
    {page==='simulator'?<>
      <nav className="mobile-panes" aria-label="Studio panels">{[['canvas','Canvas',MonitorPlay],['library','Scenarios',Layers3],['inspector','Configure',SlidersHorizontal]].map(([id,label,Icon])=><ActionButton variant="ghost" size="sm" key={id} aria-pressed={mobilePane===id} onClick={()=>setMobilePane(id)}><Icon size={13}/>{label}</ActionButton>)}</nav>
      <div className="studio-columns" data-pane={mobilePane}>
-       <div className="library-slot"><SceneLibrary presets={libraryPresets} activeId={activeSaved?null:preset?.id} activeSaved={activeSaved} dirty={dirty} savedCount={saved.length}
+       <div className="library-slot"><SceneLibrary presets={libraryPresets} activeId={activeSaved?null:preset?.id} activeSaved={activeSaved} draftTitle={draftTitle} sourcePlan={sourcePlan?.id} dirty={dirty} savedCount={saved.length}
          onSelect={loadPreset} onNew={fresh} onSave={()=>saveDialog()} onSaveCopy={()=>saveDialog(true)} onManage={()=>go('saved')} onPlans={()=>go('plans')}
          onDeletePreset={entry=>requestDelete('preset',entry)}
          hiddenPresetCount={hiddenPresets.length} onRestorePresets={restorePresets}/></div>
@@ -223,7 +228,7 @@ function Shell(){
      </div>
    </>:<main className="reference-page" id="content" tabIndex={-1}>{page==='saved'?<ScenarioManager items={saved} activeId={activeSaved?.id} dirty={dirty} onCreate={fresh} onLoad={loadSaved} onRename={renameScenario} onDuplicate={duplicateScenario} onDelete={entry=>requestDelete('saved',entry)} onPlans={()=>go('plans')} onContinue={()=>go('simulator')}/>:<Catalog key={page+'-'+catalog.key} page={page} initialQuery={catalog.q} openDetail={catalog.detail} loadPlan={loadPlan} addArea={addArea}/>}</main>}
  </div>
- {modal==='assessment'&&<Dialog title="Service assessment" eyebrow={scenarioName} close={()=>setModal(null)} wide><ResultPanel result={result} onPreview={previewMission} edit={tab=>{setModal(null);setDrawer(tab);}} openPlan={openPlan} compareD1={()=>{set(s=>({...s,plan:8}));go('simulator');}}/></Dialog>}
+ {modal==='assessment'&&<Dialog title="Service assessment" eyebrow={scenarioName} close={()=>setModal(null)} wide><ResultPanel result={result} onPreview={previewMission} edit={tab=>{setModal(null);setDrawer(tab);}} openPlan={openPlan} compareD1={()=>loadPlan(8)}/></Dialog>}
  {drawer&&<Controls scenario={scenario} update={set} initial={drawer} close={()=>setDrawer(null)}/>}
  {modal==='delete'&&deleteTarget&&<Dialog title="Delete Scenario?" close={()=>setModal(null)}><div className="dialog-body"><p>Remove “{deleteTarget.name}” from your scenario library on this browser?</p><p className="subcopy">{deleteTarget.kind==='preset'?'You can restore built-in scenarios from the library.':'The current diagram will stay open.'}</p><div className="form-actions"><ActionButton variant="outline" onClick={()=>setModal(null)}>Cancel</ActionButton><ActionButton variant="outline" className="scenario-delete-confirm" onClick={deleteScenario}><Trash2 size={15} aria-hidden/>Delete Scenario</ActionButton></div></div></Dialog>}
  {modal==='unsaved'&&<Dialog title="Unsaved Changes" eyebrow="MY SCENARIOS" close={()=>{pendingSwitch.current=null;setModal(null);}}><div className="dialog-body"><p>Save your changes to {activeSaved?'“'+activeSaved.name+'”':'this scenario'} before opening another scenario?</p><div className="form-actions scenario-switch-actions"><ActionButton variant="ghost" onClick={()=>{pendingSwitch.current=null;setModal(null);}}>Cancel</ActionButton><ActionButton variant="outline" onClick={()=>{const next=pendingSwitch.current;pendingSwitch.current=null;setModal(null);next?.();}}>Discard Changes</ActionButton><ActionButton onClick={()=>saveDialog(false,pendingSwitch.current)}>Save and Continue</ActionButton></div></div></Dialog>}

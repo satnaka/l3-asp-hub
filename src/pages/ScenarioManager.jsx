@@ -6,7 +6,8 @@ import './ScenarioManager.css';
 
 function searchText(entry) {
   const scenario = entry.scenario;
-  return [entry.name, entry.description, scenario.plan == null ? '' : `ASP ${scenario.plan} ASP ${String(scenario.plan).padStart(2, '0')}`,
+  const sourcePlan = scenario.sourcePlan ?? scenario.plan;
+  return [entry.name, entry.description, sourcePlan == null ? '' : `ASP ${sourcePlan} ASP ${String(sourcePlan).padStart(2, '0')}`,
     ...scenario.failedPoints, ...scenario.ra.map(id => `RA${id}`), ...scenario.tp.map(id => `TP${id}`),
     ...scenario.blockedTracks.map(item => `${item.station} Track ${item.track}`),
     ...(scenario.movements || []).map(item => item.kind === 'mission' ? `DID ${item.mission}` : `${item.from} ${item.to} Track ${item.track} Shuttle`),
@@ -15,6 +16,7 @@ function searchText(entry) {
 
 function ScenarioSummary({ scenario }) {
   const movements = scenario.movements || [];
+  const sourcePlan = scenario.sourcePlan ?? scenario.plan;
   const conditions = [
     scenario.failedPoints.length ? scenario.failedPoints.join(', ') : null,
     scenario.ra.length ? scenario.ra.map(id => `RA${id}`).join(', ') : null,
@@ -22,7 +24,7 @@ function ScenarioSummary({ scenario }) {
     scenario.blockedTracks.length ? `${scenario.blockedTracks.length} Blocked ${scenario.blockedTracks.length === 1 ? 'Track' : 'Tracks'}` : null,
   ].filter(Boolean);
   return <div className="scenario-manager-summary">
-    {scenario.plan != null && <span className="scenario-manager-plan"><BookOpen size={11} aria-hidden />Based on ASP {String(scenario.plan).padStart(2, '0')}</span>}
+    {sourcePlan != null && <span className="scenario-manager-plan"><BookOpen size={11} aria-hidden />Based on ASP {String(sourcePlan).padStart(2, '0')}</span>}
     <span><TrainFront size={12} aria-hidden />{movements.length} Selected {movements.length === 1 ? 'Movement' : 'Movements'}</span>
     <span><ShieldCheck size={12} aria-hidden />{conditions.length ? conditions.join(' · ') : 'No Added Restrictions'}</span>
   </div>;
@@ -52,7 +54,7 @@ export function ScenarioManager({ items, activeId, dirty, onCreate, onLoad, onRe
       <div>
         <div className="scenario-manager-kicker"><FolderOpen size={14} aria-hidden />Scenario Manager</div>
         <h1>My Scenarios</h1>
-        <p>Create, edit, and organise your own service scenarios.</p>
+        <p>Start blank with New Scenario, or create an editable copy from the ASP Plan Library.</p>
       </div>
       <div className="scenario-manager-head-actions">
         <ActionButton variant="outline" onClick={onPlans}><BookOpen size={15} aria-hidden />ASP Plan Library <span className="scenario-manager-count">23</span><ArrowUpRight size={14} aria-hidden /></ActionButton>
@@ -106,7 +108,7 @@ export function ScenarioManager({ items, activeId, dirty, onCreate, onLoad, onRe
       </ul> : <div className="scenario-manager-empty">
         <span>{items.length ? <Search size={26} aria-hidden /> : <FolderOpen size={28} aria-hidden />}</span>
         <h2>{items.length ? 'No Matching Scenarios' : 'Your Own Scenario Library'}</h2>
-        <p>{items.length ? 'Try another name, point, station, or mission ID.' : 'Start with an empty diagram, configure the movement, and save it here. Your scenarios are kept separate from the 23 documented ASP plans.'}</p>
+        <p>{items.length ? 'Try another name, point, station, or mission ID.' : 'New Scenario starts with an empty diagram. To start from a documented plan, open the ASP Plan Library and create an editable copy. Save and manage your own scenarios here.'}</p>
         {items.length ? <ActionButton variant="outline" onClick={() => setQuery('')}>Clear Search</ActionButton> : <ActionButton className="scenario-manager-primary" onClick={onCreate}><Plus size={15} aria-hidden />Create Your First Scenario</ActionButton>}
       </div>}
     </section>

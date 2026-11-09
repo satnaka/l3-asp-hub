@@ -63,7 +63,7 @@ function TerminalThumbnail({ scenario }) {
   );
 }
 
-export function SceneLibrary({ presets=PRESETS, activeId, activeSaved, dirty, savedCount=0, onSelect, onNew, onSave, onSaveCopy, onManage, onPlans,
+export function SceneLibrary({ presets=PRESETS, activeId, activeSaved, draftTitle='New Scenario', sourcePlan, dirty, savedCount=0, onSelect, onNew, onSave, onSaveCopy, onManage, onPlans,
   onDeletePreset, hiddenPresetCount=0, onRestorePresets }) {
   const [category, setCategory] = useState('All');
   const entries = presets.map(entry=>({...entry,kind:'preset'}));
@@ -85,7 +85,8 @@ export function SceneLibrary({ presets=PRESETS, activeId, activeSaved, dirty, sa
           </ActionButton>
         </div>
         <div className="scene-working-copy" aria-label="Current Scenario">
-          <strong>{activeSaved?.name||'New Scenario'}</strong>
+          <strong>{activeSaved?.name||draftTitle}</strong>
+          {sourcePlan&&<small className="scene-copy-source"><Copy size={11} aria-hidden/>Based on ASP {String(sourcePlan).padStart(2,'0')} · Editable Copy</small>}
           <span className={dirty?'scene-unsaved':''}>{dirty?'Unsaved Changes':activeSaved?'All Changes Saved':'Not Saved Yet'}</span>
           {activeSaved&&<small>Last Edited · {formatScenarioTime(activeSaved.updatedAt)}</small>}
           {activeSaved&&<ActionButton variant="ghost" size="sm" onClick={onSaveCopy}><Copy size={12} aria-hidden/>Save As Copy</ActionButton>}

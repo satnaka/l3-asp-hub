@@ -58,7 +58,8 @@ function normalize(input) {
   const val={...emptyScenario(),...input};
   const failedPoints=[...new Set(val.failedPoints||[])].sort();
   const nums=xs=>[...new Set((xs||[]).map(Number))].sort((a,b)=>a-b);
-  return {failedPoints,ra:nums(val.ra),tp:nums(val.tp),blockedTracks:val.blockedTracks||[],plan:val.plan==null?null:Number(val.plan)};
+  return {failedPoints,ra:nums(val.ra),tp:nums(val.tp),blockedTracks:val.blockedTracks||[],plan:val.plan==null?null:Number(val.plan),
+    sourcePlan:doc(Number(val.sourcePlan))?.id??null};
 }
 function matchesFor(s) {
   const found=new Map();
@@ -131,6 +132,9 @@ function invalid(s){
     s.blockedTracks.some(b=>!b||!STATIONS.includes(b.station)||![1,2].includes(Number(b.track)))||(s.plan!=null&&!doc(s.plan));
 }
 function routeRestrictions(s, referenceId) {
+  // An editable copy owns its selected restrictions. The source plan is only
+  // provenance; matching that document again must not restore removed limits.
+  if(s.sourcePlan&&!s.plan)return {...s,serviceGap:null};
   // ASP 04 includes 3C2 between its named endpoints. Model the interval independently
   // of the user's track toggles, including when every suggested service is excluded.
   const serviceGap=referenceId===4?{
@@ -141,6 +145,15 @@ function routeRestrictions(s, referenceId) {
   return {...s,serviceGap,
     failedPoints:s.plan===22?[...new Set([...s.failedPoints,'P31','P26'])]:s.failedPoints,
     blockedTracks:[...s.blockedTracks,...(s.plan&&s.plan!==4?blockedConditions[s.plan]||[]:[])]};
+}
+
+export function getPlanRestrictions(id) {
+  if(!doc(id))throw new Error('Choose a documented ASP plan.');
+  const limits=routeRestrictions(normalize({plan:id}),id);
+  // ASP 04 models an interval rather than individual platform selections, and
+  // ASP 23 models a whole-line suspension. Make those existing limits editable.
+  const blockedTracks=id===23?twoTracks(STATIONS):id===4?blockedConditions[4]:limits.blockedTracks;
+  return {failedPoints:[...limits.failedPoints],blockedTracks:blockedTracks.map(block=>({...block}))};
 }
 
 export function checkSelectedMovement(route, input, assessment) {

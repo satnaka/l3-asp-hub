@@ -158,3 +158,5 @@
   .scene-reference-heading p { display:none; }
   .scene-library .scene-manager-link { min-height:30px; }
 }
+.scene-working-copy .scene-copy-source { display:flex; align-items:center; gap:4px; color:var(--primary); line-height:1.5; }
+.scene-copy-source svg { flex:none; }

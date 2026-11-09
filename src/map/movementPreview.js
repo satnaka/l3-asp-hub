@@ -7,8 +7,8 @@ function diagramKey(service) {
 }
 const shuttlePathKey = service => ['shuttle', service.fromTrack, ...[service.from, service.to].sort()].join('-');
 
-export function movementPreview(assessment, entries, includeSuggested, emptyStart = false) {
-  if (!entries.length && !emptyStart) return assessment;
+export function movementPreview(assessment, entries, includeSuggested, emptyStart = false, sourcePlan = null) {
+  if (!entries.length && !emptyStart && !sourcePlan) return assessment;
   const routes = new Map();
   const suggestions = includeSuggested ? assessment.services : [];
   const selected = entries.filter(entry => entry.service).map(entry => entry.service);
@@ -32,7 +32,8 @@ export function movementPreview(assessment, entries, includeSuggested, emptyStar
   const services = [...routes.values()];
   const sharedTrack = services.some((service, i) => services.slice(0, i).some(other =>
     service.spans.some(a => other.spans.some(b => a.track === b.track && a.start <= b.end && b.start <= a.end))));
-  const context = [aspLabel(assessment), includeSuggested ? 'With Suggested Trains' : 'Selected Trains Only',
+  const sourceLabel = sourcePlan ? 'Based on ASP ' + String(sourcePlan).padStart(2, '0') : '';
+  const context = [sourceLabel || aspLabel(assessment), includeSuggested ? 'With Suggested Trains' : 'Selected Trains Only',
     sharedTrack && 'Shared Track · Independent Previews']
     .filter(Boolean).join(' · ');
   const feedback = unavailable.length
@@ -40,8 +41,8 @@ export function movementPreview(assessment, entries, includeSuggested, emptyStar
       (unavailable.length > 1 ? ' See Selected Movements for all ' + unavailable.length + ' unavailable routes.' : '')
     : '';
   return {
-    ...assessment, title: entries.length ? 'Movement Preview' : 'New Scenario', manualPreview: true,
-    movementContext: entries.length ? context : 'No Train Movements',
+    ...assessment, title: sourcePlan ? 'ASP ' + String(sourcePlan).padStart(2, '0') + ' Copy' : entries.length ? 'Movement Preview' : 'New Scenario', manualPreview: true,
+    movementContext: entries.length ? context : [sourceLabel, 'No Train Movements'].filter(Boolean).join(' · '),
     movementFeedback: feedback, summary: feedback, services,
     aspNumber: null, aspModified: false, shuttleProposal: null,
   };
