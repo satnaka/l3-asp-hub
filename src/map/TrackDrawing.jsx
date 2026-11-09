@@ -48,7 +48,7 @@ export function TrackDrawing({scene,colors:c,onPointClick,onStationClick,onCentr
   const preview=scene.areaPreview;
   const previewColor=preview?.type==='ra'?c.fail:c.amber;
   return <svg className="l3-svg" xmlns="http://www.w3.org/2000/svg" width={scene.width} height={HEIGHT+head}
-    viewBox={'0 0 '+scene.width+' '+(HEIGHT+head)} aria-label="Line 3 interactive track diagram. Track 2 above Track 1. Select a point to toggle a failure or a station box to toggle its track blockage.">
+    viewBox={'0 0 '+scene.width+' '+(HEIGHT+head)} aria-label={'Line 3 track diagram. Track 2 above Track 1.'+(onPointClick||onStationClick?' Select a point to toggle a failure or a station box to toggle its track blockage.':'')}>
     {!studio&&<rect width="100%" height="100%" fill={c.paper}/>}
     {exportLabel&&<g fontFamily={label.fontFamily}>
       <text x="20" y="23" fontSize="14" fontWeight="700" fill={c.ink}>{exportLabel.title}</text>
@@ -135,10 +135,10 @@ export function TrackDrawing({scene,colors:c,onPointClick,onStationClick,onCentr
         const neighbor=compactLabel&&scene.points.some(q=>q.track===p.track&&q.x<p.x&&px-x(q.x)<19);
         const labelY=(p.track===1?py+22:py-13)+(neighbor?(p.track===1?9:-9):0);
         return <g key={p.id} data-point={studio?p.id:undefined} role={onPointClick?'button':undefined} tabIndex={onPointClick?0:undefined}
-          className={'l3-point'+(selected?' is-failed':'')} aria-pressed={onPointClick?selected:undefined} aria-label={p.id+' '+(selected?'failed, remove failure':'mark point failed')+' at '+p.station}
+          className={'l3-point'+(selected?' is-failed':'')} aria-pressed={onPointClick?selected:undefined} aria-label={onPointClick?p.id+' '+(selected?'failed, remove failure':'mark point failed')+' at '+p.station:p.id+(selected?' Failed':'')+' at '+p.station}
           onClick={onPointClick?()=>onPointClick(p.id):undefined}
           onKeyDown={onPointClick?e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();onPointClick(p.id);}}:undefined}>
-          <title>{p.id+' · '+p.station+' · '+(selected?'Remove Failure':'Mark Point Failed')}</title>
+          <title>{p.id+' · '+p.station+(onPointClick?' · '+(selected?'Remove Failure':'Mark Point Failed'):selected?' · Failed':'')}</title>
           {onPointClick&&<>
             <circle className="l3-point-hit" cx={px} cy={py} r="12" fill="transparent"/>
             {(showPoints||selected)&&<rect x={px-12} y={labelY-10} width="24" height="13" fill="transparent"/>}

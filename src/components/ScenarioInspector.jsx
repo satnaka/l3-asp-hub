@@ -87,8 +87,9 @@ function useChoiceCapacity(space, tabKey, count) {
 
 export function ScenarioInspector({ scenario, update, resultTitle, onShowCanvas, onPreviewPoint, onPreviewArea,
   movements = [], onAddMovement, onAddMovements, onRemoveMovement, includeSuggested, onIncludeSuggestedChange,
-  missionGlance, onPreviewMission }) {
+  missionGlance, onPreviewMission, readOnly = false }) {
   const [missionOpen,setMissionOpen]=useState(false);
+  const showMissions=missionOpen&&!readOnly;
   const inspector=useRef(null);
   const [tabKey, setTabKey] = useState('failedPoints');
   const [filter, setFilter] = useState('All');
@@ -132,6 +133,7 @@ export function ScenarioInspector({ scenario, update, resultTitle, onShowCanvas,
     setPage(0);
   }
   function toggle(card) {
+    if (readOnly) return;
     if (filter === 'Active') onPreviewPoint?.(null);
     update(previous => {
       if (tabKey === 'blockedTracks') return toggleTrackBlock(previous, card.value.station, card.value.track);
@@ -157,12 +159,12 @@ export function ScenarioInspector({ scenario, update, resultTitle, onShowCanvas,
   }
 
   return (
-    <aside ref={inspector} className="scenario-inspector stage-panel" aria-labelledby={baseId + (missionOpen?'-mission-title':'-title')}>
-      <div className="si-configuration" hidden={missionOpen}>
+    <aside ref={inspector} className="scenario-inspector stage-panel" aria-labelledby={baseId + (showMissions?'-mission-title':'-title')}>
+      <div className="si-configuration" hidden={showMissions}>
       <header className="si-head">
         <div className="si-header-line">
           <h2 id={baseId + '-title'}>Tune the Scenario</h2>
-          <p>Choose the conditions that shape the service.</p>
+          <p>{readOnly?'View Mode · Click Edit on the Diagram to Make Changes.':'Choose the conditions that shape the service.'}</p>
         </div>
         <div className="si-tabs" role="tablist" aria-label="Scenario Condition">
           {tabs.map((group, index) => (
@@ -199,14 +201,14 @@ export function ScenarioInspector({ scenario, update, resultTitle, onShowCanvas,
               <div className="si-track-pair" key={station} role="group" aria-label={station}>
                 <span className="si-station-code">{station}</span>
                 {cards.map(card => <ActionButton key={card.id} variant="ghost" size="sm" className="si-track-key"
-                  aria-label={card.label} aria-pressed={selectedIds.has(card.id)} title={card.label} onClick={() => toggle(card)}>
+                  aria-label={card.label} aria-pressed={selectedIds.has(card.id)} title={card.label} disabled={readOnly} onClick={() => toggle(card)}>
                   T{card.value.track}
                 </ActionButton>)}
               </div>
             )) : items.map(card => (
               <Tip key={card.id} label={card.label}>
                 <ActionButton variant="ghost" size="sm" className="si-choice" pressScale={0.97}
-                  aria-label={card.label} aria-pressed={selectedIds.has(card.id)} onClick={() => toggle(card)}
+                  aria-label={card.label} aria-pressed={selectedIds.has(card.id)} disabled={readOnly} onClick={() => toggle(card)}
                   onPointerEnter={e => { if (e.pointerType !== 'touch') previewCard(card); }}
                   onPointerLeave={e => { if (!e.currentTarget.matches(':focus-visible')) clearPreview(); }}
                   onFocus={e => { if (e.currentTarget.matches(':focus-visible')) previewCard(card); }}
@@ -231,16 +233,16 @@ export function ScenarioInspector({ scenario, update, resultTitle, onShowCanvas,
         </div>
       </div>
       <MovementControls movements={movements} onAddMovement={onAddMovement} onRemoveMovement={onRemoveMovement}
-        onBrowseMissions={()=>setMissionOpen(true)}
+        readOnly={readOnly} onBrowseMissions={()=>{if(!readOnly)setMissionOpen(true);}}
         includeSuggested={includeSuggested} onIncludeSuggestedChange={onIncludeSuggestedChange} onShowCanvas={onShowCanvas}/>
       <div className="si-mobile-result">
         <span aria-live="polite">{titleCase(resultTitle)}</span>
         <ActionButton size="sm" onClick={onShowCanvas}>View Result on Canvas</ActionButton>
       </div>
       </div>
-      {missionOpen&&<MissionBrowser titleId={baseId+'-mission-title'} movements={movements}
+      {showMissions&&<MissionBrowser titleId={baseId+'-mission-title'} movements={movements}
         onPreview={onPreviewMission} glance={missionGlance} onClose={closeMissions} onShowCanvas={onShowCanvas}
-        onAdd={specs=>{onAddMovements(specs);closeMissions();if(window.matchMedia('(max-width:1023px)').matches)onShowCanvas();}}/>}
+        onAdd={specs=>{if(readOnly)return;onAddMovements(specs);closeMissions();if(window.matchMedia('(max-width:1023px)').matches)onShowCanvas();}}/>}
     </aside>
   );
 }

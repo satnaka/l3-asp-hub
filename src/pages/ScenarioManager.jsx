@@ -34,7 +34,7 @@ function RecordTime({ value }) {
   return value !== null && value !== undefined ? <time dateTime={new Date(value).toISOString()}>{formatScenarioTime(value)}</time> : <span>Not Recorded</span>;
 }
 
-export function ScenarioManager({ items, activeId, dirty, onCreate, onLoad, onRename, onDuplicate, onDelete, onPlans, onContinue }) {
+export function ScenarioManager({ items, activeId, dirty, readOnly=false, onCreate, onLoad, onRename, onDuplicate, onDelete, onPlans, onContinue }) {
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState('edited');
   const active = items.find(item => item.id === activeId);
@@ -64,10 +64,10 @@ export function ScenarioManager({ items, activeId, dirty, onCreate, onLoad, onRe
 
     <div className="scenario-manager-scope"><span><FolderOpen size={13} aria-hidden />Saved on This Browser and Device</span><span><Clock3 size={13} aria-hidden />All Times: Riyadh (KSA)</span></div>
 
-    {(active || dirty) && <section className="scenario-manager-editing" aria-label="Current Editing Session">
+    {(active || dirty) && <section className="scenario-manager-editing" aria-label="Current Scenario">
       <div className="scenario-manager-editing-icon"><FilePenLine size={18} aria-hidden /></div>
       <div><strong>{active?.name || 'New Scenario'}</strong><p>{dirty ? 'Unsaved changes in the simulator.' : 'Open in the simulator. All changes saved.'}</p></div>
-      <ActionButton variant="outline" onClick={onContinue}><ArrowLeft size={14} aria-hidden />Continue Editing</ActionButton>
+      <ActionButton variant="outline" onClick={onContinue}><ArrowLeft size={14} aria-hidden />{readOnly?'View Diagram':'Continue Editing'}</ActionButton>
     </section>}
 
     {items.length > 0 && <ScenarioMetrics title="Library Overview" className="scenario-manager-metrics" metrics={[
@@ -88,7 +88,7 @@ export function ScenarioManager({ items, activeId, dirty, onCreate, onLoad, onRe
           return <li key={entry.id}>
             <article className="scenario-manager-record" data-editing={editing || undefined} aria-label={entry.name}>
               <div className="scenario-manager-record-content">
-                <div className="scenario-manager-record-title"><h2>{entry.name}</h2>{editing && <span className={'scenario-manager-status' + (dirty ? ' is-dirty' : '')}>{dirty ? <Pencil size={11} aria-hidden /> : <Check size={11} aria-hidden />}{dirty ? 'Unsaved Changes' : 'Editing'}</span>}</div>
+                <div className="scenario-manager-record-title"><h2>{entry.name}</h2>{editing && <span className={'scenario-manager-status' + (dirty ? ' is-dirty' : '')}>{dirty ? <Pencil size={11} aria-hidden /> : <Check size={11} aria-hidden />}{dirty ? 'Unsaved Changes' : readOnly?'Viewing':'Editing'}</span>}</div>
                 {entry.description && <p className="scenario-manager-description">{entry.description}</p>}
                 <ScenarioSummary scenario={entry.scenario} />
               </div>
@@ -97,7 +97,7 @@ export function ScenarioManager({ items, activeId, dirty, onCreate, onLoad, onRe
                 <div><dt>Created</dt><dd><RecordTime value={entry.createdAt} /></dd></div>
               </dl>
               <div className="scenario-manager-record-actions" role="group" aria-label={'Actions for ' + entry.name}>
-                <ActionButton className="scenario-manager-edit" variant="outline" aria-label={'Edit ' + entry.name} onClick={() => onLoad(entry)}><FilePenLine size={14} aria-hidden />Edit</ActionButton>
+                <ActionButton className="scenario-manager-edit" variant="outline" aria-label={'Open ' + entry.name} onClick={() => onLoad(entry)}><FolderOpen size={14} aria-hidden />Open</ActionButton>
                 <ActionButton variant="ghost" aria-label={'Rename ' + entry.name} onClick={() => onRename(entry)}><Pencil size={14} aria-hidden />Rename</ActionButton>
                 <ActionButton variant="ghost" aria-label={'Duplicate ' + entry.name} onClick={() => onDuplicate(entry)}><Copy size={14} aria-hidden />Duplicate</ActionButton>
                 <ActionButton variant="ghost" size="icon" className="scenario-manager-delete" aria-label={'Delete ' + entry.name} onClick={() => onDelete(entry)}><Trash2 size={15} aria-hidden /></ActionButton>

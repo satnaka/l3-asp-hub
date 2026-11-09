@@ -1,5 +1,5 @@
 import React, { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, Download, ArrowLeftRight, Expand, Focus, LoaderCircle, Minimize2, Minus, Pause, Pencil, Play, Plus, Save } from 'lucide-react';
+import { ChevronDown, Download, ArrowLeftRight, Expand, Focus, LoaderCircle, LockKeyhole, Minimize2, Minus, Pause, Pencil, Play, Plus, Save } from 'lucide-react';
 import { ActionButton, Tip } from '../components/ProUI';
 import { useNotifications } from '../components/NotificationIsland';
 import { Dialog } from '../Dialog.jsx';
@@ -53,13 +53,14 @@ function Playback({scene,colors,playing,speed,slider,clock,resetKey}) {
 }
 
 export function SimulatorMap({scenario,scenarioKey,timerSession,result,onPointClick,onPoint,onStationClick,theme='light',view:outerView,onViewChange,scenarioName,
-  independentPreview,previewOffer,onPreview,onReturn,missionGlance,areaPreview,onEditScenario,onSaveScenario,scenarioSaved=false}) {
+  independentPreview,previewOffer,onPreview,onReturn,missionGlance,areaPreview,onEditScenario,onSaveScenario,scenarioSaved=false,readOnly=false}) {
   const [localView,setView]=useState('compact'),view=outerView||localView;
   const [playing,setPlaying]=useState(()=>!window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const [speed,setSpeed]=useState(1),[zoom,setZoom]=useState(1);
   const [{width:viewport,height:viewportHeight},setViewport]=useState({width:900,height:HEIGHT});
   const [expanded,setExpanded]=useState(false),[menu,setMenu]=useState(false),[exporting,setExporting]=useState(false);
   const [centralStation,setCentralStation]=useState(null);
+  useEffect(()=>{if(readOnly)setCentralStation(null);},[readOnly]);
   const {notify,beginExport,updateExport,endExport}=useNotifications();
   const viewportHost=useRef(null),scroll=useRef(null),dropdown=useRef(null),trigger=useRef(null),active=useRef(null),slider=useRef(null),clock=useRef(0),pan=useRef(null);
   const id=useId().replace(/:/g,'');
@@ -189,7 +190,7 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,result,onPointCl
         <div className="l3-viewport" ref={viewportHost}>
         <div className="l3-scroll" ref={scroll} aria-label="Scrollable Track Map" tabIndex="0"
           onPointerDown={e=>{
-            if(!e.target.closest('.l3-point, .l3-station-button')&&e.button===0&&e.pointerType!=='touch'){
+            if(!e.target.closest('.l3-point[role="button"], .l3-station-button')&&e.button===0&&e.pointerType!=='touch'){
               const el=e.currentTarget;
               pan.current={start:e.clientX,y:e.clientY,left:el.scrollLeft,top:el.scrollTop,scale:el.getBoundingClientRect().width/el.offsetWidth};
               el.setPointerCapture(e.pointerId);
@@ -198,7 +199,7 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,result,onPointCl
           onPointerMove={e=>{if(pan.current){const p=pan.current;scroll.current.scrollLeft=p.left+(p.start-e.clientX)/p.scale;scroll.current.scrollTop=p.top+(p.y-e.clientY)/p.scale;}}}
           onPointerUp={()=>{pan.current=null;}} onPointerCancel={()=>{pan.current=null;}}>
           <div className="l3-artboard" style={{width}}>
-            <Base scene={scene} colors={c} studio onPointClick={onPointClick||onPoint} onStationClick={onStationClick} onCentralStationClick={onStationClick?setCentralStation:undefined}/>
+            <Base scene={scene} colors={c} studio onPointClick={readOnly?undefined:onPointClick||onPoint} onStationClick={readOnly?undefined:onStationClick} onCentralStationClick={!readOnly&&onStationClick?setCentralStation:undefined}/>
             <Playback scene={scene} colors={c} playing={playing&&moving} speed={speed} slider={slider} clock={clock} resetKey={signature}/>
           </div>
         </div>
@@ -215,8 +216,9 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,result,onPointCl
             <IconButton label="Fit Diagram" onClick={()=>{setZoom(fittedWidth/naturalWidth);scroll.current.scrollTo(0,0);}}><Focus size={14}/></IconButton>
           </div>
           <div className="l3-scenario-actions" role="group" aria-label="Diagram Scenario Actions">
-            <IconButton label="Edit Scenario" onClick={()=>{setExpanded(false);onEditScenario?.();}}><Pencil size={15} aria-hidden/></IconButton>
-            <IconButton label="Save Scenario" disabled={scenarioSaved} onClick={()=>{setExpanded(false);onSaveScenario?.();}}><Save size={15} aria-hidden/></IconButton>
+            <span className="l3-scenario-mode" role="status">{readOnly&&<LockKeyhole size={11} aria-hidden/>}{readOnly?'View Mode':'Edit Mode'}</span>
+            <IconButton label="Edit Scenario" aria-pressed={!readOnly} onClick={()=>{setExpanded(false);onEditScenario?.();}}><Pencil size={15} aria-hidden/></IconButton>
+            <IconButton label="Save Scenario" disabled={readOnly||scenarioSaved} onClick={()=>{setExpanded(false);onSaveScenario?.();}}><Save size={15} aria-hidden/></IconButton>
           </div>
         </div>
       </div>
@@ -247,7 +249,7 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,result,onPointCl
       {independentPreview?<ActionButton size="sm" variant="ghost" onClick={onReturn}>Return to Service Pattern</ActionButton>:
         <ActionButton size="sm" variant="ghost" onClick={()=>onPreview(previewOffer.service)}>Preview DID {previewOffer.mission}</ActionButton>}
     </div>}
-    {centralStation&&<Dialog title={centralStation+' Tracks'} eyebrow="Central Station" layerClassName="l3-central-dialog" close={()=>setCentralStation(null)}>
+    {!readOnly&&centralStation&&<Dialog title={centralStation+' Tracks'} eyebrow="Central Station" layerClassName="l3-central-dialog" close={()=>setCentralStation(null)}>
       <div className="dialog-body">
         <p>Choose the track to block or reopen.</p>
         <div className="l3-central-tracks">{[2,1].map(track=>{
