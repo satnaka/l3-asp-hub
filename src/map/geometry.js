@@ -1,4 +1,5 @@
 import { AREAS, POINTS, STATIONS, pointById, stationX } from '../domain/network.js';
+import { getEditableTrackBlocks } from '../domain/engine.js';
 import { assignMovementColors, withMovementColors } from './routeColors.js';
 
 export const HEIGHT = 294;
@@ -69,6 +70,11 @@ const diagramSpan=(from,to)=>diagramPosition(to)-diagramPosition(from);
 function compactRanges(scenario,services,serviceGap,blockedPlatforms,areaPreview) {
   const selected = new Set(serviceGap?['3A1','3A2','3B1','3D1','3K1']:['3A1','3K1']);
   if(serviceGap)for(const station of STATIONS.slice(STATIONS.indexOf(serviceGap.from),STATIONS.indexOf(serviceGap.to)+1))selected.add(station);
+  // Keep reopened ASP 04 platforms available for another click while its failed
+  // crossover remains selected, even after the last default blockage is removed.
+  if(Array.isArray(scenario.planTrackOverrides?.[4])&&(scenario.failedPoints||[]).some(id=>id==='P05'||id==='P06')){
+    for(const station of ['3B2','3C2','3D3'])selected.add(station);
+  }
   for (const id of scenario.failedPoints || []) if (pointById[id]) selected.add(pointById[id].station);
   for (const block of blockedPlatforms)selected.add(block.station);
   const intervals = [];
@@ -173,7 +179,7 @@ export function trainPose(path, phase) {
 export function buildScene(scenario={},result={},view='compact',availableWidth,fitOverview=false,previewArea=null) {
   const services=Array.isArray(result.services)?result.services:[];
   const serviceGap=result.serviceGap||null;
-  const blocked=[...(scenario.blockedTracks||[]),...(result.blockedPlatforms||[])];
+  const blocked=[...getEditableTrackBlocks(scenario),...(result.blockedPlatforms||[])];
   const area=previewArea&&AREAS[previewArea.type]?.find(item=>item.id===previewArea.id);
   const areaPreview=area?{...area,type:previewArea.type}:null;
   const ranges=view==='full'?[[START,END]]:compactRanges(scenario,services,serviceGap,blocked,areaPreview);

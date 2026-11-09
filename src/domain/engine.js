@@ -30,6 +30,18 @@ const blockedConditions={
   15:twoTracks(['3F2']),16:section('3F2','3J1'),17:section('3F2','3G1'),18:twoTracks(['3E4','3F2']),19:twoTracks(['3H1','3J1']),20:one('3J1',2),
   21:twoTracks(['3K1']),
 };
+const sameTrack=(a,b)=>a.station===b.station&&Number(a.track)===Number(b.track);
+const uniqueTracks=blocks=>[...new Map(blocks.map(block=>[block.station+':'+Number(block.track),
+  {station:block.station,track:Number(block.track)}])).values()];
+
+export function normalizePlanTrackOverrides(raw) {
+  if(!raw||typeof raw!=='object'||Array.isArray(raw)||!Array.isArray(raw[4]))return {};
+  const selected=blockedConditions[4].filter(block=>raw[4].some(item=>item&&sameTrack(item,block)));
+  // Only an actual empty selection means all six limits were cleared. Unknown
+  // stored values must not silently clear the documented default restriction.
+  if(raw[4].length&&!selected.length)return {};
+  return {4:selected.map(block=>({...block}))};
+}
 const stationMatchIds=[10,4,3,5,9,13,8,11,20,21,1,2];
 const equipmentMatchIds=[6,7,12,16,17,18,19,15];
 const criticalSourceConflicts={
@@ -59,7 +71,7 @@ function normalize(input) {
   const failedPoints=[...new Set(val.failedPoints||[])].sort();
   const nums=xs=>[...new Set((xs||[]).map(Number))].sort((a,b)=>a-b);
   return {failedPoints,ra:nums(val.ra),tp:nums(val.tp),blockedTracks:val.blockedTracks||[],plan:val.plan==null?null:Number(val.plan),
-    sourcePlan:doc(Number(val.sourcePlan))?.id??null};
+    sourcePlan:doc(Number(val.sourcePlan))?.id??null,planTrackOverrides:normalizePlanTrackOverrides(val.planTrackOverrides)};
 }
 function matchesFor(s) {
   const found=new Map();
@@ -131,10 +143,51 @@ function invalid(s){
   return s.failedPoints.some(id=>!pointById[id])||[...s.ra,...s.tp].some(id=>!Number.isInteger(id)||id<1||id>17)||
     s.blockedTracks.some(b=>!b||!STATIONS.includes(b.station)||![1,2].includes(Number(b.track)))||(s.plan!=null&&!doc(s.plan));
 }
+const inferredAsp04=(s,referenceId)=>!s.plan&&!s.sourcePlan&&referenceId===4;
+function editableBlocks(s,referenceId) {
+  return uniqueTracks([...s.blockedTracks,...(inferredAsp04(s,referenceId)?s.planTrackOverrides[4]??blockedConditions[4]:[])]);
+}
+
+export function getEditableTrackBlocks(input={}) {
+  const s=normalize(input);
+  if(invalid(s))return uniqueTracks(s.blockedTracks.filter(block=>block&&STATIONS.includes(block.station)&&[1,2].includes(Number(block.track))));
+  return editableBlocks(s,matchesFor(s)[0]?.plan);
+}
+
+export function toggleTrackBlock(input,station,track) {
+  const selected={station,track:Number(track)};
+  if(!STATIONS.includes(station)||![1,2].includes(selected.track))return input;
+  const s=normalize(input),matches=block=>sameTrack(block,selected);
+  const raw=s.blockedTracks.filter(block=>!matches(block));
+  const inGap=block=>blockedConditions[4].some(limit=>sameTrack(limit,block));
+  const endpointOnly=!s.failedPoints.some(point=>point==='P05'||point==='P06');
+  if(!invalid(s)&&inferredAsp04(s,matchesFor(s)[0]?.plan)&&blockedConditions[4].some(matches)){
+    const defaults=s.planTrackOverrides[4]??blockedConditions[4];
+    const effective=endpointOnly?blockedConditions[4].filter(block=>
+      defaults.some(limit=>sameTrack(limit,block))||s.blockedTracks.some(limit=>sameTrack(limit,block))):defaults;
+    const blocked=s.blockedTracks.some(matches)||effective.some(matches);
+    const limits=blocked?effective.filter(block=>!matches(block)):[...effective,selected];
+    // Without a failed crossover, changing an endpoint can change the matched
+    // plan. Retain every other displayed platform as an explicit selection.
+    const blocks=endpointOnly?uniqueTracks([...s.blockedTracks.filter(block=>!inGap(block)),...limits]):raw;
+    return {...input,blockedTracks:blocks,planTrackOverrides:normalizePlanTrackOverrides({4:limits})};
+  }
+  const blocks=s.blockedTracks.some(matches)?raw:[...s.blockedTracks,selected];
+  // Keep materialized edits current after the endpoint match disappears, so a
+  // later endpoint selection cannot revive already removed platform blocks.
+  if(endpointOnly&&!s.plan&&!s.sourcePlan&&inGap(selected)&&Object.hasOwn(s.planTrackOverrides,4)){
+    return {...input,blockedTracks:blocks,planTrackOverrides:normalizePlanTrackOverrides({4:blocks.filter(inGap)})};
+  }
+  return {...input,blockedTracks:blocks};
+}
+
 function routeRestrictions(s, referenceId) {
   // An editable copy owns its selected restrictions. The source plan is only
   // provenance; matching that document again must not restore removed limits.
   if(s.sourcePlan&&!s.plan)return {...s,serviceGap:null};
+  if(inferredAsp04(s,referenceId)&&Object.hasOwn(s.planTrackOverrides,4)){
+    return {...s,blockedTracks:editableBlocks(s,referenceId),serviceGap:null};
+  }
   // ASP 04 includes 3C2 between its named endpoints. Model the interval independently
   // of the user's track toggles, including when every suggested service is excluded.
   const serviceGap=referenceId===4?{
@@ -232,6 +285,10 @@ export function evaluate(input={}) {
   const filtering=routeRestrictions(s,reference?.id);
   const serviceGap=filtering.serviceGap;
   out.blockedPlatforms=filtering.blockedTracks;
+  if(inferredAsp04(s,reference?.id)&&Object.hasOwn(s.planTrackOverrides,4)&&
+      !blockedConditions[4].every(block=>filtering.blockedTracks.some(selected=>sameTrack(block,selected)))){
+    out.aspModified=true;out.title='ASP 04 with Modification';
+  }
   // Explicitly choosing an equipment failure describes its listed service only.
   // Do not generate unrelated alternatives before its full equipment limits are known.
   const pool=s.plan&&!modified?routes:Array.from(loops.values());

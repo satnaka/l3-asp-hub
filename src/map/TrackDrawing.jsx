@@ -2,6 +2,7 @@ import React from 'react';
 import './status.css';
 import { D1_POCKET_END_X } from '../domain/routes.js';
 import { pointById, stationX } from '../domain/network.js';
+import { getEditableTrackBlocks } from '../domain/engine.js';
 import { HEIGHT, displayStationX, stationBadges, lines, railY, svgPath, trainColor, routePose } from './geometry.js';
 
 function chevrons(route, avoid, color) {
@@ -31,7 +32,7 @@ export function TrackDrawing({scene,colors:c,onPointClick,onStationClick,onCentr
   const compactLabel=studio&&scene.condensed;
   const stationWidth=compactLabel?32:42;
   const failed=new Set(scenario.failedPoints||[]);
-  const selectedPlatforms=new Set((scenario.blockedTracks||[]).map(b=>b.station+'-'+b.track));
+  const selectedPlatforms=new Set(getEditableTrackBlocks(scenario).map(b=>b.station+'-'+b.track));
   const platformX=(s,t)=>x(displayStationX(s,t));
   const point=(id)=>[x(pointById[id].x),railY(pointById[id].track)];
   const visible=new Set(scene.points.map(p=>p.id));

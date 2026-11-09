@@ -6,7 +6,7 @@ import {StudioHeader} from './components/StudioHeader';
 import {NotificationProvider,useNotifications} from './components/NotificationIsland';
 import {SceneLibrary} from './components/SceneLibrary';
 import {ScenarioInspector} from './components/ScenarioInspector';
-import {STATIONS,POINTS,PLANS,MISSIONS,PRESETS,emptyScenario,evaluate} from './domain/engine';
+import {STATIONS,POINTS,PLANS,MISSIONS,PRESETS,emptyScenario,evaluate,normalizePlanTrackOverrides,toggleTrackBlock} from './domain/engine';
 import {SimulatorMap} from './map/SimulatorMap';
 import {evaluateMovement,movementKey,normaliseMovements} from './domain/manualMovements';
 import {movementPreview} from './map/movementPreview';
@@ -30,6 +30,7 @@ function validScenario(raw) {
  if(!raw||typeof raw!=='object')return defaults;
  const list=(v,pass)=>[...new Set((Array.isArray(v)?v:[]).filter(pass))];
  const movements=normaliseMovements(raw.movements);
+ const planTrackOverrides=normalizePlanTrackOverrides(raw.planTrackOverrides);
  return {
    failedPoints:list(raw.failedPoints,v=>POINTS.some(p=>p.id===v)),
    ra:list(raw.ra,n=>Number.isInteger(n)&&n>0&&n<18),
@@ -37,6 +38,7 @@ function validScenario(raw) {
    blockedTracks:(Array.isArray(raw.blockedTracks)?raw.blockedTracks:[]).filter(k=>k&&STATIONS.includes(k.station)&&[1,2].includes(k.track)),
    plan:PLANS.some(p=>p.id===raw.plan)?raw.plan:null,
    ...(PLANS.some(p=>p.id===raw.sourcePlan)?{sourcePlan:raw.sourcePlan}:{}),
+   ...(Object.keys(planTrackOverrides).length?{planTrackOverrides}:{}),
    movements,includeSuggested:movements.length>0&&raw.includeSuggested===true,emptyStart:raw.emptyStart===true,
  };
 }
@@ -45,6 +47,7 @@ function scenarioSignature(s) {
  if(s.movements?.length)fields.push(s.movements.map(movementKey).sort());
  if(s.emptyStart)fields.push('empty-start');
  if(s.sourcePlan)fields.push('source-plan-'+s.sourcePlan);
+ if(s.planTrackOverrides)fields.push(s.planTrackOverrides);
  return JSON.stringify(fields);
 }
 const defaultPage=()=>pages.find(p=>p[0]===location.hash.slice(1))?.[0]||'simulator';
@@ -142,10 +145,7 @@ function Shell(){
  function loadSaved(entry){if(activeSaved?.id===entry.id&&activeRevision===scenarioRecordRevision(entry)){go('simulator');return;}requestSwitch(()=>{switchWorkspace(entry.scenario,entry.id);notify('Editing '+entry.name);});}
  function fresh(){requestSwitch(()=>{switchWorkspace({...emptyScenario(),emptyStart:true});notify('New Scenario · No Train Movements');});}
  function togglePoint(point){set(s=>({...s,failedPoints:s.failedPoints.includes(point)?s.failedPoints.filter(p=>p!==point):[...s.failedPoints,point]}));}
- function toggleStation(station,track){set(s=>{
-   const selected=b=>b.station===station&&b.track===track;
-   return {...s,blockedTracks:s.blockedTracks.some(selected)?s.blockedTracks.filter(b=>!selected(b)):[...s.blockedTracks,{station,track}]};
- });}
+ function toggleStation(station,track){set(s=>toggleTrackBlock(s,station,track));}
  function addArea(kind,id){const k=kind.toLowerCase();set(s=>({...s,[k]:[...new Set([...s[k],id])]}));go('simulator');notify(kind+id+' added to scenario');}
  function openPlan(id){go('plans',{detail:PLANS.find(p=>p.id===id)});}
  function loadPlan(id){requestSwitch(()=>{switchWorkspace(createScenarioFromPlan(id));notify('Created an editable copy of ASP '+String(id).padStart(2,'0'));});}

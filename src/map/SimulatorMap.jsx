@@ -8,6 +8,7 @@ import { HEIGHT, buildScene, colorsFor, routePose } from './geometry.js';
 import { TrackDrawing, MovingTrains } from './TrackDrawing.jsx';
 import { AspTimer } from './AspTimer.jsx';
 import { canvasViewport } from './viewport.js';
+import { getEditableTrackBlocks } from '../domain/engine.js';
 import './map.css';
 
 const Base = memo(TrackDrawing);
@@ -69,6 +70,7 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,result,onPointCl
     return buildScene(scenario,drawing,view,viewport,fitOverview,areaPreview);
   },[scenario,result,missionGlance,areaPreview,view,viewport,fitOverview]);
   const c=useMemo(()=>colorsFor(theme,scene.routes),[theme,scene.routes]);
+  const editableTrackBlocks=getEditableTrackBlocks(scenario);
   const committedRoutes=scene.routes.filter(r=>!r.service.glance);
   const moving=committedRoutes.some(r=>r.path);
   const hasAnimation=moving||scene.alerts.length>0;
@@ -245,7 +247,7 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,result,onPointCl
       <div className="dialog-body">
         <p>Choose the track to block or reopen.</p>
         <div className="l3-central-tracks">{[2,1].map(track=>{
-          const selected=scenario.blockedTracks.some(b=>b.station===centralStation&&b.track===track);
+          const selected=editableTrackBlocks.some(b=>b.station===centralStation&&b.track===track);
           const unavailable=scene.outages.has(centralStation+'-'+track);
           return <ActionButton key={track} variant="outline" aria-pressed={selected} onClick={()=>onStationClick(centralStation,track)}>
             <strong>Track {track}</strong><span>{selected?'Remove Blockage':'Block Track'}</span>

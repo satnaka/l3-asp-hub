@@ -5,6 +5,7 @@ import { ActionButton, Tip } from './ProUI';
 import { MovementControls } from './MovementControls';
 import { MissionBrowser } from './MissionBrowser';
 import { AREAS, POINTS, STATIONS, stationX } from '../domain/network';
+import { getEditableTrackBlocks, toggleTrackBlock } from '../domain/engine.js';
 import './ScenarioInspector.css';
 
 const tabs = [
@@ -96,7 +97,9 @@ export function ScenarioInspector({ scenario, update, resultTitle, onShowCanvas,
   const space = useRef(null);
   const tabButtons = useRef([]);
   const tab = tabs.find(item => item.key === tabKey);
-  const selected = scenario[tabKey];
+  const editableTrackBlocks = getEditableTrackBlocks(scenario);
+  const selectedFor = key => key === 'blockedTracks' ? editableTrackBlocks : scenario[key];
+  const selected = selectedFor(tabKey);
   const itemKey = value => tabKey === 'blockedTracks' ? trackKey(value) : value;
   const selectedIds = new Set(selected.map(itemKey));
   const visible = cardsByTab[tabKey].filter(card => filter === 'All' ||
@@ -131,6 +134,7 @@ export function ScenarioInspector({ scenario, update, resultTitle, onShowCanvas,
   function toggle(card) {
     if (filter === 'Active') onPreviewPoint?.(null);
     update(previous => {
+      if (tabKey === 'blockedTracks') return toggleTrackBlock(previous, card.value.station, card.value.track);
       const current = previous[tabKey];
       const exists = current.some(value => itemKey(value) === card.id);
       const next = exists ? current.filter(value => itemKey(value) !== card.id) : [...current, card.value];
@@ -164,12 +168,12 @@ export function ScenarioInspector({ scenario, update, resultTitle, onShowCanvas,
           {tabs.map((group, index) => (
             <ActionButton key={group.key} variant="ghost" size="sm" className="si-tab"
               ref={node => { tabButtons.current[index] = node; }}
-              data-condition={group.key} role="tab" aria-label={group.label} aria-description={scenario[group.key].length + ' selected'} id={baseId + '-tab-' + group.key} aria-selected={tabKey === group.key}
+              data-condition={group.key} role="tab" aria-label={group.label} aria-description={selectedFor(group.key).length + ' selected'} id={baseId + '-tab-' + group.key} aria-selected={tabKey === group.key}
               aria-controls={baseId + '-panel'} tabIndex={tabKey === group.key ? 0 : -1}
               onKeyDown={event => keyTab(event, index)} onClick={() => changeTab(index)}>
               <ConditionIcon group={group}/>
               <span className="si-tab-label">{group.label}
-                {scenario[group.key].length > 0 && <span className="si-tab-dot" aria-hidden="true"/>}
+                {selectedFor(group.key).length > 0 && <span className="si-tab-dot" aria-hidden="true"/>}
               </span>
             </ActionButton>
           ))}
