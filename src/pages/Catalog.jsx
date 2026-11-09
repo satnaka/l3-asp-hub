@@ -1,11 +1,11 @@
 import React,{useState} from 'react';
 import {titleCase} from '../titleCase';
-import { Search, ChevronLeft,ChevronRight,ArrowUpRight,BookOpen,Route,ShieldCheck,FileText,FolderOpen,Bookmark,Trash2,Plus,Play } from 'lucide-react';
+import { Search, ChevronLeft,ChevronRight,ArrowUpRight,BookOpen,Route,ShieldCheck,FileText,Plus } from 'lucide-react';
 import { PLANS,MISSIONS,AREAS } from '../domain/engine.js';
 import { ActionButton } from '../components/ProUI';
 import { Dialog } from '../Dialog';
 const pad=n=>String(n).padStart(2,'0');
-const titles={plans:['Plan library','Published alternative service plans from the Line 3 work instruction.'],missions:['Mission register','Search mission IDs, endpoints, crossovers and workbook notes.'],areas:['Protection areas','Inspect running authorization and traction power coverage independently.']};
+const titles={plans:['ASP Plan Library','Published alternative service plans from the Line 3 work instruction.'],missions:['Mission register','Search mission IDs, endpoints, crossovers and workbook notes.'],areas:['Protection areas','Inspect running authorization and traction power coverage independently.']};
 export function PageHead({section,title,description,action}){return <div className="pagehead"><div><div className="eyebrow page-kicker"><i/>{titleCase(section)}</div><h1>{titleCase(title)}</h1><p>{description}</p></div>{action}</div>;}
 export function Catalog({page,loadPlan,addArea,initialQuery,openDetail,clearDetail}){
  const [q,setQ]=useState(initialQuery||''),[filter,setFilter]=useState('All'),[pn,setPn]=useState(1),[detail,setDetail]=useState(openDetail||null);
@@ -27,17 +27,3 @@ export function Catalog({page,loadPlan,addArea,initialQuery,openDetail,clearDeta
  </>;
 }
 function Field({label,children}){return <section className="field"><small className="eyebrow">{titleCase(label)}</small><p>{children}</p></section>;}
-export function Saved({items,onLoad,onDelete,onCreate}) {
- return <>
-   <PageHead section="WORKSPACE" title="Saved Scenarios" description="Scenarios saved in this browser, ready to reopen and adjust."
-     action={<ActionButton onClick={onCreate}><Plus size={16}/>New Scenario</ActionButton>}/>
-   <section className="panel">
-     <div className="panel-title"><div className="title-icon"><Bookmark/></div><div><h2>Your Scenarios</h2><p>{items.length} saved locally</p></div></div>
-     {items.length?items.map(s=><div className="saved-row" key={s.id}>
-       <Bookmark size={18}/><div><b>{s.name}</b><small>{s.scenario.failedPoints.length} failed points · {s.scenario.ra.length} RA · {s.scenario.tp.length} TP · {new Date(s.when).toLocaleDateString()}</small></div>
-       <ActionButton variant="outline" onClick={()=>onLoad(s)}><Play size={14}/>Open</ActionButton>
-       <ActionButton variant="ghost" size="icon" aria-label={'Delete '+s.name} onClick={()=>onDelete(s)}><Trash2 size={16}/></ActionButton>
-     </div>):<div className="empty"><FolderOpen/><h3>No Saved Scenarios Yet</h3><p>Configure the simulator and choose Save to keep a copy here.</p><button className="text-btn" onClick={onCreate}>Open a New Scenario<ChevronRight size={14}/></button></div>}
-   </section>
- </>;
-}

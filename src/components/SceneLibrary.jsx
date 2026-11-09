@@ -1,6 +1,7 @@
 import { useState } from 'react';
-import { Bookmark, Check, FilePlus2, RotateCcw, Trash2 } from 'lucide-react';
+import { Bookmark, BookOpen, Check, Copy, FilePlus2, FolderOpen, RotateCcw, Trash2 } from 'lucide-react';
 import { PRESETS } from '../domain/engine';
+import { formatScenarioTime } from '../domain/scenarioLibrary';
 import { titleCase } from '../titleCase.js';
 import { ActionButton } from './ProUI';
 import { SharedLayoutBg } from './beui/motion/shared-layout-bg';
@@ -62,21 +63,18 @@ function TerminalThumbnail({ scenario }) {
   );
 }
 
-export function SceneLibrary({ presets=PRESETS, saved=[], activeId, activeSavedId, onSelect, onLoadSaved, onNew, onSave,
-  onDeletePreset, onDeleteSaved, hiddenPresetCount=0, onRestorePresets }) {
+export function SceneLibrary({ presets=PRESETS, activeId, activeSaved, dirty, savedCount=0, onSelect, onNew, onSave, onSaveCopy, onManage, onPlans,
+  onDeletePreset, hiddenPresetCount=0, onRestorePresets }) {
   const [category, setCategory] = useState('All');
-  const entries = [
-    ...saved.map(entry=>({...entry,kind:'saved',label:entry.name})),
-    ...presets.map(entry=>({...entry,kind:'preset'})),
-  ];
+  const entries = presets.map(entry=>({...entry,kind:'preset'}));
   const visible = entries.filter(entry => matchesCategory(entry, category));
 
   return (
     <aside className="scene-library" aria-label="Scenario Library">
       <div className="scene-library-header">
         <div className="scene-library-heading">
-          <h2>Scenario Library</h2>
-          <p>Starting conditions for Line 3.</p>
+          <h2>My Workspace</h2>
+          <p>Create and manage your scenarios.</p>
         </div>
         <div className="scene-library-actions" role="group" aria-label="Scenario Actions">
           <ActionButton variant="outline" className="scene-library-action" onClick={onNew}>
@@ -86,7 +84,15 @@ export function SceneLibrary({ presets=PRESETS, saved=[], activeId, activeSavedI
             <Bookmark size={14} aria-hidden /> Save
           </ActionButton>
         </div>
+        <div className="scene-working-copy" aria-label="Current Scenario">
+          <strong>{activeSaved?.name||'New Scenario'}</strong>
+          <span className={dirty?'scene-unsaved':''}>{dirty?'Unsaved Changes':activeSaved?'All Changes Saved':'Not Saved Yet'}</span>
+          {activeSaved&&<small>Last Edited · {formatScenarioTime(activeSaved.updatedAt)}</small>}
+          {activeSaved&&<ActionButton variant="ghost" size="sm" onClick={onSaveCopy}><Copy size={12} aria-hidden/>Save As Copy</ActionButton>}
+        </div>
+        <ActionButton variant="outline" className="scene-manager-link" onClick={onManage}><FolderOpen size={14} aria-hidden/>My Scenarios<span>{savedCount}</span></ActionButton>
       </div>
+      <div className="scene-reference-heading"><h2>Quick Scenarios</h2><p>Built-in starting conditions.</p><ActionButton variant="ghost" size="sm" onClick={onPlans}><BookOpen size={13} aria-hidden/>ASP Plan Library<span>23</span></ActionButton></div>
       <div className="scene-library-filters" role="group" aria-label="Scenario Categories">
         {categories.map(name => (
           <ActionButton key={name} variant="ghost" className="scene-library-filter"
@@ -99,15 +105,12 @@ export function SceneLibrary({ presets=PRESETS, saved=[], activeId, activeSavedI
         <SharedLayoutBg as="ul" inset={0} className="scene-library-list" aria-label={category + ' Scenarios'}
           pillClassName="scene-library-hover">
           {visible.map(entry => {
-            const isSaved=entry.kind==='saved';
-            const selected = entry.id === (isSaved?activeSavedId:activeId);
-            const { title, description } = isSaved
-              ? {title:entry.name,description:'Saved Scenario · '+(entry.scenario.failedPoints.join(', ')||'Custom Configuration')}
-              : details[entry.id] || { title: entry.label };
+            const selected = entry.id === activeId;
+            const { title, description } = details[entry.id] || { title: entry.label };
             return (
               <li key={entry.kind+'-'+entry.id} data-scenario-id={entry.id} data-scenario-kind={entry.kind}>
                 <ActionButton variant="ghost" className="scene-library-card" aria-pressed={selected}
-                  aria-label={(isSaved?'Load Saved Scenario ':'Load ') + titleCase(entry.label)} onClick={() => isSaved?onLoadSaved(entry):onSelect(entry.id)}>
+                  aria-label={'Load ' + titleCase(entry.label)} onClick={() => onSelect(entry.id)}>
                   <TerminalThumbnail scenario={entry.scenario} />
                   <span className="scene-library-copy">
                     <span className="scene-library-title">{titleCase(title)}{selected && <Check size={12} aria-hidden />}</span>
@@ -115,7 +118,7 @@ export function SceneLibrary({ presets=PRESETS, saved=[], activeId, activeSavedI
                   </span>
                 </ActionButton>
                 <ActionButton variant="ghost" size="icon" className="scene-library-delete"
-                  aria-label={'Delete '+titleCase(entry.label)} onClick={()=>isSaved?onDeleteSaved(entry):onDeletePreset(entry)}>
+                  aria-label={'Delete '+titleCase(entry.label)} onClick={()=>onDeletePreset(entry)}>
                   <Trash2 size={13} aria-hidden/>
                 </ActionButton>
               </li>

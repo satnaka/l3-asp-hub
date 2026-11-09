@@ -13,13 +13,15 @@ import {movementPreview} from './map/movementPreview';
 import {resetAspTimer} from './map/AspTimer';
 import {Controls} from './ScenarioControls';
 import {ResultPanel} from './Results';
-import {Catalog,Saved} from './pages/Catalog';
+import {Catalog} from './pages/Catalog';
+import {ScenarioManager} from './pages/ScenarioManager';
+import {normalizeSavedScenarios,scenarioSnapshot,saveScenarioRecord,duplicateScenarioRecord,scenarioRecordRevision,assertScenarioRevision} from './domain/scenarioLibrary';
 import {Dialog} from './Dialog';
 import {titleCase} from './titleCase';
 import './studio.css';
 import './workspace.css';
 import './beui-theme.css';
-const pages=[['simulator','Service Simulator',Activity],['saved','Saved Scenarios',Bookmark],['plans','Plan Library',BookOpen],['missions','Mission Register',Route],['areas','Protection Areas',ShieldCheck]];
+const pages=[['simulator','Service Simulator',Activity],['saved','My Scenarios',Bookmark],['plans','ASP Plan Library',BookOpen],['missions','Mission Register',Route],['areas','Protection Areas',ShieldCheck]];
 const read=(k,fallback)=>{try{return JSON.parse(localStorage.getItem('line3-studio:'+k))??fallback;}catch{return fallback;}};
 const write=(k,v)=>{try{localStorage.setItem('line3-studio:'+k,JSON.stringify(v));return true;}catch{return false;}};
 function validScenario(raw) {
@@ -56,6 +58,10 @@ function initialScenario(){
  }
  return validScenario(read('current',null));
 }
+function initialEditing(){
+ const params=new URLSearchParams(location.search);
+ return ['scenario','point','plan'].some(key=>params.has(key))?null:read('editing',null);
+}
 function clearPresetLink(){
  const url=new URL(location.href);
  if(url.searchParams.has('scenario')||url.searchParams.has('point')||url.searchParams.has('plan')){
@@ -86,17 +92,28 @@ function Shell(){
    canvas.querySelector('[data-inspector-preview]')?.removeAttribute('data-inspector-preview');
    if(id)canvas.querySelector('[data-point="'+CSS.escape(id)+'"]')?.setAttribute('data-inspector-preview','');
  },[]);
- const [drawer,setDrawer]=useState(null),[modal,setModal]=useState(null),[saved,setSaved]=useState(()=>{const a=read('saved',[]);return Array.isArray(a)?a.filter(i=>i?.id&&typeof i.name==='string').map(i=>({...i,scenario:validScenario(i.scenario)})):[];}),[name,setName]=useState(''),[catalog,setCatalog]=useState({key:0,q:'',detail:null});
+ const [drawer,setDrawer]=useState(null),[modal,setModal]=useState(null);
+ const [saved,setSaved]=useState(()=>normalizeSavedScenarios(read('saved',[]),validScenario));
+ const [name,setName]=useState(''),[description,setDescription]=useState(''),[saveIntent,setSaveIntent]=useState(null);
+ const [catalog,setCatalog]=useState({key:0,q:'',detail:null});
  const [hiddenPresets,setHiddenPresets]=useState(()=>{const ids=read('hiddenPresets',[]);return Array.isArray(ids)?ids.filter(id=>PRESETS.some(p=>p.id===id)):[];});
- const [activeSavedId,setActiveSavedId]=useState(null),[deleteTarget,setDeleteTarget]=useState(null);
+ const [activeSavedId,setActiveSavedId]=useState(()=>initialEditing()?.activeId??null);
+ const [activeRevision,setActiveRevision]=useState(()=>initialEditing()?.revision??scenarioRecordRevision(saved.find(item=>item.id===activeSavedId)));
+ const [draftBaseline,setDraftBaseline]=useState(()=>scenarioSnapshot(validScenario(initialEditing()?.baseline??scenario)));
+ const [deleteTarget,setDeleteTarget]=useState(null);
+ const pendingSwitch=useRef(null);
  const {notify}=useNotifications();
  useEffect(()=>{function updatePage(){setPage(defaultPage());setDrawer(null);setModal(null);}window.addEventListener('hashchange',updatePage);return()=>window.removeEventListener('hashchange',updatePage);},[]);
  useEffect(()=>{write('current',scenario);},[scenario]);useEffect(()=>{document.documentElement.dataset.theme=theme;document.documentElement.classList.toggle('dark',theme==='dark');document.documentElement.style.colorScheme=theme;write('appearance',appearance);document.querySelector('meta[name=theme-color]')?.setAttribute('content',theme==='dark'?'#000000':'#fff');},[theme,appearance]);
- const result=useMemo(()=>evaluate(scenario),[scenario]);const set=v=>{clearPresetLink();setPreview(null);setGlanceMission(null);setAreaPreview(null);setActiveSavedId(null);setScenario(prev=>validScenario(typeof v==='function'?v(prev):v));};
+ const result=useMemo(()=>evaluate(scenario),[scenario]);const set=v=>{clearPresetLink();setPreview(null);setGlanceMission(null);setAreaPreview(null);setScenario(prev=>validScenario(typeof v==='function'?v(prev):v));};
  const missionGlance=useMemo(()=>glanceMission?evaluateMovement({kind:'mission',mission:glanceMission},scenario,result):null,[glanceMission,scenario,result]);
  const scenarioKey=scenarioSignature(scenario);
  const preset=PRESETS.find(p=>scenarioSignature(p.scenario)===scenarioKey);
- const activeSaved=saved.find(item=>item.id===activeSavedId&&scenarioSignature(item.scenario)===scenarioKey);
+ const activeSaved=saved.find(item=>item.id===activeSavedId);
+ const dirty=scenarioSnapshot(scenario)!==draftBaseline;
+ useEffect(()=>{write('editing',{activeId:activeSavedId,baseline:JSON.parse(draftBaseline),revision:activeRevision});},[activeSavedId,draftBaseline,activeRevision]);
+ useEffect(()=>{if(!dirty)return;const warn=event=>{event.preventDefault();event.returnValue='';};window.addEventListener('beforeunload',warn);return()=>window.removeEventListener('beforeunload',warn);},[dirty]);
+ useEffect(()=>{const sync=event=>{if(event.key==='line3-studio:saved')setSaved(normalizeSavedScenarios(read('saved',[]),validScenario));};window.addEventListener('storage',sync);return()=>window.removeEventListener('storage',sync);},[]);
  const libraryPresets=PRESETS.filter(item=>!hiddenPresets.includes(item.id));
  const movements=useMemo(()=>scenario.movements.map(spec=>evaluateMovement(spec,scenario,result)),[scenario,result]);
  function addMovements(specs) {
@@ -111,9 +128,14 @@ function Shell(){
  function removeMovement(key){set(s=>({...s,movements:s.movements.filter(spec=>movementKey(spec)!==key)}));}
  const selectedPlan=PLANS.find(p=>p.id===scenario.plan);
  function go(id,options={}){setMobilePane('canvas');setCatalog({key:Date.now(),q:options.q||'',detail:options.detail||null});setPage(id);setModal(null);setDrawer(null);if(location.hash!=='#'+id)location.hash=id;window.scrollTo({top:0});}
- function loadPreset(id){const p=PRESETS.find(x=>x.id===id);if(p){set(p.scenario);go('simulator');}}
- function loadSaved(entry){set(entry.scenario);setActiveSavedId(entry.id);go('simulator');notify('Loaded '+entry.name);}
- function fresh(){resetAspTimer();setTimerSession(i=>i+1);set({...emptyScenario(),emptyStart:true});go('simulator');notify('New Scenario · No Train Movements');}
+ function switchWorkspace(next,id=null){
+   resetAspTimer();setTimerSession(i=>i+1);set(next);setActiveSavedId(id);
+   setDraftBaseline(scenarioSnapshot(validScenario(next)));setActiveRevision(scenarioRecordRevision(saved.find(item=>item.id===id)));go('simulator');
+ }
+ function requestSwitch(action){if(dirty){pendingSwitch.current=action;setModal('unsaved');}else action();}
+ function loadPreset(id){const p=PRESETS.find(x=>x.id===id);if(p)requestSwitch(()=>switchWorkspace(p.scenario));}
+ function loadSaved(entry){if(activeSaved?.id===entry.id&&activeRevision===scenarioRecordRevision(entry)){go('simulator');return;}requestSwitch(()=>{switchWorkspace(entry.scenario,entry.id);notify('Editing '+entry.name);});}
+ function fresh(){requestSwitch(()=>{switchWorkspace({...emptyScenario(),emptyStart:true});notify('New Scenario · No Train Movements');});}
  function togglePoint(point){set(s=>({...s,failedPoints:s.failedPoints.includes(point)?s.failedPoints.filter(p=>p!==point):[...s.failedPoints,point]}));}
  function toggleStation(station,track){set(s=>{
    const selected=b=>b.station===station&&b.track===track;
@@ -121,16 +143,42 @@ function Shell(){
  });}
  function addArea(kind,id){const k=kind.toLowerCase();set(s=>({...s,[k]:[...new Set([...s[k],id])]}));go('simulator');notify(kind+id+' added to scenario');}
  function openPlan(id){go('plans',{detail:PLANS.find(p=>p.id===id)});}
- function loadPlan(id){set({...emptyScenario(),plan:id});go('simulator');notify('Loaded ASP '+String(id).padStart(2,'0'));}
- function saveDialog(){setName(activeSaved?.name||titleCase(preset?.label||selectedPlan?.title||'Custom scenario'));setModal('save');}
- function save(e){e.preventDefault();if(!name.trim())return;const entry={id:crypto.randomUUID(),name:name.trim(),when:Date.now(),scenario:validScenario(scenario)};const next=[entry,...saved];if(write('saved',next)){setSaved(next);setActiveSavedId(entry.id);setModal(null);notify('Scenario saved in this browser');}else notify('Browser storage is unavailable','error');}
- function requestDelete(kind,entry){setDeleteTarget({kind,id:entry.id,name:entry.name||titleCase(entry.label)});setModal('delete');}
+ function loadPlan(id){requestSwitch(()=>{switchWorkspace({...emptyScenario(),plan:id});notify('Loaded ASP '+String(id).padStart(2,'0'));});}
+ function saveDialog(copy=false,after=null){
+   setName((activeSaved?.name||titleCase(preset?.label||selectedPlan?.title||'New Scenario'))+(copy?' Copy':''));
+   setDescription(activeSaved?.description||'');setSaveIntent({kind:'current',id:copy?null:activeSaved?.id,revision:copy?null:activeRevision,after});setModal('save');
+ }
+ function renameScenario(entry){setName(entry.name);setDescription(entry.description||'');setSaveIntent({kind:'metadata',id:entry.id,revision:scenarioRecordRevision(entry)});setModal('save');}
+ function save(e){
+   e.preventDefault();if(!name.trim())return;
+   try{
+     const latest=normalizeSavedScenarios(read('saved',[]),validScenario);
+     if(saveIntent?.id)assertScenarioRevision(latest,saveIntent.id,saveIntent.revision);
+     const original=saveIntent?.kind==='metadata'?latest.find(item=>item.id===saveIntent.id):null;
+     if(saveIntent?.kind==='metadata'&&!original)throw new Error('This scenario is no longer in your library.');
+     const {items,entry}=saveScenarioRecord(latest,{id:saveIntent?.id,name,description,scenario:validScenario(original?.scenario??scenario),now:Date.now(),newId:crypto.randomUUID()});
+     if(!write('saved',items)){notify('Could not save. Browser storage is unavailable. Your changes are still open.','error');return;}
+     setSaved(items);if(saveIntent?.kind!=='metadata'){setActiveSavedId(entry.id);setDraftBaseline(scenarioSnapshot(entry.scenario));setActiveRevision(scenarioRecordRevision(entry));}
+     else if(entry.id===activeSavedId&&activeRevision===saveIntent.revision)setActiveRevision(scenarioRecordRevision(entry));
+     setModal(null);notify(saveIntent?.id?'Scenario updated':'Saved to My Scenarios');
+     const after=saveIntent?.after;pendingSwitch.current=null;after?.();
+   }catch(error){notify(error.message||'Could not save this scenario.','error');}
+ }
+ function duplicateScenario(entry){
+   try{const {items}=duplicateScenarioRecord(normalizeSavedScenarios(read('saved',[]),validScenario),entry.id,{now:Date.now(),newId:crypto.randomUUID()});
+     if(!write('saved',items)){notify('Could not duplicate. Browser storage is unavailable.','error');return;}
+     setSaved(items);notify('Scenario copy saved to My Scenarios');
+   }catch(error){notify(error.message||'Could not duplicate this scenario.','error');}
+ }
+ function requestDelete(kind,entry){setDeleteTarget({kind,id:entry.id,revision:kind==='saved'?scenarioRecordRevision(entry):null,name:entry.name||titleCase(entry.label)});setModal('delete');}
  function deleteScenario(){
    if(!deleteTarget)return;
    if(deleteTarget.kind==='saved'){
-     const next=saved.filter(item=>item.id!==deleteTarget.id);
+     const latest=normalizeSavedScenarios(read('saved',[]),validScenario);
+     try{assertScenarioRevision(latest,deleteTarget.id,deleteTarget.revision);}catch(error){setSaved(latest);notify(error.message,'error');return;}
+     const next=latest.filter(item=>item.id!==deleteTarget.id);
      if(!write('saved',next)){notify('Browser storage is unavailable','error');return;}
-     setSaved(next);if(activeSavedId===deleteTarget.id)setActiveSavedId(null);
+     setSaved(next);if(activeSavedId===deleteTarget.id){setActiveSavedId(null);setActiveRevision(null);setDraftBaseline(scenarioSnapshot(validScenario({...emptyScenario(),emptyStart:true})));}
    }else{
      const next=[...new Set([...hiddenPresets,deleteTarget.id])];
      if(!write('hiddenPresets',next)){notify('Browser storage is unavailable','error');return;}
@@ -140,7 +188,7 @@ function Shell(){
  }
  function restorePresets(){if(write('hiddenPresets',[])){setHiddenPresets([]);notify('Built-in scenarios restored');}else notify('Browser storage is unavailable','error');}
  const assessmentAction={id:'assessment',label:'Service Assessment',icon:BookOpen,group:'Workspace',onSelect:()=>setModal('assessment')};
- const actions=[...(page==='simulator'?[assessmentAction]:[]),...pages.map(([id,label,icon])=>({id,label,icon,group:'Workspace',onSelect:()=>go(id)})),...libraryPresets.map(p=>({id:'preset-'+p.id,label:titleCase(p.label),icon:SlidersHorizontal,group:'Load Scenario',onSelect:()=>loadPreset(p.id)})),...saved.map(entry=>({id:'saved-'+entry.id,label:entry.name,icon:Bookmark,group:'Saved Scenarios',onSelect:()=>loadSaved(entry)})),...POINTS.map(p=>({id:'point-'+p.id,label:p.id+' · '+p.station,description:'Toggle point failure',group:'Points',icon:CircleDot,onSelect:()=>{go('simulator');togglePoint(p.id);}})),...PLANS.map(p=>({id:'plan-'+p.id,label:'ASP '+String(p.id).padStart(2,'0')+' · '+titleCase(p.title),group:'Plans',keywords:[p.failure],icon:BookOpen,onSelect:()=>openPlan(p.id)})),...MISSIONS.map(m=>({id:'mission-'+m.id,label:'DID '+m.id,description:m.description,group:'Missions',icon:Route,onSelect:()=>go('missions',{detail:m})}))];
+ const actions=[...(page==='simulator'?[assessmentAction]:[]),...pages.map(([id,label,icon])=>({id,label,icon,group:'Workspace',onSelect:()=>go(id)})),...libraryPresets.map(p=>({id:'preset-'+p.id,label:titleCase(p.label),icon:SlidersHorizontal,group:'Load Scenario',onSelect:()=>loadPreset(p.id)})),...saved.map(entry=>({id:'saved-'+entry.id,label:entry.name,icon:Bookmark,group:'My Scenarios',onSelect:()=>loadSaved(entry)})),...POINTS.map(p=>({id:'point-'+p.id,label:p.id+' · '+p.station,description:'Toggle point failure',group:'Points',icon:CircleDot,onSelect:()=>{go('simulator');togglePoint(p.id);}})),...PLANS.map(p=>({id:'plan-'+p.id,label:'ASP '+String(p.id).padStart(2,'0')+' · '+titleCase(p.title),group:'Plans',keywords:[p.failure],icon:BookOpen,onSelect:()=>openPlan(p.id)})),...MISSIONS.map(m=>({id:'mission-'+m.id,label:'DID '+m.id,description:m.description,group:'Missions',icon:Route,onSelect:()=>go('missions',{detail:m})}))];
  const proposal=result.shuttleProposal;
  const proposalPreview=Boolean(preview&&proposal?.status==='candidate'&&proposal.service?.id===preview);
  const alt=proposalPreview?proposal:result.options.find(o=>preview&&o.status==='candidate'&&o.service?.id===preview);
@@ -160,9 +208,9 @@ function Shell(){
    {page==='simulator'?<>
      <nav className="mobile-panes" aria-label="Studio panels">{[['canvas','Canvas',MonitorPlay],['library','Scenarios',Layers3],['inspector','Configure',SlidersHorizontal]].map(([id,label,Icon])=><ActionButton variant="ghost" size="sm" key={id} aria-pressed={mobilePane===id} onClick={()=>setMobilePane(id)}><Icon size={13}/>{label}</ActionButton>)}</nav>
      <div className="studio-columns" data-pane={mobilePane}>
-       <div className="library-slot"><SceneLibrary presets={libraryPresets} saved={saved} activeId={activeSaved?null:preset?.id} activeSavedId={activeSaved?.id}
-         onSelect={loadPreset} onLoadSaved={loadSaved} onNew={fresh} onSave={saveDialog}
-         onDeletePreset={entry=>requestDelete('preset',entry)} onDeleteSaved={entry=>requestDelete('saved',entry)}
+       <div className="library-slot"><SceneLibrary presets={libraryPresets} activeId={activeSaved?null:preset?.id} activeSaved={activeSaved} dirty={dirty} savedCount={saved.length}
+         onSelect={loadPreset} onNew={fresh} onSave={()=>saveDialog()} onSaveCopy={()=>saveDialog(true)} onManage={()=>go('saved')} onPlans={()=>go('plans')}
+         onDeletePreset={entry=>requestDelete('preset',entry)}
          hiddenPresetCount={hiddenPresets.length} onRestorePresets={restorePresets}/></div>
        <main className="artboard-slot" id="content" tabIndex={-1} ref={canvasRef}><h1 className="sr-only">Line 3 Service Simulator</h1>
          <SimulatorMap scenarioKey={scenarioKey} timerSession={timerSession} scenario={scenario} result={displayed} missionGlance={missionGlance} areaPreview={areaPreview} scenarioName={displayed.title} onPointClick={togglePoint} onStationClick={toggleStation} theme={theme}
@@ -173,12 +221,13 @@ function Shell(){
          includeSuggested={scenario.includeSuggested} onIncludeSuggestedChange={value=>set(s=>({...s,includeSuggested:value}))}
          scenario={scenario} update={set} resultTitle={result.title} onPreviewPoint={previewPoint} onPreviewArea={previewArea} onShowCanvas={()=>setMobilePane('canvas')}/>
      </div>
-   </>:<main className="reference-page" id="content" tabIndex={-1}>{page==='saved'?<Saved items={saved} onCreate={fresh} onLoad={loadSaved} onDelete={entry=>requestDelete('saved',entry)}/>:<Catalog key={page+'-'+catalog.key} page={page} initialQuery={catalog.q} openDetail={catalog.detail} loadPlan={loadPlan} addArea={addArea}/>}</main>}
+   </>:<main className="reference-page" id="content" tabIndex={-1}>{page==='saved'?<ScenarioManager items={saved} activeId={activeSaved?.id} dirty={dirty} onCreate={fresh} onLoad={loadSaved} onRename={renameScenario} onDuplicate={duplicateScenario} onDelete={entry=>requestDelete('saved',entry)} onPlans={()=>go('plans')} onContinue={()=>go('simulator')}/>:<Catalog key={page+'-'+catalog.key} page={page} initialQuery={catalog.q} openDetail={catalog.detail} loadPlan={loadPlan} addArea={addArea}/>}</main>}
  </div>
  {modal==='assessment'&&<Dialog title="Service assessment" eyebrow={scenarioName} close={()=>setModal(null)} wide><ResultPanel result={result} onPreview={previewMission} edit={tab=>{setModal(null);setDrawer(tab);}} openPlan={openPlan} compareD1={()=>{set(s=>({...s,plan:8}));go('simulator');}}/></Dialog>}
  {drawer&&<Controls scenario={scenario} update={set} initial={drawer} close={()=>setDrawer(null)}/>}
  {modal==='delete'&&deleteTarget&&<Dialog title="Delete Scenario?" close={()=>setModal(null)}><div className="dialog-body"><p>Remove “{deleteTarget.name}” from your scenario library on this browser?</p><p className="subcopy">{deleteTarget.kind==='preset'?'You can restore built-in scenarios from the library.':'The current diagram will stay open.'}</p><div className="form-actions"><ActionButton variant="outline" onClick={()=>setModal(null)}>Cancel</ActionButton><ActionButton variant="outline" className="scenario-delete-confirm" onClick={deleteScenario}><Trash2 size={15} aria-hidden/>Delete Scenario</ActionButton></div></div></Dialog>}
- {modal==='save'&&<Dialog title="Save Scenario" eyebrow="WORKSPACE" close={()=>setModal(null)}><form onSubmit={save} className="dialog-body"><label className="form-field">Scenario Name<input autoFocus required maxLength={90} value={name} onChange={e=>setName(e.target.value)} placeholder="Name this scenario"/></label><ScenarioMetrics className="save-metrics" title="Configuration" metrics={[{id:'points',label:'Failed Points',value:scenario.failedPoints.length},{id:'ra',label:'RA Keys',value:scenario.ra.length},{id:'tp',label:'TP Keys',value:scenario.tp.length}]}/><p className="subcopy">Stored on this browser and device.</p><div className="form-actions"><button type="button" className="plain-button" onClick={()=>setModal(null)}>Cancel</button><ActionButton type="submit" disabled={!name.trim()}><Save size={15}/>Save Scenario</ActionButton></div></form></Dialog>}
+ {modal==='unsaved'&&<Dialog title="Unsaved Changes" eyebrow="MY SCENARIOS" close={()=>{pendingSwitch.current=null;setModal(null);}}><div className="dialog-body"><p>Save your changes to {activeSaved?'“'+activeSaved.name+'”':'this scenario'} before opening another scenario?</p><div className="form-actions scenario-switch-actions"><ActionButton variant="ghost" onClick={()=>{pendingSwitch.current=null;setModal(null);}}>Cancel</ActionButton><ActionButton variant="outline" onClick={()=>{const next=pendingSwitch.current;pendingSwitch.current=null;setModal(null);next?.();}}>Discard Changes</ActionButton><ActionButton onClick={()=>saveDialog(false,pendingSwitch.current)}>Save and Continue</ActionButton></div></div></Dialog>}
+ {modal==='save'&&<Dialog title={saveIntent?.kind==='metadata'?'Edit Scenario Details':saveIntent?.id?'Save Changes':'Save Scenario'} eyebrow="MY SCENARIOS" close={()=>{pendingSwitch.current=null;setModal(null);}}><form onSubmit={save} className="dialog-body"><label className="form-field">Scenario Name<input autoFocus required maxLength={90} value={name} onChange={e=>setName(e.target.value)} placeholder="Name this scenario"/></label><label className="form-field scenario-description-field">Notes <span className="subcopy">Optional</span><textarea maxLength={600} rows={3} value={description} onChange={e=>setDescription(e.target.value)} placeholder="Add context for your team or your next session"/></label>{saveIntent?.kind!=='metadata'&&<ScenarioMetrics className="save-metrics" title="Configuration" metrics={[{id:'points',label:'Failed Points',value:scenario.failedPoints.length},{id:'ra',label:'RA Keys',value:scenario.ra.length},{id:'tp',label:'TP Keys',value:scenario.tp.length}]}/>}<p className="subcopy">Saved in My Scenarios on this browser and device.</p><div className="form-actions"><ActionButton variant="ghost" type="button" onClick={()=>{pendingSwitch.current=null;setModal(null);}}>Cancel</ActionButton><ActionButton type="submit" disabled={!name.trim()}><Save size={15}/>{saveIntent?.id?'Save Changes':'Save'}</ActionButton></div></form></Dialog>}
  {modal==='guide'&&<Dialog title="Workspace Guide" eyebrow="LINE 3 STUDIO" close={()=>setModal(null)}><div className="dialog-body fields"><Guide n="1" title="Choose the disruption" copy="Click a point on the diagram, or use the inspector to select failures, RA and TP Keys, and station track blockages."/><Guide n="2" title="Inspect the movement" copy="Switch between compact and full line. Use workspace search to open Service Assessment for the suggested service, excluded missions and source evidence."/><Guide n="3" title="Keep or share the scenario" copy="Save a scenario in this browser. Choose Download GIF, then Compact GIF or Full-Line GIF to save a looping animation. You can export while the simulator is paused."/><a className="plain-button" href="https://www.figma.com/design/dJa68U9xtT9cvDHYftLB9N/ASP-Plan-01?node-id=107-588" target="_blank" rel="noreferrer">Open the Animated Figma Design</a><p className="notice">Possession limits, stopping clearances and mission availability require operational confirmation.</p></div></Dialog>}
  </TipProvider>;
 }
