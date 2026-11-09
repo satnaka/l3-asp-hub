@@ -19,7 +19,7 @@
 .scene-library-heading p { margin: 2px 0 0; color: var(--muted-foreground); font-size: 10px; line-height: 15px; }
 .scene-library-actions {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
 }
 .scene-library .scene-library-action {
@@ -121,7 +121,6 @@
 @media (min-width:1024px) and (max-height:820px) {
   .scene-library-header { padding:10px; }
   .scene-library-heading { margin-bottom:8px; }
-  .scene-library-actions { grid-template-columns:1.15fr 1fr; }
   .scene-library .scene-library-action { min-height:34px; white-space:nowrap; }
   .scene-library-filters { margin:8px 10px; padding:3px; }
   .scene-library .scene-library-filter { min-height:32px; }

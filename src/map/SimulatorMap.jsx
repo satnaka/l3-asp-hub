@@ -1,5 +1,5 @@
 import React, { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { ChevronDown, Download, ArrowLeftRight, Expand, Focus, LoaderCircle, Minimize2, Minus, Pause, Play, Plus } from 'lucide-react';
+import { ChevronDown, Download, ArrowLeftRight, Expand, Focus, LoaderCircle, Minimize2, Minus, Pause, Pencil, Play, Plus, Save } from 'lucide-react';
 import { ActionButton, Tip } from '../components/ProUI';
 import { useNotifications } from '../components/NotificationIsland';
 import { Dialog } from '../Dialog.jsx';
@@ -53,7 +53,7 @@ function Playback({scene,colors,playing,speed,slider,clock,resetKey}) {
 }
 
 export function SimulatorMap({scenario,scenarioKey,timerSession,result,onPointClick,onPoint,onStationClick,theme='light',view:outerView,onViewChange,scenarioName,
-  independentPreview,previewOffer,onPreview,onReturn,missionGlance,areaPreview}) {
+  independentPreview,previewOffer,onPreview,onReturn,missionGlance,areaPreview,onEditScenario,onSaveScenario,scenarioSaved=false}) {
   const [localView,setView]=useState('compact'),view=outerView||localView;
   const [playing,setPlaying]=useState(()=>!window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const [speed,setSpeed]=useState(1),[zoom,setZoom]=useState(1);
@@ -213,6 +213,10 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,result,onPointCl
             <IconButton label="Zoom Out" onClick={()=>clampZoom(zoom-.25)}><Minus size={13}/></IconButton><span>{Math.round(zoom*100)}%</span>
             <IconButton label="Zoom In" disabled={zoom>=2.5} onClick={()=>clampZoom(zoom+.25)}><Plus size={13}/></IconButton>
             <IconButton label="Fit Diagram" onClick={()=>{setZoom(fittedWidth/naturalWidth);scroll.current.scrollTo(0,0);}}><Focus size={14}/></IconButton>
+          </div>
+          <div className="l3-scenario-actions" role="group" aria-label="Diagram Scenario Actions">
+            <IconButton label="Edit Scenario" onClick={()=>{setExpanded(false);onEditScenario?.();}}><Pencil size={15} aria-hidden/></IconButton>
+            <IconButton label="Save Scenario" disabled={scenarioSaved} onClick={()=>{setExpanded(false);onSaveScenario?.();}}><Save size={15} aria-hidden/></IconButton>
           </div>
         </div>
       </div>

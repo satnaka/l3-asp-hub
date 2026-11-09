@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Bookmark, BookOpen, Check, Copy, FilePlus2, FolderOpen, RotateCcw, Trash2 } from 'lucide-react';
+import { BookOpen, Check, Copy, FilePlus2, FolderOpen, RotateCcw, Trash2 } from 'lucide-react';
 import { PRESETS } from '../domain/engine';
 import { formatScenarioTime } from '../domain/scenarioLibrary';
 import { titleCase } from '../titleCase.js';
@@ -63,7 +63,7 @@ function TerminalThumbnail({ scenario }) {
   );
 }
 
-export function SceneLibrary({ presets=PRESETS, activeId, activeSaved, draftTitle='New Scenario', sourcePlan, dirty, savedCount=0, onSelect, onNew, onSave, onSaveCopy, onManage, onPlans,
+export function SceneLibrary({ presets=PRESETS, activeId, activeSaved, draftTitle='New Scenario', sourcePlan, dirty, savedCount=0, onSelect, onNew, onSaveCopy, onManage, onPlans,
   onDeletePreset, hiddenPresetCount=0, onRestorePresets }) {
   const [category, setCategory] = useState('All');
   const entries = presets.map(entry=>({...entry,kind:'preset'}));
@@ -79,9 +79,6 @@ export function SceneLibrary({ presets=PRESETS, activeId, activeSaved, draftTitl
         <div className="scene-library-actions" role="group" aria-label="Scenario Actions">
           <ActionButton variant="outline" className="scene-library-action" onClick={onNew}>
             <FilePlus2 size={14} aria-hidden /> New Scenario
-          </ActionButton>
-          <ActionButton variant="outline" className="scene-library-action" onClick={onSave}>
-            <Bookmark size={14} aria-hidden /> Save
           </ActionButton>
         </div>
         <div className="scene-working-copy" aria-label="Current Scenario">

@@ -154,19 +154,26 @@ function Shell(){
    setDescription(activeSaved?.description||'');setSaveIntent({kind:'current',id:copy?null:activeSaved?.id,revision:copy?null:activeRevision,after});setModal('save');
  }
  function renameScenario(entry){setName(entry.name);setDescription(entry.description||'');setSaveIntent({kind:'metadata',id:entry.id,revision:scenarioRecordRevision(entry)});setModal('save');}
- function save(e){
-   e.preventDefault();if(!name.trim())return;
+ function saveFromDiagram(){
+   if(!activeSaved){saveDialog();return;}
+   save(null,{name:activeSaved.name,description:activeSaved.description,
+     intent:{kind:'current',id:activeSaved.id,revision:activeRevision}});
+ }
+ function save(e,details){
+   e?.preventDefault();
+   const {name:saveName=name,description:saveDescription=description,intent=saveIntent}=details||{};
+   if(!saveName.trim())return;
    try{
      const latest=normalizeSavedScenarios(read('saved',[]),validScenario);
-     if(saveIntent?.id)assertScenarioRevision(latest,saveIntent.id,saveIntent.revision);
-     const original=saveIntent?.kind==='metadata'?latest.find(item=>item.id===saveIntent.id):null;
-     if(saveIntent?.kind==='metadata'&&!original)throw new Error('This scenario is no longer in your library.');
-     const {items,entry}=saveScenarioRecord(latest,{id:saveIntent?.id,name,description,scenario:validScenario(original?.scenario??scenario),now:Date.now(),newId:crypto.randomUUID()});
+     if(intent?.id)assertScenarioRevision(latest,intent.id,intent.revision);
+     const original=intent?.kind==='metadata'?latest.find(item=>item.id===intent.id):null;
+     if(intent?.kind==='metadata'&&!original)throw new Error('This scenario is no longer in your library.');
+     const {items,entry}=saveScenarioRecord(latest,{id:intent?.id,name:saveName,description:saveDescription,scenario:validScenario(original?.scenario??scenario),now:Date.now(),newId:crypto.randomUUID()});
      if(!write('saved',items)){notify('Could not save. Browser storage is unavailable. Your changes are still open.','error');return;}
-     setSaved(items);if(saveIntent?.kind!=='metadata'){setActiveSavedId(entry.id);setDraftBaseline(scenarioSnapshot(entry.scenario));setActiveRevision(scenarioRecordRevision(entry));}
-     else if(entry.id===activeSavedId&&activeRevision===saveIntent.revision)setActiveRevision(scenarioRecordRevision(entry));
-     setModal(null);notify(saveIntent?.id?'Scenario updated':'Saved to My Scenarios');
-     const after=saveIntent?.after;pendingSwitch.current=null;after?.();
+     setSaved(items);if(intent?.kind!=='metadata'){setActiveSavedId(entry.id);setDraftBaseline(scenarioSnapshot(entry.scenario));setActiveRevision(scenarioRecordRevision(entry));}
+     else if(entry.id===activeSavedId&&activeRevision===intent.revision)setActiveRevision(scenarioRecordRevision(entry));
+     setModal(null);notify(intent?.id?'Scenario updated':'Saved to My Scenarios');
+     const after=intent?.after;pendingSwitch.current=null;after?.();
    }catch(error){notify(error.message||'Could not save this scenario.','error');}
  }
  function duplicateScenario(entry){
@@ -214,11 +221,12 @@ function Shell(){
      <nav className="mobile-panes" aria-label="Studio panels">{[['canvas','Canvas',MonitorPlay],['library','Scenarios',Layers3],['inspector','Configure',SlidersHorizontal]].map(([id,label,Icon])=><ActionButton variant="ghost" size="sm" key={id} aria-pressed={mobilePane===id} onClick={()=>setMobilePane(id)}><Icon size={13}/>{label}</ActionButton>)}</nav>
      <div className="studio-columns" data-pane={mobilePane}>
        <div className="library-slot"><SceneLibrary presets={libraryPresets} activeId={activeSaved?null:preset?.id} activeSaved={activeSaved} draftTitle={draftTitle} sourcePlan={sourcePlan?.id} dirty={dirty} savedCount={saved.length}
-         onSelect={loadPreset} onNew={fresh} onSave={()=>saveDialog()} onSaveCopy={()=>saveDialog(true)} onManage={()=>go('saved')} onPlans={()=>go('plans')}
+         onSelect={loadPreset} onNew={fresh} onSaveCopy={()=>saveDialog(true)} onManage={()=>go('saved')} onPlans={()=>go('plans')}
          onDeletePreset={entry=>requestDelete('preset',entry)}
          hiddenPresetCount={hiddenPresets.length} onRestorePresets={restorePresets}/></div>
        <main className="artboard-slot" id="content" tabIndex={-1} ref={canvasRef}><h1 className="sr-only">Line 3 Service Simulator</h1>
          <SimulatorMap scenarioKey={scenarioKey} timerSession={timerSession} scenario={scenario} result={displayed} missionGlance={missionGlance} areaPreview={areaPreview} scenarioName={displayed.title} onPointClick={togglePoint} onStationClick={toggleStation} theme={theme}
+           onEditScenario={()=>setDrawer('failedPoints')} onSaveScenario={saveFromDiagram} scenarioSaved={Boolean(activeSaved)&&!dirty}
            independentPreview={alt} previewOffer={previewOffer} onPreview={previewMission} onReturn={()=>setPreview(null)}/>
        </main>
        <ScenarioInspector key={timerSession} movements={movements} onAddMovement={addMovement} onAddMovements={addMovements} onRemoveMovement={removeMovement}

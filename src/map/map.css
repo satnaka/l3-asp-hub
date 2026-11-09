@@ -49,7 +49,10 @@
 .l3-point {cursor:pointer}
 .l3-point:hover .l3-point-ring,.l3-point:focus .l3-point-ring {opacity:1}
 .l3-point:hover .l3-point-label,.l3-point:focus .l3-point-label {text-decoration:underline}
-.l3-stage-controls {justify-content:center;align-self:start;gap:7px;padding:4px 10px 15px;color:var(--map-ink)}
+.l3-stage-controls {justify-content:center;align-self:start;flex-wrap:wrap;gap:7px;padding:4px 10px 15px;color:var(--map-ink)}
+.l3-scenario-actions {display:flex;align-items:center;flex:none;gap:2px;padding:2px;border:1px solid var(--map-border);border-radius:999px;background:var(--map-paper)}
+.l3-map .l3-scenario-actions button {display:inline-grid;place-items:center;width:30px;height:28px;min-height:0;padding:0;border:0;border-radius:999px;background:transparent;color:var(--primary);box-shadow:none}
+.l3-map .l3-scenario-actions button:not(:disabled):hover {background:color-mix(in srgb,var(--primary) 14%,var(--map-paper))}
 .l3-playback,.l3-zoom {gap:3px;padding:2px 5px 2px 2px;border:1px solid var(--map-border);border-radius:999px;background:var(--map-paper);color:var(--map-ink)}
 .l3-map button.l3-play {display:inline-flex;align-items:center;justify-content:center;gap:5px;height:26px;min-height:26px;border:0;border-radius:999px;padding:0 10px;background:var(--map-ink);color:var(--map-paper);font-size:10px;font-weight:600;box-shadow:none}
 .l3-map .l3-zoom button {width:23px;height:25px;color:var(--map-muted)}
