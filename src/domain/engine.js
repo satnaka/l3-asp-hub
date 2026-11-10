@@ -58,7 +58,6 @@ export const unresolvedMission={
   1534:'No crossover pair or full return path is supplied.',
   1547:'The 3E3 front crossover and PL2 endpoint need a confirmed switching path.',
   1549:'The named rear crossover is at 3F2, beyond the 3F1 endpoint.',
-  1571:'The named 3A1 front crossover conflicts with the note specifying P02/P01.',
   1576:'The endpoint is printed as E3E. Confirm its identity.',
   1612:'The west-end 3F1 front crossover has differing point pairs in the plan sources.',
   1613:'The eastern endpoint is printed as 3JI. Confirm its identity.',

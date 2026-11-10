@@ -56,6 +56,13 @@ export const missionClarifications = {
     note: 'Start at 3A1 PF2, use P02 → P01 to reach Track 1, cross P23 → P18 onto Track 2 before 3G1 PF2, then return on Track 2 to 3A1 PF2. Repeat the loop.',
     sourceDifference: 'The user confirmed 3A1 PF2 and P23 → P18 for DID 1569. Workbook row 59 names 3A1 PL1; ASP 19, page 22, prints P18/P22. The original sources are retained, and ASP 19 is shown with Modification using the confirmed movement. Unresolved 3G1 missions are unchanged.',
   },
+  1571: {
+    label: '3A1 PF1 ↔ 3J1 PF2',
+    description: '3A1 PF1 ↔ 3J1 PF2 · P27 → P22 at 3J1 · Return via P04 → P03 at 3A1',
+    source: 'User training · DID 1571 · 10 November 2026; Mission Sheet1 row 61',
+    note: 'Start at 3A1 PF1 on Track 1, turn back through P27 → P22 to 3J1 PF2, then return on Track 2 via P04 → P03 to 3A1 PF1 and repeat the loop.',
+    sourceDifference: 'The user explicitly confirmed the 3A1 front return P04/P03 after reporting a missing search/hover animation. This resolves workbook row 61, whose description names the front crossover but switching note gives P02/P01. The eastern P27/P22 pair and 3J1 PF2 endpoint come from row 61. Preserve that original row and all 23 documented ASP records.',
+  },
   1586: {
     label: '3J1 PF1 ↔ 3K1 PF2',
     description: '3J1 PF1 ↔ 3K1 PF2 · P29 → P24 at 3K1 · Return via 3J1 PF2 and P20 → P25',
