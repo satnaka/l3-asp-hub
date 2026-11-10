@@ -66,7 +66,7 @@ test('candidate waypoint loops close, visit the named platforms, follow every cr
 
 test('all explicit source holds remain unavailable in independent candidate previews',()=>{
   const r=evaluate({failedPoints:['P09']});
-  for(const id of [1542,1558,1559,1560,1575]){
+  for(const id of [1542,1560,1575]){
     const o=r.options.find(o=>o.mission===id);
     assert.ok(['blocked','review'].includes(o.status));
     assert.equal(o.service,undefined);

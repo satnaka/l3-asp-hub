@@ -91,7 +91,7 @@ test('source provenance cannot erase explicit protections, unavailable routes, o
   assert.equal(evaluateMovement({kind:'mission',mission:1606},{...copy,tp:[17]}).status,'blocked');
   assert.equal(evaluateMovement({kind:'mission',mission:1606},{...copy,failedPoints:['P12']}).status,'blocked');
   assert.equal(evaluateMovement({kind:'mission',mission:1539},{...copy,plan:23}).status,'blocked');
-  assert.equal(evaluateMovement({kind:'mission',mission:1559},createScenarioFromPlan(11)).status,'review');
+  assert.equal(evaluateMovement({kind:'mission',mission:1542},createScenarioFromPlan(11)).status,'review');
   const expected=evaluate({failedPoints:['P06']});
   assert.deepEqual(evaluate({failedPoints:['P06'],sourcePlan:999}),expected);
   assert.throws(()=>createScenarioFromPlan(999),/documented ASP/);

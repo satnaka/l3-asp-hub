@@ -26,7 +26,7 @@ const specs=[
   [1543,'B2F','K1F'],[1544,'B2F','K1R'],[1545,'D1P','E2'],[1546,'D1P','E3viaE2'],
   [1548,'D1P','F1W'],[1551,'D1P','J1W'],[1552,'D1P','J1E'],
   [1553,'D1P','K1F'],[1554,'D1P','K1R'],[1555,'E2','E3'],[1556,'E2','F1W'],
-  [1558,'A1F','E2'],[1559,'A1R','E2'],[1560,'A1F','E3viaE2'],[1561,'A1R','E3viaE2'],
+  [1557,'A1R','B2'],[1558,'A1F','E2'],[1559,'A1R','E2'],[1560,'A1F','E3viaE2'],[1561,'A1R','E3viaE2'],
   [1562,'A1F','E3'],[1563,'A1R','E3'],[1564,'A1F','F1W'],[1565,'A1F','F1E'],
   [1566,'A1R','F1W'],[1567,'A1R','F1E'],[1568,'A1F','G1'],[1569,'A1R2','G1'],
   [1570,'A1F','J1W'],[1572,'A1R','J1W'],[1573,'A1R','J1E'],
@@ -138,8 +138,6 @@ function footprint(waypoints) {
 
 const holdReasons={
   1542:'Sheet1 row 32 names the eastern 3D1 PL1 endpoint. The traced east-end pocket pattern returns via PF2; its full reversal for this PL1 mission needs confirmation.',
-  1558:'Sheet1 row 48 describes 3E2 PL1 but its switching note names 3E2 PF2. Confirm the eastern reversal platform.',
-  1559:'ASP 11 p. 14 and Sheet1 row 49 describe 3E2 PF1/PL1, but the workbook switching note specifies 3E2 PF2. Confirm the reversal platform.',
   1560:'Sheet1 row 50 names the 3E3 front crossover, while its note lists P11/P10 at 3E2. Confirm the intended crossover before drawing the loop.',
   1575:'Sheet1 row 65 names the 3E3 front crossover for a 3E3 PL1 endpoint. The corresponding point-annotated row 50 instead names P11/P10 at 3E2.',
 };
@@ -148,7 +146,8 @@ export function loop(id,westId,eastId) {
   const westPoints=wp.map(pid),eastPoints=ep.map(pid),points=[...westPoints,...eastPoints];
   const westPath=westernTurnback(westId);
   // The confirmed PF1 loops pass their PF2 platform before returning via the rear crossover.
-  const arrival=[1586,1590,1611,1617,1618].includes(id)?[station(from,2),...westPath.arrive]:westPath.arrive;
+  const arrival=id===1558?[station('3A2',2),...westPath.arrive]:
+    [1557,1559,1586,1590,1611,1617,1618].includes(id)?[station(from,2),...westPath.arrive]:westPath.arrive;
   const waypoints=[...westPath.depart,...easternTurnback(eastId),...arrival];
   const fromTrack=westPath.depart[0].track;
   const record=MISSIONS.find(m=>m.id===id);

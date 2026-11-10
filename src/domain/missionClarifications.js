@@ -14,6 +14,27 @@ export const missionClarifications = {
     note: 'Start at 3A1 PF2, use P02 → P01 to reach Track 1, cross P29 → P24 onto Track 2 before 3K1 PF2, then return on Track 2 to 3A1 PF2. Repeat the loop.',
     sourceDifference: 'The user confirmed 3A1 PF2 and the train turnback at 3K1 PF2 via P29/P24. Workbook row 26 starts at 3A1 PL1; ASP 22 names 3J2 in its service wording and 3K1 PF2 in its DID instruction. Preserve those source records and show ASP 22 with Modification. The passenger-service limit remains to be confirmed separately.',
   },
+  1557: {
+    label: '3A1 PF1 Loop via P05 → P06',
+    description: '3A1 PF1 ↔ 3B2 Turnback · P05 → P06 · Return via 3A1 PF2 and P02 → P01',
+    source: 'User training · DID 1557 · 10 November 2026',
+    note: 'Start at 3A1 PF1 on Track 1, turn back through P05 → P06 onto Track 2, return to 3A1 PF2, then use P02 → P01 to reach 3A1 PF1 and repeat the loop. The user explicitly corrected P00 to P02. No passenger-service limit at 3B2 was specified.',
+    sourceDifference: 'Workbook row 47 names 3B2 PL2 and the 3A1 front crossover without a switching note. The user instead confirms P05/P06 and the 3A1 rear pair P02/P01, starting at 3A1 PF1. Preserve the raw workbook and all 23 ASP reference records. DID 1533 remains a separate mission starting at 3A1 PF2.',
+  },
+  1558: {
+    label: '3A1 PF1 ↔ 3E2 PF1',
+    description: '3A1 PF1 ↔ 3E2 PF1 · P11 → P10 at 3E2 · Return via 3A2 PF2 and P04 → P03',
+    source: 'User training · DID 1558 · 10 November 2026',
+    note: 'Start at 3A1 PF1 on Track 1 and continue to 3E2 PF1. Reverse through P11 → P10 onto Track 2, return to 3A2 PF2, then use P04 → P03 to reach 3A1 PF1 and repeat the loop.',
+    sourceDifference: 'The user confirms the 3E2 PF1 reversal and the return through 3A2 PF2 via P04/P03. Workbook row 48 names 3E2 PL1 in its description but PF2 in its switching note; the user resolves that platform difference. Preserve the original row. DID 1559 remains the separate return via 3A1 PF2 and P02/P01.',
+  },
+  1559: {
+    label: '3A1 PF1 ↔ 3E2 PF1',
+    description: '3A1 PF1 ↔ 3E2 PF1 · P11 → P10 at 3E2 · Return via 3A1 PF2 and P02 → P01',
+    source: 'User training · DID 1559 · 10 November 2026',
+    note: 'Start at 3A1 PF1 on Track 1 and continue to 3E2 PF1. Reverse through P11 → P10 onto Track 2, return to 3A1 PF2, then use P02 → P01 to reach 3A1 PF1 and repeat the loop.',
+    sourceDifference: 'The user confirms the 3E2 PF1 reversal and P11/P10 followed by P02/P01. This resolves the PF2 reversal wording in the switching note of workbook row 49; its description and ASP 11, page 14, name PF1/PL1. Preserve the original workbook and all 23 documented ASP records. This clarification applies to DID 1559 only.',
+  },
   1568: {
     label: '3A1 PF1 ↔ 3G1 PF2',
     description: '3A1 PF1 ↔ 3G1 PF2 · P23 → P18 at 3G1 · Return via P04 → P03 at 3A1',
