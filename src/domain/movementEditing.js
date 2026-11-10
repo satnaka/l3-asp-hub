@@ -1,0 +1,29 @@
+import { movementKey, normaliseMovements } from './manualMovements.js';
+
+// Convert the drawn working services to editable selections, never to catalogue
+// mutations. Retain unavailable explicit selections so users can remove those too.
+export function managedMovementEntries(entries, services) {
+  const managed = new Map(entries.map(entry => [entry.key, {...entry, suggested:false}]));
+  for (const service of services) {
+    const [spec] = normaliseMovements([service.mission != null
+      ? {kind:'mission', mission:service.mission}
+      : {kind:'shuttle', from:service.from, to:service.to, track:service.fromTrack}]);
+    if (!spec) continue;
+    const key = movementKey(spec);
+    if (managed.has(key)) continue;
+    managed.set(key, {key, spec, service, status:'candidate', suggested:true,
+      title:spec.kind === 'mission' ? 'DID ' + spec.mission : spec.from + ' ↔ ' + spec.to + ' · Track ' + spec.track});
+  }
+  return [...managed.values()];
+}
+
+// First editing an automatic train detaches all current movements into the
+// working scenario. An explicit empty list must not restore automatic trains.
+export function editScenarioMovement(scenario, entries, key, replacement = null) {
+  if (!entries.some(entry => entry.key === key)) return scenario;
+  const next = replacement == null ? null : normaliseMovements([replacement])[0];
+  if (replacement != null && !next) return scenario;
+  const movements = normaliseMovements(entries.flatMap(entry => entry.key === key
+    ? next ? [next] : [] : [entry.spec]));
+  return {...scenario, movements, movementsEdited:true, includeSuggested:false};
+}

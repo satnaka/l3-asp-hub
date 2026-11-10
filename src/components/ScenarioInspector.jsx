@@ -86,9 +86,11 @@ function useChoiceCapacity(space, tabKey, count) {
 }
 
 export function ScenarioInspector({ scenario, update, resultTitle, onShowCanvas, onPreviewPoint, onPreviewArea,
-  movements = [], onAddMovement, onAddMovements, onRemoveMovement, includeSuggested, onIncludeSuggestedChange,
+  movements = [], onAddMovement, onAddMovements, onRemoveMovement, onUpdateMovement, includeSuggested, onIncludeSuggestedChange,
   missionGlance, onPreviewMission, readOnly = false }) {
   const [missionOpen,setMissionOpen]=useState(false);
+  const [missionReplacement,setMissionReplacement]=useState(null);
+  if(readOnly&&missionOpen){setMissionOpen(false);setMissionReplacement(null);}
   const showMissions=missionOpen&&!readOnly;
   const inspector=useRef(null);
   const [tabKey, setTabKey] = useState('failedPoints');
@@ -154,7 +156,7 @@ export function ScenarioInspector({ scenario, update, resultTitle, onShowCanvas,
     tabButtons.current[target]?.focus();
   }
   function closeMissions(){
-    setMissionOpen(false);onPreviewMission(null);
+    setMissionOpen(false);setMissionReplacement(null);onPreviewMission(null);
     requestAnimationFrame(()=>inspector.current?.querySelector('[data-open-missions]')?.focus());
   }
 
@@ -232,17 +234,17 @@ export function ScenarioInspector({ scenario, update, resultTitle, onShowCanvas,
           </nav>}
         </div>
       </div>
-      <MovementControls movements={movements} onAddMovement={onAddMovement} onRemoveMovement={onRemoveMovement}
-        readOnly={readOnly} onBrowseMissions={()=>{if(!readOnly)setMissionOpen(true);}}
+      <MovementControls movements={movements} onAddMovement={onAddMovement} onRemoveMovement={onRemoveMovement} onUpdateMovement={onUpdateMovement}
+        readOnly={readOnly} onBrowseMissions={item=>{if(!readOnly){setMissionReplacement(item || null);setMissionOpen(true);}}}
         includeSuggested={includeSuggested} onIncludeSuggestedChange={onIncludeSuggestedChange} onShowCanvas={onShowCanvas}/>
       <div className="si-mobile-result">
         <span aria-live="polite">{titleCase(resultTitle)}</span>
         <ActionButton size="sm" onClick={onShowCanvas}>View Result on Canvas</ActionButton>
       </div>
       </div>
-      {showMissions&&<MissionBrowser titleId={baseId+'-mission-title'} movements={movements}
+      {showMissions&&<MissionBrowser titleId={baseId+'-mission-title'} movements={movements} replacing={missionReplacement}
         onPreview={onPreviewMission} glance={missionGlance} onClose={closeMissions} onShowCanvas={onShowCanvas}
-        onAdd={specs=>{if(readOnly)return;onAddMovements(specs);closeMissions();if(window.matchMedia('(max-width:1023px)').matches)onShowCanvas();}}/>}
+        onAdd={specs=>{if(readOnly)return;if(missionReplacement)onUpdateMovement(missionReplacement.key,specs[0]);else onAddMovements(specs);closeMissions();if(window.matchMedia('(max-width:1023px)').matches)onShowCanvas();}}/>}
     </aside>
   );
 }

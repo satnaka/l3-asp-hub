@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { BookOpen, Check, Copy, FilePlus2, FolderOpen, RotateCcw, Trash2 } from 'lucide-react';
+import { BookOpen, Check, Cloud, CloudOff, Copy, FilePlus2, LoaderCircle, RotateCcw, Trash2 } from 'lucide-react';
 import { PRESETS } from '../domain/engine';
 import { formatScenarioTime } from '../domain/scenarioLibrary';
 import { titleCase } from '../titleCase.js';
@@ -64,7 +64,7 @@ function TerminalThumbnail({ scenario }) {
 }
 
 export function SceneLibrary({ presets=PRESETS, activeId, activeSaved, draftTitle='New Scenario', sourcePlan, dirty, savedCount=0, onSelect, onNew, onSaveCopy, onManage, onPlans,
-  onDeletePreset, hiddenPresetCount=0, onRestorePresets }) {
+  onDeletePreset, hiddenPresetCount=0, onRestorePresets, libraryLoading=false, libraryError='' }) {
   const [category, setCategory] = useState('All');
   const entries = presets.map(entry=>({...entry,kind:'preset'}));
   const visible = entries.filter(entry => matchesCategory(entry, category));
@@ -88,7 +88,11 @@ export function SceneLibrary({ presets=PRESETS, activeId, activeSaved, draftTitl
           {activeSaved&&<small>Last Edited · {formatScenarioTime(activeSaved.updatedAt)}</small>}
           {activeSaved&&<ActionButton variant="ghost" size="sm" onClick={onSaveCopy}><Copy size={12} aria-hidden/>Save As Copy</ActionButton>}
         </div>
-        <ActionButton variant="outline" className="scene-manager-link" onClick={onManage}><FolderOpen size={14} aria-hidden/>My Scenarios<span>{savedCount}</span></ActionButton>
+        <ActionButton variant="outline" className="scene-manager-link" onClick={onManage}><Cloud size={14} aria-hidden/>Shared Scenarios<span>{libraryLoading?'…':savedCount}</span></ActionButton>
+        {(libraryLoading||libraryError)&&<p className={'scene-library-sync'+(libraryError?' is-error':'')} role="status">
+          {libraryLoading?<LoaderCircle size={11} aria-hidden/>:<CloudOff size={11} aria-hidden/>}
+          {libraryLoading?'Syncing Shared Library…':'Shared Library Unavailable'}
+        </p>}
       </div>
       <div className="scene-reference-heading"><h2>Quick Scenarios</h2><p>Built-in starting conditions.</p><ActionButton variant="ghost" size="sm" onClick={onPlans}><BookOpen size={13} aria-hidden/>ASP Plan Library<span>23</span></ActionButton></div>
       <div className="scene-library-filters" role="group" aria-label="Scenario Categories">

@@ -298,6 +298,7 @@
 .si-movement-list li div { min-width: 0; overflow-wrap: anywhere; }
 .si-movement-list li p { color: var(--muted-foreground); }
 .si-movement-list .icon-btn { flex: none; }
+.si-movement-list .si-movement-item-actions { display:flex; flex:none; align-items:center; gap:2px; }
 
 .si-mobile-result { display:none }
 @media (min-width:1024px) and (max-height:820px) {

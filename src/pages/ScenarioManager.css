@@ -9,6 +9,21 @@
 .scenario-manager-count { display:inline-grid; place-items:center; min-width:20px; height:20px; border-radius:6px; background:var(--muted); color:var(--muted-foreground); font-size:10px; font-variant-numeric:tabular-nums; }
 .scenario-manager-scope { display:flex; flex-wrap:wrap; justify-content:space-between; gap:8px 20px; color:var(--muted-foreground); font-size:11px; }
 .scenario-manager-scope > span { display:inline-flex; gap:6px; align-items:center; }
+.scenario-manager-scope svg { flex:none; }
+.scenario-manager-sync { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:8px 12px; border:1px solid var(--border); border-radius:12px; color:var(--muted-foreground); background:var(--card); font-size:11px; }
+.scenario-manager-sync > div { display:flex; align-items:center; gap:7px; min-width:0; }
+.scenario-manager-sync > div > span { overflow-wrap:anywhere; }
+.scenario-manager-sync svg { flex:none; }
+.scenario-manager-sync button { flex:none; height:28px; padding:4px 8px; font-size:11px; }
+.scenario-manager-sync.is-error { color:var(--control-warning); border-color:color-mix(in srgb,var(--control-warning) 35%,var(--border)); }
+.scenario-manager-import { display:flex; align-items:center; gap:12px; padding:15px 16px; border:1px solid color-mix(in srgb,var(--primary) 35%,var(--border)); border-radius:14px; background:var(--accent-soft); }
+.scenario-manager-import > svg { flex:none; color:var(--primary); }
+.scenario-manager-import > div { min-width:0; flex:1; }
+.scenario-manager-import h2 { margin:0; font-size:13px; font-weight:600; }
+.scenario-manager-import p { margin:4px 0 0; font-size:12px; line-height:1.5; color:var(--muted-foreground); }
+.scenario-manager-import button { flex:none; color:var(--primary); }
+.scenario-sync-spinner { animation:scenario-sync-spin 1.1s linear infinite; }
+@keyframes scenario-sync-spin { to { transform:rotate(360deg); } }
 .scenario-manager-editing { display:flex; align-items:center; gap:12px; padding:13px 16px; border:1px solid color-mix(in srgb,var(--primary) 45%,var(--border)); border-radius:14px; background:color-mix(in srgb,var(--accent-soft) 55%,var(--card)); }
 .scenario-manager-editing-icon { flex:none; width:34px; height:34px; display:grid; place-items:center; color:var(--primary); border-radius:10px; background:var(--accent-soft); }
 .scenario-manager-editing > div:nth-child(2) { min-width:0; flex:1; }
@@ -64,6 +79,8 @@
 }
 @media (max-width:600px) {
   .scenario-manager { gap:14px; }
+  .scenario-manager-import { display:grid; grid-template-columns:20px minmax(0,1fr); padding:13px; }
+  .scenario-manager-import button { grid-column:2; justify-self:start; font-size:11px; }
   .scenario-manager-head-actions { width:100%; }
   .scenario-manager-head-actions button { flex:1; padding-inline:10px; font-size:11px; }
   .scenario-manager-head-actions button:first-child { flex:1.2; }
@@ -84,4 +101,4 @@
   .scenario-manager-record-actions { gap:2px; }
   .scenario-manager-record-actions button { padding-inline:7px; font-size:10px; gap:4px; }
 }
-@media (prefers-reduced-motion:reduce) { .scenario-manager-record { transition:none; } }
+@media (prefers-reduced-motion:reduce) { .scenario-manager-record { transition:none; } .scenario-sync-spinner { animation:none; } }

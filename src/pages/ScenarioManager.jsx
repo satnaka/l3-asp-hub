@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { ArrowLeft, ArrowUpRight, BookOpen, Check, Clock3, Copy, FilePenLine, FolderOpen, Pencil, Plus, Search, ShieldCheck, TrainFront, Trash2 } from 'lucide-react';
+import { ArrowLeft, ArrowUpRight, BookOpen, Check, Clock3, Cloud, CloudOff, Copy, FilePenLine, FolderOpen, LoaderCircle, Pencil, Plus, RefreshCw, Search, ShieldCheck, TrainFront, Trash2, UploadCloud } from 'lucide-react';
 import { ActionButton, ScenarioMetrics, SearchInput } from '../components/ProUI';
 import { formatScenarioTime } from '../domain/scenarioLibrary.js';
 import './ScenarioManager.css';
@@ -34,7 +34,8 @@ function RecordTime({ value }) {
   return value !== null && value !== undefined ? <time dateTime={new Date(value).toISOString()}>{formatScenarioTime(value)}</time> : <span>Not Recorded</span>;
 }
 
-export function ScenarioManager({ items, activeId, dirty, readOnly=false, onCreate, onLoad, onRename, onDuplicate, onDelete, onPlans, onContinue }) {
+export function ScenarioManager({ items, activeId, dirty, readOnly=false, onCreate, onLoad, onRename, onDuplicate, onDelete, onPlans, onContinue,
+  loading=false, error='', busy=false, onRefresh, localCount=0, onImportLocal, importing=false }) {
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState('edited');
   const active = items.find(item => item.id === activeId);
@@ -53,8 +54,8 @@ export function ScenarioManager({ items, activeId, dirty, readOnly=false, onCrea
     <header className="scenario-manager-head">
       <div>
         <div className="scenario-manager-kicker"><FolderOpen size={14} aria-hidden />Scenario Manager</div>
-        <h1>My Scenarios</h1>
-        <p>Start blank with New Scenario, or create an editable copy from the ASP Plan Library.</p>
+        <h1>Shared Scenarios</h1>
+        <p>Create and share working scenarios. The 23 documented ASP plans remain read-only.</p>
       </div>
       <div className="scenario-manager-head-actions">
         <ActionButton variant="outline" onClick={onPlans}><BookOpen size={15} aria-hidden />ASP Plan Library <span className="scenario-manager-count">23</span><ArrowUpRight size={14} aria-hidden /></ActionButton>
@@ -62,7 +63,24 @@ export function ScenarioManager({ items, activeId, dirty, readOnly=false, onCrea
       </div>
     </header>
 
-    <div className="scenario-manager-scope"><span><FolderOpen size={13} aria-hidden />Saved on This Browser and Device</span><span><Clock3 size={13} aria-hidden />All Times: Riyadh (KSA)</span></div>
+    <div className="scenario-manager-scope"><span><Cloud size={13} aria-hidden />Saved Online · Everyone With the Link Can View, Edit and Delete</span><span><Clock3 size={13} aria-hidden />All Times: Riyadh (KSA)</span></div>
+
+    <div className={'scenario-manager-sync'+(error?' is-error':'')}>
+      <div role="status" aria-live="polite">
+        {loading?<LoaderCircle className="scenario-sync-spinner" size={15} aria-hidden/>:error?<CloudOff size={15} aria-hidden/>:<Cloud size={15} aria-hidden/>}
+        <span>{loading?'Syncing Shared Library…':error||'Shared Library Is Up to Date'}</span>
+      </div>
+      <ActionButton variant="ghost" size="sm" onClick={onRefresh} disabled={loading||busy||importing||!onRefresh}><RefreshCw size={13} aria-hidden/>{error?'Retry':'Refresh'}</ActionButton>
+    </div>
+
+    {localCount>0&&<section className="scenario-manager-import" aria-label="Local Scenarios">
+      <UploadCloud size={20} aria-hidden/>
+      <div><h2>Local Scenarios</h2><p>{localCount} {localCount===1?'scenario is':'scenarios are'} saved only on this browser. Publish copies to make them available to everyone.</p></div>
+      <ActionButton variant="outline" onClick={onImportLocal} disabled={loading||busy||importing||!!error||!onImportLocal}>
+        {importing?<LoaderCircle className="scenario-sync-spinner" size={14} aria-hidden/>:<UploadCloud size={14} aria-hidden/>}
+        {importing?'Publishing…':'Publish Local Scenarios'}
+      </ActionButton>
+    </section>}
 
     {(active || dirty) && <section className="scenario-manager-editing" aria-label="Current Scenario">
       <div className="scenario-manager-editing-icon"><FilePenLine size={18} aria-hidden /></div>
@@ -76,10 +94,10 @@ export function ScenarioManager({ items, activeId, dirty, readOnly=false, onCrea
       { id: 'protection', label: 'With RA or TP', value: withProtection },
     ]} />}
 
-    <section className="scenario-manager-collection" aria-label="My Scenario Library">
+    <section className="scenario-manager-collection" aria-label="Shared Scenario Library" aria-busy={loading}>
       <div className="scenario-manager-toolbar">
-        <SearchInput aria-label="Search My Scenarios" type="search" value={query} onChange={setQuery} leftIcon={<Search size={15} aria-hidden />} placeholder="Search name, point, station, or mission…" className="scenario-manager-search" />
-        <label className="scenario-manager-sort">Sort By<select value={sort} onChange={event => setSort(event.target.value)} aria-label="Sort My Scenarios"><option value="edited">Last Edited</option><option value="created">Newest Created</option><option value="name">Name A–Z</option></select></label>
+        <SearchInput aria-label="Search Shared Scenarios" type="search" value={query} onChange={setQuery} leftIcon={<Search size={15} aria-hidden />} placeholder="Search name, point, station, or mission…" className="scenario-manager-search" />
+        <label className="scenario-manager-sort">Sort By<select value={sort} onChange={event => setSort(event.target.value)} aria-label="Sort Shared Scenarios"><option value="edited">Last Edited</option><option value="created">Newest Created</option><option value="name">Name A–Z</option></select></label>
       </div>
       <div className="scenario-manager-results" role="status">{visible.length} {visible.length === 1 ? 'Scenario' : 'Scenarios'}{query.trim() ? ` Matching “${query.trim()}”` : ''}</div>
       {visible.length ? <ul className="scenario-manager-list">
@@ -97,18 +115,22 @@ export function ScenarioManager({ items, activeId, dirty, readOnly=false, onCrea
                 <div><dt>Created</dt><dd><RecordTime value={entry.createdAt} /></dd></div>
               </dl>
               <div className="scenario-manager-record-actions" role="group" aria-label={'Actions for ' + entry.name}>
-                <ActionButton className="scenario-manager-edit" variant="outline" aria-label={'Open ' + entry.name} onClick={() => onLoad(entry)}><FolderOpen size={14} aria-hidden />Open</ActionButton>
-                <ActionButton variant="ghost" aria-label={'Rename ' + entry.name} onClick={() => onRename(entry)}><Pencil size={14} aria-hidden />Rename</ActionButton>
-                <ActionButton variant="ghost" aria-label={'Duplicate ' + entry.name} onClick={() => onDuplicate(entry)}><Copy size={14} aria-hidden />Duplicate</ActionButton>
-                <ActionButton variant="ghost" size="icon" className="scenario-manager-delete" aria-label={'Delete ' + entry.name} onClick={() => onDelete(entry)}><Trash2 size={15} aria-hidden /></ActionButton>
+                <ActionButton className="scenario-manager-edit" variant="outline" aria-label={'Open ' + entry.name} disabled={loading||busy||importing} onClick={() => onLoad(entry)}><FolderOpen size={14} aria-hidden />Open</ActionButton>
+                <ActionButton variant="ghost" aria-label={'Rename ' + entry.name} disabled={loading||busy||importing||!!error} onClick={() => onRename(entry)}><Pencil size={14} aria-hidden />Rename</ActionButton>
+                <ActionButton variant="ghost" aria-label={'Duplicate ' + entry.name} disabled={loading||busy||importing||!!error} onClick={() => onDuplicate(entry)}><Copy size={14} aria-hidden />Duplicate</ActionButton>
+                <ActionButton variant="ghost" size="icon" className="scenario-manager-delete" aria-label={'Delete ' + entry.name} disabled={loading||busy||importing||!!error} onClick={() => onDelete(entry)}><Trash2 size={15} aria-hidden /></ActionButton>
               </div>
             </article>
           </li>;
         })}
-      </ul> : <div className="scenario-manager-empty">
+      </ul> : loading||error?<div className="scenario-manager-empty">
+        <span>{loading?<LoaderCircle className="scenario-sync-spinner" size={26} aria-hidden/>:<CloudOff size={28} aria-hidden/>}</span>
+        <h2>{loading?'Loading Shared Scenarios':'Shared Library Unavailable'}</h2>
+        <p>{loading?'Retrieving the scenarios saved by your team.':'Your working diagram is preserved. Retry the connection to load shared scenarios.'}</p>
+      </div>:<div className="scenario-manager-empty">
         <span>{items.length ? <Search size={26} aria-hidden /> : <FolderOpen size={28} aria-hidden />}</span>
-        <h2>{items.length ? 'No Matching Scenarios' : 'Your Own Scenario Library'}</h2>
-        <p>{items.length ? 'Try another name, point, station, or mission ID.' : 'New Scenario starts with an empty diagram. To start from a documented plan, open the ASP Plan Library and create an editable copy. Save and manage your own scenarios here.'}</p>
+        <h2>{items.length ? 'No Matching Scenarios' : 'Your Shared Scenario Library'}</h2>
+        <p>{items.length ? 'Try another name, point, station, or mission ID.' : 'Start with New Scenario or an editable copy from the ASP Plan Library. Saved scenarios appear here for everyone using the dashboard.'}</p>
         {items.length ? <ActionButton variant="outline" onClick={() => setQuery('')}>Clear Search</ActionButton> : <ActionButton className="scenario-manager-primary" onClick={onCreate}><Plus size={15} aria-hidden />Create Your First Scenario</ActionButton>}
       </div>}
     </section>

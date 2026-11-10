@@ -117,10 +117,10 @@ test('revision guard allows an unchanged record but rejects edits or deletion in
   ]){
     const external={...loaded,...change};
     assert.throws(()=>assertScenarioRevision([external],loaded.id,revision),
-      /changed in another tab\. Reopen it or save your changes as a copy/);
+      /changed elsewhere\. Reopen it or save your changes as a copy/);
   }
-  assert.throws(()=>assertScenarioRevision([],loaded.id,revision),/changed in another tab/);
-  assert.throws(()=>assertScenarioRevision([],loaded.id,null),/changed in another tab/);
+  assert.throws(()=>assertScenarioRevision([],loaded.id,revision),/changed elsewhere/);
+  assert.throws(()=>assertScenarioRevision([],loaded.id,null),/changed elsewhere/);
   assert.equal(loaded.updatedAt,2000);
   assert.equal(loaded.name,'Morning Scenario');
 });

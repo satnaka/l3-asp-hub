@@ -16,6 +16,7 @@ export function normalizeSavedScenarios(raw, normalizeScenario) {
     const createdAt = timestamp(record.createdAt) ?? legacyTime;
     const updatedAt = timestamp(record.updatedAt) ?? legacyTime;
     return [{id, name, description:text(record.description), createdAt, updatedAt,
+      ...(Number.isSafeInteger(record.revision)&&record.revision>0?{revision:record.revision}:{}),
       scenario:clone(normalizeScenario(record.scenario))}];
   });
 }
@@ -50,6 +51,7 @@ export function scenarioSnapshot(scenario = {}) {
 
 export function scenarioRecordRevision(record) {
   if (!record) return null;
+  if (Number.isSafeInteger(record.revision) && record.revision > 0) return 'shared:' + record.revision;
   return JSON.stringify({id:record.id, name:record.name, description:text(record.description),
     createdAt:timestamp(record.createdAt), updatedAt:timestamp(record.updatedAt),
     scenario:scenarioSnapshot(record.scenario)});
@@ -58,7 +60,7 @@ export function scenarioRecordRevision(record) {
 export function assertScenarioRevision(items, id, expectedRevision) {
   const current = items.find(item => item.id === id);
   if (!current || scenarioRecordRevision(current) !== expectedRevision) {
-    throw new Error('This scenario changed in another tab. Reopen it or save your changes as a copy.');
+    throw new Error('This scenario changed elsewhere. Reopen it or save your changes as a copy.');
   }
   return current;
 }

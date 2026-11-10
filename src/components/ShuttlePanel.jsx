@@ -6,7 +6,7 @@ import { EASE_DRAWER } from './beui/lib/ease';
 import { ActionButton } from './ProUI';
 import './ShuttlePanel.css';
 
-export function ShuttlePanel({ open, triggerRef, onClose, children }) {
+export function ShuttlePanel({ open, triggerRef, onClose, children, title = 'Add Shuttle Train' }) {
   const panel = useRef(null);
   const titleId = useId();
   const reduceMotion = useReducedMotion();
@@ -67,8 +67,8 @@ export function ShuttlePanel({ open, triggerRef, onClose, children }) {
       exit={{ opacity: 0, x: reduceMotion || placement.mobile ? 0 : 20, y: reduceMotion ? 0 : 16, pointerEvents: 'none' }}
       transition={{ duration: reduceMotion ? 0 : .24, ease: EASE_DRAWER }}>
       <header className="si-shuttle-panel-head">
-        <div><span><ArrowLeftRight size={14} aria-hidden/>Train Movement</span><h2 id={titleId}>Add Shuttle Train</h2></div>
-        <ActionButton variant="ghost" size="icon" aria-label="Close Add Shuttle Train" onClick={onClose}><X size={16} aria-hidden/></ActionButton>
+        <div><span><ArrowLeftRight size={14} aria-hidden/>Train Movement</span><h2 id={titleId}>{title}</h2></div>
+        <ActionButton variant="ghost" size="icon" aria-label={'Close ' + title} onClick={onClose}><X size={16} aria-hidden/></ActionButton>
       </header>
       <div className="si-shuttle-panel-body">
         <p id={titleId + '-description'}>Choose the stations and track. The diagram stays interactive.</p>

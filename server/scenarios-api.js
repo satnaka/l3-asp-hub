@@ -1,0 +1,152 @@
+import {ApiError, allowedKeys, object, validateId, validateRevision, validateScenario, validateText, validateTimestamp} from './scenario-validation.js';
+
+const MAX_BODY_BYTES = 64 * 1024;
+const knownOrigins = new Set([
+  'https://l3-asp-hub.pages.dev',
+  'https://riyadh-line3-asp-studio.thrivingrobin.chatgpt.site',
+  'http://localhost:5193', 'http://127.0.0.1:5193',
+]);
+const rowColumns = 'id, name, description, scenario_json, created_at, updated_at, revision';
+const notFound = () => new ApiError(404, 'not_found', 'This scenario is no longer in the shared library.');
+const conflict = () => new ApiError(409, 'revision_conflict', 'This scenario changed or was deleted by another user. Reopen it or save your changes as a copy.');
+
+function record(row) {
+  return {id:row.id, name:row.name, description:row.description, scenario:JSON.parse(row.scenario_json),
+    createdAt:row.created_at, updatedAt:row.updated_at, revision:row.revision};
+}
+function response(body, status, origin) {
+  const headers = new Headers({'Content-Type':'application/json; charset=utf-8', 'Cache-Control':'no-store',
+    'X-Content-Type-Options':'nosniff', 'Vary':'Origin'});
+  if (origin) headers.set('Access-Control-Allow-Origin', origin);
+  return new Response(status === 204 ? null : JSON.stringify(body), {status, headers});
+}
+async function jsonBody(request) {
+  if (!/^application\/json(?:\s*;|$)/i.test(request.headers.get('Content-Type') || '')) {
+    throw new ApiError(415, 'json_required', 'Send scenario changes as application/json.');
+  }
+  const contentLength = Number(request.headers.get('Content-Length'));
+  if (contentLength > MAX_BODY_BYTES) throw new ApiError(413, 'body_too_large', 'Scenario data is too large.');
+  if (!request.body) throw new ApiError(400, 'invalid_json', 'A JSON body is required.');
+  const reader = request.body.getReader();
+  const chunks = []; let size = 0;
+  try {
+    for (;;) {
+      const {done, value} = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > MAX_BODY_BYTES) {
+        await reader.cancel();
+        throw new ApiError(413, 'body_too_large', 'Scenario data is too large.');
+      }
+      chunks.push(value);
+    }
+  } finally { reader.releaseLock(); }
+  const bytes = new Uint8Array(size); let offset = 0;
+  for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
+  try { return object(JSON.parse(new TextDecoder('utf-8', {fatal:true}).decode(bytes)), 'Request'); }
+  catch (error) {
+    if (error instanceof ApiError) throw error;
+    throw new ApiError(400, 'invalid_json', 'Enter valid JSON scenario data.');
+  }
+}
+function fields(body) {
+  return {
+    name:validateText(body.name, 'Scenario name', 90, true),
+    description:validateText(body.description ?? '', 'Notes', 600),
+    scenario_json:JSON.stringify(validateScenario(body.scenario)),
+  };
+}
+async function listScenarios(db, url) {
+  const rawLimit = url.searchParams.get('limit');
+  const limit = rawLimit === null ? 200 : Number(rawLimit);
+  if (!Number.isInteger(limit) || limit < 1 || limit > 200) throw new ApiError(400, 'invalid_input', 'Page size must be between 1 and 200.');
+  const cursor = url.searchParams.has('cursor') ? validateId(url.searchParams.get('cursor')) : '';
+  const {results} = await db.prepare(`SELECT ${rowColumns} FROM shared_scenarios WHERE deleted_at IS NULL AND id > ? ORDER BY id LIMIT ?`).bind(cursor, limit + 1).all();
+  const rows = results.slice(0, limit);
+  return {items:rows.map(record), nextCursor:results.length > limit ? rows.at(-1).id : null};
+}
+async function createScenario(db, body) {
+  allowedKeys(body, ['id', 'name', 'description', 'scenario', 'imported', 'createdAt', 'updatedAt'], 'Request');
+  if (body.imported !== undefined && typeof body.imported !== 'boolean') throw new ApiError(400, 'invalid_input', 'Imported must be true or false.');
+  if (body.imported !== true && ('createdAt' in body || 'updatedAt' in body)) throw new ApiError(400, 'invalid_input', 'Save dates are assigned by the shared library.');
+  const data = fields(body); const now = Date.now();
+  const id = body.id === undefined ? crypto.randomUUID() : validateId(body.id);
+  const createdAt = body.imported === true ? validateTimestamp(body.createdAt ?? null, 'creation date') : now;
+  const updatedAt = body.imported === true ? validateTimestamp(body.updatedAt ?? null, 'last edit date') : now;
+  if (createdAt !== null && updatedAt !== null && createdAt > updatedAt) throw new ApiError(400, 'invalid_input', 'The last edit cannot precede creation.');
+  const row = await db.prepare(`INSERT INTO shared_scenarios (id,name,description,scenario_json,created_at,updated_at,revision)
+    VALUES (?,?,?,?,?,?,1) ON CONFLICT(id) DO NOTHING RETURNING ${rowColumns}`)
+    .bind(id, data.name, data.description, data.scenario_json, createdAt, updatedAt).first();
+  if (row) return {entry:record(row), created:true};
+  const existing = await db.prepare(`SELECT ${rowColumns} FROM shared_scenarios WHERE id=? AND deleted_at IS NULL`).bind(id).first();
+  // Retry an interrupted save using its retained client ID without duplicating
+  // it. Imports also match their original timestamps. A different record or a
+  // deletion is never overwritten by a retry.
+  const sameContent = existing && existing.name === data.name && existing.description === data.description &&
+    existing.scenario_json === data.scenario_json;
+  const sameImportDates = body.imported !== true || (existing?.created_at === createdAt && existing?.updated_at === updatedAt);
+  if (sameContent && sameImportDates) {
+    return {entry:record(existing), created:false};
+  }
+  throw conflict();
+}
+async function updateScenario(db, id, body) {
+  allowedKeys(body, ['name', 'description', 'scenario', 'revision'], 'Request');
+  const data = fields(body); const revision = validateRevision(body.revision); const now = Date.now();
+  // One compare-and-swap statement closes the race between two users saving.
+  // An unchanged save retains its last-edited date and revision.
+  const row = await db.prepare(`UPDATE shared_scenarios SET name=?, description=?, scenario_json=?,
+    updated_at=CASE WHEN name<>? OR description<>? OR scenario_json<>? THEN ? ELSE updated_at END,
+    revision=revision+CASE WHEN name<>? OR description<>? OR scenario_json<>? THEN 1 ELSE 0 END
+    WHERE id=? AND revision=? AND deleted_at IS NULL RETURNING ${rowColumns}`)
+    .bind(data.name, data.description, data.scenario_json, data.name, data.description, data.scenario_json, now,
+      data.name, data.description, data.scenario_json, id, revision).first();
+  if (!row) throw conflict();
+  return {entry:record(row)};
+}
+async function deleteScenario(db, id, body) {
+  allowedKeys(body, ['revision'], 'Request');
+  const revision = validateRevision(body.revision); const now = Date.now();
+  const row = await db.prepare('UPDATE shared_scenarios SET deleted_at=?,updated_at=?,revision=revision+1 WHERE id=? AND revision=? AND deleted_at IS NULL RETURNING id')
+    .bind(now, now, id, revision).first();
+  if (!row) throw conflict();
+  return {deleted:true, id:row.id};
+}
+
+export async function handleScenarioRequest(request, env) {
+  const url = new URL(request.url); const suppliedOrigin = request.headers.get('Origin');
+  const allowedOrigin = suppliedOrigin && (suppliedOrigin === url.origin || knownOrigins.has(suppliedOrigin)) ? suppliedOrigin : null;
+  try {
+    if (suppliedOrigin && !allowedOrigin) throw new ApiError(403, 'origin_not_allowed', 'This website cannot change the shared library.');
+    const match = /^\/api\/scenarios(?:\/([A-Za-z0-9_-]+))?\/?$/.exec(url.pathname);
+    if (!match) throw notFound();
+    const id = match[1] ? validateId(match[1]) : null;
+    if (request.method === 'OPTIONS') {
+      const result = response(null, 204, allowedOrigin);
+      result.headers.set('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+      result.headers.set('Access-Control-Allow-Headers', 'Content-Type');
+      result.headers.set('Access-Control-Max-Age', '600');
+      return result;
+    }
+    const db = env?.SCENARIOS_DB;
+    if (!db) throw new ApiError(503, 'library_unavailable', 'The shared library is temporarily unavailable. Your draft is still on this device.');
+    if (request.method === 'GET') {
+      if (!id) return response(await listScenarios(db, url), 200, allowedOrigin);
+      const row = await db.prepare(`SELECT ${rowColumns} FROM shared_scenarios WHERE id=? AND deleted_at IS NULL`).bind(id).first();
+      if (!row) throw notFound();
+      return response({entry:record(row)}, 200, allowedOrigin);
+    }
+    if (request.method === 'POST' && !id) {
+      const {entry, created} = await createScenario(db, await jsonBody(request));
+      return response({entry}, created ? 201 : 200, allowedOrigin);
+    }
+    if (request.method === 'PUT' && id) return response(await updateScenario(db, id, await jsonBody(request)), 200, allowedOrigin);
+    if (request.method === 'DELETE' && id) return response(await deleteScenario(db, id, await jsonBody(request)), 200, allowedOrigin);
+    throw new ApiError(405, 'method_not_allowed', 'This action is not supported.');
+  } catch (error) {
+    if (error instanceof ApiError) return response({error:error.message, code:error.code}, error.status, allowedOrigin);
+    // Log only an event and pathname, never scenario names, notes or payloads.
+    console.error(JSON.stringify({event:'scenario_api_error', method:request.method, path:url.pathname}));
+    return response({error:'Could not reach the shared library. Your changes have not been discarded.', code:'library_unavailable'}, 503, allowedOrigin);
+  }
+}

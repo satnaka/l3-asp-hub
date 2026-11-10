@@ -6,8 +6,9 @@
   "packageManager": "pnpm@11.19.0",
   "scripts": {
     "dev": "vite --host 127.0.0.1",
+    "dev:api": "node scripts/dev-scenario-api.mjs",
     "build": "vite build",
-    "test": "node --test src/domain/*.test.*",
+    "test": "node --test src/domain/*.test.* server/*.test.js",
     "preview": "vite preview --host 127.0.0.1"
   },
   "dependencies": {

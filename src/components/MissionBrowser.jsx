@@ -7,7 +7,7 @@ import {STATIONS} from '../domain/network';
 import {ActionButton} from './ProUI';
 import {Checkbox} from './beui/motion/checkbox';
 
-export function MissionBrowser({titleId,movements,onAdd,onClose,onPreview,glance,onShowCanvas}) {
+export function MissionBrowser({titleId,movements,onAdd,onClose,onPreview,glance,onShowCanvas,replacing=null}) {
   const [query,setQuery]=useState('');
   const [scope,setScope]=useState('start');
   const [from,setFrom]=useState('');
@@ -15,7 +15,7 @@ export function MissionBrowser({titleId,movements,onAdd,onClose,onPreview,glance
   const [selected,setSelected]=useState([]);
   const search=useRef(null);
   const results=useRef(null);
-  const added=new Set(movements.filter(item=>item.spec.kind==='mission').map(item=>item.spec.mission));
+  const added=new Set(movements.filter(item=>item.spec.kind==='mission'&&item.key!==replacing?.key).map(item=>item.spec.mission));
   const pending=selected.filter(id=>!added.has(id));
   const {matches,station}=useMemo(()=>searchMissions(query,scope,{from,to}),[query,scope,from,to]);
   useLayoutEffect(()=>{if(results.current)results.current.scrollTop=0;},[query,scope,from,to]);
@@ -23,14 +23,14 @@ export function MissionBrowser({titleId,movements,onAdd,onClose,onPreview,glance
   useEffect(()=>{onPreview(query.trim()||from||to?matches[0]?.id??null:null);},[query,from,to,matches,onPreview]);
   const record=MISSIONS.find(item=>item.id===glance?.spec?.mission);
   const clarification=missionClarifications[record?.id];
-  function toggle(id,checked){setSelected(previous=>checked?[...new Set([...previous,id])]:previous.filter(value=>value!==id));onPreview(id);}
+  function toggle(id,checked){setSelected(previous=>checked?replacing?[id]:[...new Set([...previous,id])]:previous.filter(value=>value!==id));onPreview(id);}
 
   return <form className="si-mission-browser" aria-label="Mission ID Browser" onKeyDown={event=>{
     if(event.key==='Escape'){event.preventDefault();onClose();}
   }} onSubmit={event=>{event.preventDefault();if(pending.length)onAdd(pending.map(mission=>({kind:'mission',mission})));}}>
     <header className="si-head si-mission-head">
       <ActionButton variant="ghost" size="icon" aria-label="Close Mission Browser" onClick={onClose}><ArrowLeft size={16}/></ActionButton>
-      <div><h2 id={titleId}>Mission ID</h2><p>Select multiple missions to add together.</p></div>
+      <div><h2 id={titleId}>{replacing?'Replace Mission ID':'Mission ID'}</h2><p>{replacing?'Choose one mission to replace '+replacing.title+'.':'Select multiple missions to add together.'}</p></div>
     </header>
     <div className="si-mission-search">
       <div className="si-station-fields">
@@ -56,7 +56,7 @@ export function MissionBrowser({titleId,movements,onAdd,onClose,onPreview,glance
         <ActionButton variant="ghost" size="sm" aria-pressed={scope==='anywhere'} onClick={()=>setScope('anywhere')}>Anywhere</ActionButton>
       </div>}
       <small className="si-mission-count" role="status" aria-atomic="true">{matches.length} {matches.length===1?'match':'matches'} · {pending.length} selected{added.size?' · '+added.size+' added':''}</small>
-      {pending.length>0&&<ul className="si-mission-picks" aria-label="Missions to Add">{pending.map(id=><li key={id}>
+      {pending.length>0&&<ul className="si-mission-picks" aria-label={replacing?'Replacement Mission':'Missions to Add'}>{pending.map(id=><li key={id}>
         <ActionButton variant="outline" size="sm" aria-label={'Remove DID '+id+' from selection'} onClick={()=>setSelected(ids=>ids.filter(value=>value!==id))}>DID {id}<X size={11}/></ActionButton>
       </li>)}</ul>}
     </div>
@@ -79,6 +79,6 @@ export function MissionBrowser({titleId,movements,onAdd,onClose,onPreview,glance
         record.notes&&<details><summary>Mission Notes</summary><p>{record.notes}</p></details>}
       {glance.service&&<ActionButton variant="ghost" size="sm" className="si-mobile-preview" onClick={onShowCanvas}><Eye size={13}/>View Route</ActionButton>}
     </div>}
-    <footer className="si-mission-submit"><ActionButton type="submit" disabled={!pending.length}><Plus size={14}/>{pending.length?'Add '+pending.length+(pending.length===1?' Mission':' Missions'):'Add Missions'}</ActionButton></footer>
+    <footer className="si-mission-submit"><ActionButton type="submit" disabled={!pending.length}><Plus size={14}/>{replacing?'Replace Mission':pending.length?'Add '+pending.length+(pending.length===1?' Mission':' Missions'):'Add Missions'}</ActionButton></footer>
   </form>;
 }

@@ -1,0 +1,47 @@
+const apiBase = import.meta.env.DEV || location.hostname.endsWith('.pages.dev')
+  ? '/api/scenarios' : 'https://l3-asp-hub.pages.dev/api/scenarios';
+
+async function request(path = '', options = {}) {
+  const controller = new AbortController();
+  const timeout = setTimeout(() => controller.abort(), 15000);
+  try {
+    const response = await fetch(apiBase + path, {
+      ...options, signal: controller.signal, cache: 'no-store',
+      headers: {'Content-Type': 'application/json', ...options.headers},
+    });
+    let body;
+    try { body = await response.json(); }
+    catch { throw new Error('The shared library is unavailable. Your draft is still on this device.'); }
+    if (!response.ok) {
+      const error = new Error(body.error || 'The shared library request failed.');
+      error.status = response.status;
+      throw error;
+    }
+    return body;
+  } catch (error) {
+    if (error.name === 'AbortError' || error instanceof TypeError) {
+      throw new Error('Could not connect to the shared library. Your draft is still on this device.');
+    }
+    throw error;
+  } finally { clearTimeout(timeout); }
+}
+
+export async function listSharedScenarios() {
+  const items = [], cursors = new Set();
+  let cursor = null;
+  do {
+    const page = await request(cursor ? '?cursor=' + encodeURIComponent(cursor) : '');
+    if (!Array.isArray(page.items)) throw new Error('The shared library returned an invalid response.');
+    items.push(...page.items);
+    cursor = page.nextCursor;
+    if (cursor && cursors.has(cursor)) throw new Error('The shared library could not finish loading. Try again.');
+    cursors.add(cursor);
+  } while (cursor);
+  return items;
+}
+
+export async function getSharedScenario(id) { return (await request('/' + encodeURIComponent(id))).entry; }
+export async function createSharedScenario(record) { return (await request('', {method:'POST', body:JSON.stringify(record)})).entry; }
+export async function updateSharedScenario(id, record) { return (await request('/' + encodeURIComponent(id), {method:'PUT', body:JSON.stringify(record)})).entry; }
+export function deleteSharedScenario(id, revision) { return request('/' + encodeURIComponent(id), {method:'DELETE', body:JSON.stringify({revision})}); }
+export const sharedRevisionNumber = revision => typeof revision === 'string' && /^shared:\d+$/.test(revision) ? Number(revision.slice(7)) : null;

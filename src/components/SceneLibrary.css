@@ -142,6 +142,9 @@
 .scene-working-copy button { justify-self:start; height:25px; padding:0 5px; gap:5px; font-size:10px; color:var(--primary); }
 .scene-library .scene-manager-link { width:100%; min-height:34px; padding:7px 10px; gap:7px; font-size:11px; color:var(--primary); background:var(--accent-soft); border-color:color-mix(in srgb,var(--primary) 38%,var(--border)); }
 .scene-manager-link span { margin-left:auto; font-variant-numeric:tabular-nums; }
+.scene-library-sync { display:flex; align-items:center; gap:5px; margin:6px 3px 0; color:var(--muted-foreground); font-size:9px; line-height:1.4; }
+.scene-library-sync svg { flex:none; }
+.scene-library-sync.is-error { color:var(--control-warning); }
 .scene-reference-heading { padding:12px 14px 0; flex:none; }
 .scene-reference-heading h2 { margin:0; font-size:12px; font-weight:600; }
 .scene-reference-heading p { margin:2px 0 6px; font-size:10px; color:var(--muted-foreground); }
