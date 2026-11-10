@@ -35,6 +35,13 @@ export const missionClarifications = {
     note: 'Start at 3A1 PF1 on Track 1 and continue to 3E2 PF1. Reverse through P11 → P10 onto Track 2, return to 3A1 PF2, then use P02 → P01 to reach 3A1 PF1 and repeat the loop.',
     sourceDifference: 'The user confirms the 3E2 PF1 reversal and P11/P10 followed by P02/P01. This resolves the PF2 reversal wording in the switching note of workbook row 49; its description and ASP 11, page 14, name PF1/PL1. Preserve the original workbook and all 23 documented ASP records. This clarification applies to DID 1559 only.',
   },
+  1560: {
+    label: '3A1 PF1 ↔ 3E3 PF1',
+    description: '3A1 PF1 ↔ 3E3 PF1 · P13 → P12 at 3E3 · Return via 3A2 PF2 and P04 → P03',
+    source: 'User training · DID 1560 · 10 November 2026',
+    note: 'Start at 3A1 PF1 on Track 1 and continue through 3E3 PF1 to the turnback through P13 → P12 onto Track 2. Return to 3A2 PF2, then use P04 → P03 to reach 3A1 PF1 and repeat the loop.',
+    sourceDifference: 'Workbook row 50 names the 3E3 front crossover but its switching note lists P11/P10 at 3E2. The user explicitly confirms P13/P12 at 3E3 and the return via 3A2 PF2 and P04/P03. Preserve the original workbook and all 23 ASP reference records. This clarification applies to DID 1560 only; other missions using the 3E2 crossover are unchanged.',
+  },
   1568: {
     label: '3A1 PF1 ↔ 3G1 PF2',
     description: '3A1 PF1 ↔ 3G1 PF2 · P23 → P18 at 3G1 · Return via P04 → P03 at 3A1',

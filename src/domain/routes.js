@@ -10,7 +10,7 @@ const west={
 };
 const east={
   B2:['3B2',1,[5,6]], D1P1:['3D1',1,[7,9,8]], D1P:['3D1',2,[7,9,8]], E2:['3E2',1,[11,10]],
-  E3:['3E3',2,[13,12]], E3viaE2:['3E3',1,[11,10]], F1W:['3F1',1,[15,14]], F1E:['3F1',2,[17,16]],
+  E3:['3E3',2,[13,12]], E3P1:['3E3',1,[13,12]], E3viaE2:['3E3',1,[11,10]], F1W:['3F1',1,[15,14]], F1E:['3F1',2,[17,16]],
   G1:['3G1',2,[23,18]], G2viaG1:['3G2',2,[23,18]], J1W:['3J1',1,[25,20]], J1E:['3J1',2,[27,22]],
   K1F:['3K1',2,[29,24]], K1R:['3K1',2,[31,26]],
 };
@@ -26,7 +26,7 @@ const specs=[
   [1543,'B2F','K1F'],[1544,'B2F','K1R'],[1545,'D1P','E2'],[1546,'D1P','E3viaE2'],
   [1548,'D1P','F1W'],[1551,'D1P','J1W'],[1552,'D1P','J1E'],
   [1553,'D1P','K1F'],[1554,'D1P','K1R'],[1555,'E2','E3'],[1556,'E2','F1W'],
-  [1557,'A1R','B2'],[1558,'A1F','E2'],[1559,'A1R','E2'],[1560,'A1F','E3viaE2'],[1561,'A1R','E3viaE2'],
+  [1557,'A1R','B2'],[1558,'A1F','E2'],[1559,'A1R','E2'],[1560,'A1F','E3P1'],[1561,'A1R','E3viaE2'],
   [1562,'A1F','E3'],[1563,'A1R','E3'],[1564,'A1F','F1W'],[1565,'A1F','F1E'],
   [1566,'A1R','F1W'],[1567,'A1R','F1E'],[1568,'A1F','G1'],[1569,'A1R2','G1'],
   [1570,'A1F','J1W'],[1572,'A1R','J1W'],[1573,'A1R','J1E'],
@@ -111,7 +111,8 @@ function easternTurnback(signature) {
       fork,upper,...dwell(station(name,2))];
   }
   const platform=station(name,track);
-  const reversal=eastBuffer[signature]||platform;
+  // The taught PF1 approach uses the same existing 3E3 reversal envelope.
+  const reversal=(signature==='E3P1'?eastBuffer.E3:eastBuffer[signature])||platform;
   if(switches[0].x<switches[1].x){
     // These eastern crossings face an eastbound train on T1.
     const approach=signature==='K1R'?[station(name,1)]:[];
@@ -138,7 +139,6 @@ function footprint(waypoints) {
 
 const holdReasons={
   1542:'Sheet1 row 32 names the eastern 3D1 PL1 endpoint. The traced east-end pocket pattern returns via PF2; its full reversal for this PL1 mission needs confirmation.',
-  1560:'Sheet1 row 50 names the 3E3 front crossover, while its note lists P11/P10 at 3E2. Confirm the intended crossover before drawing the loop.',
   1575:'Sheet1 row 65 names the 3E3 front crossover for a 3E3 PL1 endpoint. The corresponding point-annotated row 50 instead names P11/P10 at 3E2.',
 };
 export function loop(id,westId,eastId) {
@@ -146,7 +146,7 @@ export function loop(id,westId,eastId) {
   const westPoints=wp.map(pid),eastPoints=ep.map(pid),points=[...westPoints,...eastPoints];
   const westPath=westernTurnback(westId);
   // The confirmed PF1 loops pass their PF2 platform before returning via the rear crossover.
-  const arrival=id===1558?[station('3A2',2),...westPath.arrive]:
+  const arrival=[1558,1560].includes(id)?[station('3A2',2),...westPath.arrive]:
     [1557,1559,1586,1590,1611,1617,1618].includes(id)?[station(from,2),...westPath.arrive]:westPath.arrive;
   const waypoints=[...westPath.depart,...easternTurnback(eastId),...arrival];
   const fromTrack=westPath.depart[0].track;

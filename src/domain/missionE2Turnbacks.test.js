@@ -56,7 +56,7 @@ test('1559 is available in ASP 11 copies and mission search without rewriting re
   assert.ok(service.waypoints.length>0);
   assert.ok(service.geometrySources.includes(missionClarifications[1559].source));
   assert.ok(evaluate({plan:11}).services.some(s=>s.mission===1559&&s.waypoints.length>0));
-  for(const mission of [1560,1575])assert.equal(evaluateMovement({kind:'mission',mission}).status,'review');
+  assert.equal(evaluateMovement({kind:'mission',mission:1575}).status,'review');
   assert.equal(PLANS.length,23);
   assert.equal(JSON.stringify(PLANS),originalPlans);
 });
