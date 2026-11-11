@@ -6,7 +6,7 @@ async function request(path = '', options = {}) {
   const timeout = setTimeout(() => controller.abort(), 15000);
   try {
     const response = await fetch(apiBase + path, {
-      ...options, signal: controller.signal, cache: 'no-store',
+      ...options, signal: controller.signal, cache: 'no-store', credentials:'same-origin',
       headers: {'Content-Type': 'application/json', ...options.headers},
     });
     let body;
@@ -15,6 +15,7 @@ async function request(path = '', options = {}) {
     if (!response.ok) {
       const error = new Error(body.error || 'The shared library request failed.');
       error.status = response.status;
+      if (response.status === 401) window.dispatchEvent(new Event('asp-session-expired'));
       throw error;
     }
     return body;

@@ -166,7 +166,7 @@ export function ScenarioInspector({ scenario, update, resultTitle, onShowCanvas,
       <header className="si-head">
         <div className="si-header-line">
           <h2 id={baseId + '-title'}>Tune the Scenario</h2>
-          <p>{readOnly?'View Mode · Click Edit on the Diagram to Make Changes.':'Choose the conditions that shape the service.'}</p>
+          <p>{readOnly?'View Mode · Open Shared Scenarios to Edit.':'Choose the conditions that shape the service.'}</p>
         </div>
         <div className="si-tabs" role="tablist" aria-label="Scenario Condition">
           {tabs.map((group, index) => (

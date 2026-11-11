@@ -1,4 +1,5 @@
 import {ApiError, allowedKeys, object, validateId, validateRevision, validateScenario, validateText, validateTimestamp} from './scenario-validation.js';
+import {requireAuth,requireSameOrigin} from './auth-api.js';
 
 const MAX_BODY_BYTES = 64 * 1024;
 const knownOrigins = new Set([
@@ -123,7 +124,7 @@ export async function handleScenarioRequest(request, env) {
     const id = match[1] ? validateId(match[1]) : null;
     if (request.method === 'OPTIONS') {
       const result = response(null, 204, allowedOrigin);
-      result.headers.set('Access-Control-Allow-Methods', 'GET, POST, PUT, DELETE, OPTIONS');
+      result.headers.set('Access-Control-Allow-Methods', suppliedOrigin === url.origin ? 'GET, POST, PUT, DELETE, OPTIONS' : 'GET, OPTIONS');
       result.headers.set('Access-Control-Allow-Headers', 'Content-Type');
       result.headers.set('Access-Control-Max-Age', '600');
       return result;
@@ -135,6 +136,12 @@ export async function handleScenarioRequest(request, env) {
       const row = await db.prepare(`SELECT ${rowColumns} FROM shared_scenarios WHERE id=? AND deleted_at IS NULL`).bind(id).first();
       if (!row) throw notFound();
       return response({entry:record(row)}, 200, allowedOrigin);
+    }
+    if (['POST','PUT','DELETE'].includes(request.method)) {
+      requireSameOrigin(request);
+      // Visitors may publish a new independent copy. Replacing or deleting an
+      // existing shared record always requires an authenticated editor.
+      if (request.method !== 'POST') await requireAuth(request,env);
     }
     if (request.method === 'POST' && !id) {
       const {entry, created} = await createScenario(db, await jsonBody(request));

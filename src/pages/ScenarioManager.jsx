@@ -34,7 +34,7 @@ function RecordTime({ value }) {
   return value !== null && value !== undefined ? <time dateTime={new Date(value).toISOString()}>{formatScenarioTime(value)}</time> : <span>Not Recorded</span>;
 }
 
-export function ScenarioManager({ items, activeId, dirty, readOnly=false, onCreate, onLoad, onRename, onDuplicate, onDelete, onPlans, onContinue,
+export function ScenarioManager({ items, activeId, dirty, readOnly=false, onCreate, onLoad, onEdit, canEdit=false, onRename, onDuplicate, onDelete, onPlans, onContinue,
   loading=false, error='', busy=false, onRefresh, localCount=0, onImportLocal, importing=false }) {
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState('edited');
@@ -63,7 +63,7 @@ export function ScenarioManager({ items, activeId, dirty, readOnly=false, onCrea
       </div>
     </header>
 
-    <div className="scenario-manager-scope"><span><Cloud size={13} aria-hidden />Saved Online · Everyone With the Link Can View, Edit and Delete</span><span><Clock3 size={13} aria-hidden />All Times: Riyadh (KSA)</span></div>
+    <div className="scenario-manager-scope"><span><Cloud size={13} aria-hidden />Saved Online · Public Viewing · Sign In to Edit</span><span><Clock3 size={13} aria-hidden />All Times: Riyadh (KSA)</span></div>
 
     <div className={'scenario-manager-sync'+(error?' is-error':'')}>
       <div role="status" aria-live="polite">
@@ -116,6 +116,7 @@ export function ScenarioManager({ items, activeId, dirty, readOnly=false, onCrea
               </dl>
               <div className="scenario-manager-record-actions" role="group" aria-label={'Actions for ' + entry.name}>
                 <ActionButton className="scenario-manager-edit" variant="outline" aria-label={'Open ' + entry.name} disabled={loading||busy||importing} onClick={() => onLoad(entry)}><FolderOpen size={14} aria-hidden />Open</ActionButton>
+                {canEdit&&<ActionButton variant="outline" aria-label={'Edit ' + entry.name} disabled={loading||busy||importing||!!error} onClick={()=>onEdit(entry)}><FilePenLine size={14} aria-hidden/>Edit</ActionButton>}
                 <ActionButton variant="ghost" aria-label={'Rename ' + entry.name} disabled={loading||busy||importing||!!error} onClick={() => onRename(entry)}><Pencil size={14} aria-hidden />Rename</ActionButton>
                 <ActionButton variant="ghost" aria-label={'Duplicate ' + entry.name} disabled={loading||busy||importing||!!error} onClick={() => onDuplicate(entry)}><Copy size={14} aria-hidden />Duplicate</ActionButton>
                 <ActionButton variant="ghost" size="icon" className="scenario-manager-delete" aria-label={'Delete ' + entry.name} disabled={loading||busy||importing||!!error} onClick={() => onDelete(entry)}><Trash2 size={15} aria-hidden /></ActionButton>
