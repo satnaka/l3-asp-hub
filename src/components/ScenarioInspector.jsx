@@ -87,7 +87,7 @@ function useChoiceCapacity(space, tabKey, count) {
 
 export function ScenarioInspector({ scenario, update, resultTitle, onShowCanvas, onPreviewPoint, onPreviewArea,
   movements = [], onAddMovement, onAddMovements, onRemoveMovement, onUpdateMovement, includeSuggested, onIncludeSuggestedChange,
-  missionGlance, onPreviewMission, readOnly = false }) {
+  missionGlance, onPreviewMission, readOnly = false, requestedTab, panelCollapsed = false }) {
   const [missionOpen,setMissionOpen]=useState(false);
   const [missionReplacement,setMissionReplacement]=useState(null);
   if(readOnly&&missionOpen){setMissionOpen(false);setMissionReplacement(null);}
@@ -99,6 +99,23 @@ export function ScenarioInspector({ scenario, update, resultTitle, onShowCanvas,
   const baseId = useId();
   const space = useRef(null);
   const tabButtons = useRef([]);
+  useEffect(() => {
+    if (!requestedTab || !tabs.some(item => item.key === requestedTab.key)) return;
+    setTabKey(requestedTab.key);
+    setFilter('All');
+    setPage(0);
+    setMissionOpen(false);
+    setMissionReplacement(null);
+    onPreviewMission?.(null);
+  }, [requestedTab]);
+  useEffect(() => {
+    if (!panelCollapsed) return;
+    setMissionOpen(false);
+    setMissionReplacement(null);
+    onPreviewMission?.(null);
+    onPreviewPoint?.(null);
+    onPreviewArea?.(null);
+  }, [panelCollapsed]);
   const tab = tabs.find(item => item.key === tabKey);
   const editableTrackBlocks = getEditableTrackBlocks(scenario);
   const selectedFor = key => key === 'blockedTracks' ? editableTrackBlocks : scenario[key];
@@ -234,8 +251,8 @@ export function ScenarioInspector({ scenario, update, resultTitle, onShowCanvas,
           </nav>}
         </div>
       </div>
-      <MovementControls movements={movements} onAddMovement={onAddMovement} onRemoveMovement={onRemoveMovement} onUpdateMovement={onUpdateMovement}
-        readOnly={readOnly} onBrowseMissions={item=>{if(!readOnly){setMissionReplacement(item || null);setMissionOpen(true);}}}
+      <MovementControls movements={movements} onAddMovements={onAddMovements} onRemoveMovement={onRemoveMovement} onUpdateMovement={onUpdateMovement}
+        readOnly={readOnly||panelCollapsed} onBrowseMissions={item=>{if(!readOnly){setMissionReplacement(item || null);setMissionOpen(true);}}}
         includeSuggested={includeSuggested} onIncludeSuggestedChange={onIncludeSuggestedChange} onShowCanvas={onShowCanvas}/>
       <div className="si-mobile-result">
         <span aria-live="polite">{titleCase(resultTitle)}</span>

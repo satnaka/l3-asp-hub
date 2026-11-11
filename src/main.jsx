@@ -8,6 +8,7 @@ import {useAuth,secureDashboard} from './useAuth';
 import {NotificationProvider,useNotifications} from './components/NotificationIsland';
 import {SceneLibrary} from './components/SceneLibrary';
 import {ScenarioInspector} from './components/ScenarioInspector';
+import {StudioPanels} from './components/StudioPanels';
 import {STATIONS,POINTS,PLANS,MISSIONS,PRESETS,emptyScenario,evaluate,normalizePlanTrackOverrides,toggleTrackBlock} from './domain/engine';
 import {SimulatorMap} from './map/SimulatorMap';
 import {evaluateMovement,movementKey,normaliseMovements} from './domain/manualMovements';
@@ -174,7 +175,8 @@ function Shell(){
    if(readOnly||operation.current)return;
    const next=editScenarioMovement(scenario,managedMovements,key,spec);
    if(!set(next))return;
-   return evaluateMovement(spec,next,evaluate(next));
+   const assessment=evaluate(next);
+   return Array.isArray(spec)?normaliseMovements(spec).map(item=>evaluateMovement(item,next,assessment)):evaluateMovement(spec,next,assessment);
  }
  const selectedPlan=PLANS.find(p=>p.id===scenario.plan);
  const sourcePlan=PLANS.find(p=>p.id===scenario.sourcePlan);
@@ -315,21 +317,22 @@ function Shell(){
      user={auth.user} onlineUsers={auth.onlineUsers} authLoading={auth.loading} onAccount={()=>{if(auth.user){setAccountOpen(true);auth.refreshUsers();}else{pendingLogin.current=null;setLoginOpen(true);}}}/>
    {page==='simulator'?<>
      <nav className="mobile-panes" aria-label="Studio panels">{[['canvas','Canvas',MonitorPlay],['library','Scenarios',Layers3],['inspector','Configure',SlidersHorizontal]].map(([id,label,Icon])=><ActionButton variant="ghost" size="sm" key={id} aria-pressed={mobilePane===id} onClick={()=>setMobilePane(id)}><Icon size={13}/>{label}</ActionButton>)}</nav>
-     <div className="studio-columns" data-pane={mobilePane}>
-       <div className="library-slot"><SceneLibrary presets={libraryPresets} activeId={activeSaved?null:preset?.id} activeSaved={activeSaved} draftTitle={draftTitle} sourcePlan={sourcePlan?.id} dirty={dirty} savedCount={saved.length} libraryLoading={library.loading} libraryError={library.error}
+     <StudioPanels mobilePane={mobilePane} onNew={fresh} onManage={()=>go('saved')} onPlans={()=>go('plans')}
+       library={<SceneLibrary presets={libraryPresets} activeId={activeSaved?null:preset?.id} activeSaved={activeSaved} draftTitle={draftTitle} sourcePlan={sourcePlan?.id} dirty={dirty} savedCount={saved.length} libraryLoading={library.loading} libraryError={library.error}
          onSelect={loadPreset} onNew={fresh} onSaveCopy={()=>saveDialog(true)} onManage={()=>go('saved')} onPlans={()=>go('plans')}
          onDeletePreset={entry=>requestDelete('preset',entry)}
-         hiddenPresetCount={hiddenPresets.length} onRestorePresets={restorePresets}/></div>
+         hiddenPresetCount={hiddenPresets.length} onRestorePresets={restorePresets}/>}
+       inspector={<ScenarioInspector key={timerSession} readOnly={readOnly||saving||importing} movements={managedMovements} onUpdateMovement={updateMovement} onAddMovement={addMovement} onAddMovements={addMovements} onRemoveMovement={removeMovement}
+         missionGlance={missionGlance} onPreviewMission={previewMissionGlance}
+         includeSuggested={scenario.includeSuggested} onIncludeSuggestedChange={value=>set(s=>({...s,includeSuggested:value}))}
+         scenario={scenario} update={set} resultTitle={result.title} onPreviewPoint={previewPoint} onPreviewArea={previewArea} onShowCanvas={()=>setMobilePane('canvas')}/>}
+     >
        <main className="artboard-slot" id="content" tabIndex={-1} ref={canvasRef}><h1 className="sr-only">Line 3 Service Simulator</h1>
          <SimulatorMap scenarioKey={scenarioKey} timerSession={timerSession} scenario={scenario} result={displayed} missionGlance={missionGlance} areaPreview={areaPreview} scenarioName={displayed.title} onPointClick={togglePoint} onStationClick={toggleStation} theme={theme}
            readOnly={readOnly||saving||importing} viewMode={viewMode} showEditAction={!!auth.user} onEditScenario={()=>beginEdit()} onSaveScenario={saveFromDiagram} scenarioSaved={viewMode}
            independentPreview={alt} previewOffer={previewOffer} onPreview={previewMission} onReturn={()=>setPreview(null)}/>
        </main>
-       <ScenarioInspector key={timerSession} readOnly={readOnly||saving||importing} movements={managedMovements} onUpdateMovement={updateMovement} onAddMovement={addMovement} onAddMovements={addMovements} onRemoveMovement={removeMovement}
-         missionGlance={missionGlance} onPreviewMission={previewMissionGlance}
-         includeSuggested={scenario.includeSuggested} onIncludeSuggestedChange={value=>set(s=>({...s,includeSuggested:value}))}
-         scenario={scenario} update={set} resultTitle={result.title} onPreviewPoint={previewPoint} onPreviewArea={previewArea} onShowCanvas={()=>setMobilePane('canvas')}/>
-     </div>
+     </StudioPanels>
    </>:<main className="reference-page" id="content" tabIndex={-1}>{page==='saved'?<ScenarioManager readOnly={readOnly} items={saved} loading={library.loading} error={library.error} busy={saving} onRefresh={library.refresh} localCount={localPending.length} onImportLocal={importLocalScenarios} importing={importing} activeId={activeSaved?.id} dirty={dirty} onCreate={fresh} onLoad={loadSaved} onEdit={entry=>loadSaved(entry,true)} canEdit={!!auth.user} onRename={renameScenario} onDuplicate={duplicateScenario} onDelete={entry=>requestDelete('saved',entry)} onPlans={()=>go('plans')} onContinue={()=>go('simulator')}/>:<Catalog key={page+'-'+catalog.key} page={page} initialQuery={catalog.q} openDetail={catalog.detail} loadPlan={loadPlan} addArea={addArea}/>}</main>}
  </div>
  {modal==='assessment'&&<Dialog title="Service assessment" eyebrow={scenarioName} close={()=>setModal(null)} wide><ResultPanel result={result} onPreview={previewMission} edit={beginEdit} openPlan={openPlan} compareD1={()=>loadPlan(8)}/></Dialog>}

@@ -21,9 +21,10 @@ export function managedMovementEntries(entries, services) {
 // working scenario. An explicit empty list must not restore automatic trains.
 export function editScenarioMovement(scenario, entries, key, replacement = null) {
   if (!entries.some(entry => entry.key === key)) return scenario;
-  const next = replacement == null ? null : normaliseMovements([replacement])[0];
-  if (replacement != null && !next) return scenario;
+  const replacements = replacement == null ? [] : Array.isArray(replacement) ? replacement : [replacement];
+  if (replacement != null && (!replacements.length || replacements.some(spec => !normaliseMovements([spec]).length))) return scenario;
+  const next = normaliseMovements(replacements);
   const movements = normaliseMovements(entries.flatMap(entry => entry.key === key
-    ? next ? [next] : [] : [entry.spec]));
+    ? next : [entry.spec]));
   return {...scenario, movements, movementsEdited:true, includeSuggested:false};
 }

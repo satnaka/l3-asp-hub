@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from 'react';
 import { ArrowLeftRight, ChevronRight, Pencil, Route, X } from 'lucide-react';
 import { Dialog } from '../Dialog';
 import { STATIONS } from '../domain/network';
+import { shuttleSelections } from '../domain/manualMovements';
 import { ActionButton } from './ProUI';
 import { ShuttlePanel } from './ShuttlePanel';
 
@@ -9,13 +10,14 @@ function ShuttleForm({onAdd, onCancel, initial}) {
   const [from, setFrom] = useState(initial?.from || '');
   const [to, setTo] = useState(initial?.to || '');
   const [track, setTrack] = useState(initial?.track || 1);
-  const valid = from && to && from !== to;
+  const selections = shuttleSelections(from, to, track);
+  const valid = selections.length > 0;
 
   return <form className="dialog-body si-movement-form" onSubmit={event => {
     event.preventDefault();
-    if (valid) onAdd({ kind: 'shuttle', from, to, track });
+    if (valid) onAdd(selections);
   }}>
-    <p>A shuttle reverses at each endpoint on the selected track.</p>
+    <p>{track === 'both' ? 'Add one shuttle on each track. Each reverses at the chosen stations on its own track.' : 'A shuttle reverses at each endpoint on the selected track.'}</p>
     <div className="si-station-fields">
       <label className="form-field">From Station
         <select value={from} required onChange={event => setFrom(event.target.value)}>
@@ -31,8 +33,8 @@ function ShuttleForm({onAdd, onCancel, initial}) {
       </label>
     </div>
     <label className="form-field">Shuttle Track
-      <select value={track} onChange={event => setTrack(Number(event.target.value))}>
-        <option value={1}>Track 1</option><option value={2}>Track 2</option>
+      <select value={track} onChange={event => setTrack(event.target.value === 'both' ? 'both' : Number(event.target.value))}>
+        <option value={1}>Track 1</option><option value={2}>Track 2</option><option value="both">Both Tracks</option>
       </select>
     </label>
     {from && from === to && <p role="status">Choose two different stations.</p>}
@@ -43,7 +45,7 @@ function ShuttleForm({onAdd, onCancel, initial}) {
   </form>;
 }
 
-export function MovementControls({movements, onAddMovement, onRemoveMovement, onUpdateMovement, includeSuggested, onIncludeSuggestedChange, onShowCanvas, onBrowseMissions, readOnly = false}) {
+export function MovementControls({movements, onAddMovements, onRemoveMovement, onUpdateMovement, includeSuggested, onIncludeSuggestedChange, onShowCanvas, onBrowseMissions, readOnly = false}) {
   const [mode, setMode] = useState(null);
   const [editing, setEditing] = useState(null);
   // Entering view mode closes this editor rather than reviving it on the next Edit.
@@ -59,10 +61,10 @@ export function MovementControls({movements, onAddMovement, onRemoveMovement, on
     if (window.matchMedia('(max-width:1023px)').matches) onShowCanvas();
   }
 
-  function add(spec) {
+  function add(specs) {
     if (readOnly) return;
-    const entry = editing ? onUpdateMovement(editing.key, spec) : onAddMovement(spec);
-    if (!entry?.service) {
+    const entries = editing ? onUpdateMovement(editing.key, specs) : onAddMovements(specs);
+    if (!entries?.length || entries.some(entry => !entry.service)) {
       setMode('selected');
       return;
     }

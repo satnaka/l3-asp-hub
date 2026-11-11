@@ -35,6 +35,13 @@ export function normaliseMovements(raw) {
   return [...unique.values()];
 }
 
+// Both Tracks is a form convenience, not a new route type. Each shuttle keeps
+// its own track, restriction checks, saved identity and GIF movement.
+export function shuttleSelections(from, to, track) {
+  return normaliseMovements((track === 'both' ? [1, 2] : [track])
+    .map(selectedTrack => ({kind:'shuttle', from, to, track:selectedTrack})));
+}
+
 function registeredRoute(record, assessment) {
   const listed = assessment.services.find(route => route.mission === record.id);
   if (listed) return listed;
