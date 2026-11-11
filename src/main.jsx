@@ -4,6 +4,7 @@ import {Activity,Bookmark,BookOpen,CircleDot,Layers3,MonitorPlay,Route,Save,Shie
 import {ActionButton,ScenarioMetrics,TipProvider} from './components/ProUI';
 import {StudioHeader} from './components/StudioHeader';
 import {LoginPanel,AccountPanel} from './components/AccountAccess';
+import LiveCursorOverlay from './components/LiveCursorOverlay';
 import {useAuth,secureDashboard} from './useAuth';
 import {NotificationProvider,useNotifications} from './components/NotificationIsland';
 import {SceneLibrary} from './components/SceneLibrary';
@@ -311,7 +312,7 @@ function Shell(){
    title:proposalPreview?'Track 2 Shuttle Proposal':'Independent Mission Preview · '+(alt.mission?'DID '+alt.mission:alt.label),summary:alt.reason}:workingDisplay,[alt,proposalPreview,result,workingDisplay]);
  const scenarioName=preset?.label||(selectedPlan?'ASP '+String(selectedPlan.id).padStart(2,'0'):'Custom scenario');
  function previewMission(route){setPreview(route.id);setModal(null);setMobilePane('canvas');}
- return <TipProvider><a className="skip" href="#content" onClick={e=>{e.preventDefault();document.querySelector('main')?.focus();}}>Skip to main content</a>
+ return <TipProvider><LiveCursorOverlay user={auth.user} page={page}/><a className="skip" href="#content" onClick={e=>{e.preventDefault();document.querySelector('main')?.focus();}}>Skip to main content</a>
  <div className={'studio-workspace '+(page==='simulator'?'is-editor':'is-catalog')}>
    <StudioHeader atStudio={page==='simulator'} actions={actions} appearance={appearance} setAppearance={setAppearance} onHome={()=>go('simulator')}
      user={auth.user} onlineUsers={auth.onlineUsers} authLoading={auth.loading} onAccount={()=>{if(auth.user){setAccountOpen(true);auth.refreshUsers();}else{pendingLogin.current=null;setLoginOpen(true);}}}/>

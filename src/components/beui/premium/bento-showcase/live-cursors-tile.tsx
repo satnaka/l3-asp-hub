@@ -187,6 +187,34 @@ export function LiveCursorsTile({
   );
 }
 
+// Live dashboard adaptation of this block's cursor arrow and name pill.
+// Identity and color come from authenticated presence, not the showcase demo paths.
+export function LiveCursorLabel({
+  displayName,
+  color,
+  showPointer = true,
+}: {
+  displayName: string;
+  color: string;
+  showPointer?: boolean;
+}) {
+  const initials = displayName.trim().split(/\s+/).map((part) => part[0]).slice(0, 2).join("").toUpperCase();
+  return (
+    <div className="live-cursor-label" style={{ color }}>
+      {showPointer && (
+        <svg viewBox="0 0 16 16" className="live-cursor-arrow" aria-hidden="true">
+          <path d="M2 1.5 L13.5 7.2 L8.2 8.6 L5.6 13.8 Z" fill="currentColor"
+            stroke="var(--background, #101012)" strokeWidth={1.25} strokeLinejoin="round" />
+        </svg>
+      )}
+      <span className="live-cursor-name" style={{ backgroundColor: color }}>
+        <span className="live-cursor-initials">{initials}</span>
+        <span className="live-cursor-display-name">{displayName}</span>
+      </span>
+    </div>
+  );
+}
+
 function Cursor({ person }: { person: BentoPerson }) {
   return (
     <div className="flex items-start">

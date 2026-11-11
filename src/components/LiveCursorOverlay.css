@@ -1,0 +1,51 @@
+.live-cursor-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 210;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  contain: strict;
+}
+.live-cursor-overlay * { pointer-events: none !important; }
+.live-cursor-position { position: absolute; left: 0; top: 0; width: 0; height: 0; }
+.live-cursor-position.is-own { visibility: hidden; }
+.live-cursor-position.is-remote { transition: transform 75ms linear; }
+.live-cursor-label { position: relative; width: 0; height: 0; }
+.live-cursor-arrow { position: absolute; width: 19px; height: 19px; left: -2.4px; top: -1.8px; overflow: visible; }
+.live-cursor-name {
+  position: absolute;
+  top: 16px;
+  left: 13px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px 3px 3px;
+  border: 1px solid #ffffff80;
+  border-radius: 999px;
+  box-shadow: 0 2px 7px #0003;
+  color: #07121c;
+  font-family: inherit;
+  font-size: 11px;
+  line-height: 17px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+.live-cursor-initials {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 19px;
+  height: 19px;
+  border-radius: 50%;
+  background: #ffffff75;
+  font-size: 9px;
+  line-height: 1;
+}
+.live-cursor-display-name { max-width: 140px; overflow: hidden; text-overflow: ellipsis; }
+.live-cursor-position[data-flip-x="true"] .live-cursor-name { left: auto; right: 10px; }
+.live-cursor-position[data-flip-y="true"] .live-cursor-name { top: auto; bottom: 10px; }
+@media (prefers-reduced-motion: reduce) {
+  .live-cursor-position.is-remote { transition: none; }
+}

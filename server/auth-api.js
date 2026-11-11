@@ -33,11 +33,16 @@ export function requireSameOrigin(request) {
 async function getSession(request, env) {
   const token = sessionToken(request);
   if (!token) return null;
-  const now = Date.now();
-  return env.SCENARIOS_DB.prepare(`SELECT u.id,u.username,u.display_name,u.role,s.token_hash FROM auth_sessions s
+  return findActiveSession(env.SCENARIOS_DB,await sha256(token));
+}
+// Internal server helpers. Session hashes must never enter a client payload.
+export {getSession as getOptionalSession};
+export async function findActiveSession(db,tokenHash,now = Date.now()) {
+  if (typeof tokenHash !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(tokenHash)) return null;
+  return db.prepare(`SELECT u.id,u.username,u.display_name,u.role,s.token_hash,s.expires_at,s.last_seen FROM auth_sessions s
     JOIN auth_users u ON u.id=s.user_id AND u.auth_version=s.auth_version
     WHERE s.token_hash=? AND u.disabled=0 AND s.expires_at>? AND s.last_seen>?`)
-    .bind(await sha256(token),now,now - SESSION_IDLE).first();
+    .bind(tokenHash,now,now - SESSION_IDLE).first();
 }
 export async function requireAuth(request, env, role) {
   requirePepper(env);

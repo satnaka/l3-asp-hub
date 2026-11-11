@@ -7,8 +7,10 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "dev:api": "node scripts/dev-scenario-api.mjs",
+    "dev:live": "node scripts/dev-live-api.mjs",
     "build": "vite build",
     "test": "node --test src/domain/*.test.* server/*.test.js",
+    "test:cursors": "node --test tests/live-cursors-runtime.test.js",
     "preview": "vite preview --host 127.0.0.1"
   },
   "dependencies": {
@@ -28,6 +30,7 @@
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.1.1",
+    "miniflare": "5.20261103.0-beta",
     "oxlint": "1.82.0",
     "tailwindcss": "4.3.3",
     "typescript": "6.0.3",
