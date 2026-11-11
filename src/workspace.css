@@ -96,12 +96,12 @@ main.artboard-slot { width:100%; padding:0; margin:0; max-width:none; position:r
   .workspace-tools .bar-search { width:32px; min-width:32px; height:32px; }
 }
 
-/* A 90% dashboard density for 1366 × 768 laptops, including browser chrome.
+/* An 80% dashboard density for 1366 × 768 laptops, including browser chrome.
    Compensate the viewport height so the smaller controls still fill the screen. */
 @media (min-width:1024px) and (max-width:1366px) and (max-height:768px) {
   .studio-workspace.is-editor {
-    zoom:.9;
-    height:calc(100dvh / .9);
-    min-height:calc(100dvh / .9);
+    zoom:.8;
+    height:125dvh;
+    min-height:125dvh;
   }
 }
