@@ -220,6 +220,7 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,result,onPointCl
             {!viewMode&&showEditAction&&<IconButton label="Edit Scenario" aria-pressed={!readOnly} onClick={()=>{setExpanded(false);onEditScenario?.();}}><Pencil size={15} aria-hidden/></IconButton>}
             {!viewMode&&<IconButton label="Save Scenario" disabled={readOnly||scenarioSaved} onClick={()=>{setExpanded(false);onSaveScenario?.();}}><Save size={15} aria-hidden/></IconButton>}
           </div>
+          <p className="l3-dashboard-title">RIYADH METRO LINE 3 ALTERNATIVE SERVICE PLAN</p>
         </div>
       </div>
     </div>

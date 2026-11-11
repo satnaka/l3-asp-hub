@@ -11,7 +11,7 @@
 body { font-family:var(--font-sans) }
 .studio-workspace { display:flex; flex-direction:column; gap:12px; padding:12px; min-height:100dvh; background:var(--background) }
 .studio-workspace.is-editor { height:100dvh; overflow:hidden }
-.workspace-bar { flex:none; height:56px; padding:0 16px; display:flex; align-items:center; justify-content:space-between; gap:8px; background:var(--card); border:1px solid var(--border); border-radius:20px }
+.workspace-bar { flex:none; height:56px; padding:0 16px; display:flex; align-items:center; justify-content:flex-end; gap:8px; background:var(--card); border:1px solid var(--border); border-radius:20px }
 .workspace-ident,.workspace-mark,.workspace-tools,.appearance-tools { display:flex; align-items:center }
 .workspace-ident { gap:12px; min-width:0 }
 .workspace-ident>i { width:1px; height:20px; background:var(--border); flex:none }
