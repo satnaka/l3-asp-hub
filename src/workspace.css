@@ -88,6 +88,14 @@ main.artboard-slot { width:100%; padding:0; margin:0; max-width:none; position:r
   .studio-columns { grid-template-columns:220px minmax(0,1fr) 320px; gap:8px }
 }
 
+/* The 48px side rails put their icons 24px from the outer panel edges.
+   Match those axes, including the header border and theme-group inset. */
+@media (min-width:1024px) {
+  .workspace-bar { padding-inline:11px 3px; }
+  .workspace-tools .bar-tool,
+  .workspace-tools .bar-search { width:32px; min-width:32px; height:32px; }
+}
+
 /* A 90% dashboard density for 1366 × 768 laptops, including browser chrome.
    Compensate the viewport height so the smaller controls still fill the screen. */
 @media (min-width:1024px) and (max-width:1366px) and (max-height:768px) {
