@@ -9,6 +9,7 @@ import { TrackDrawing, MovingTrains } from './TrackDrawing.jsx';
 import { AspTimer } from './AspTimer.jsx';
 import { canvasViewport } from './viewport.js';
 import { getEditableTrackBlocks } from '../domain/engine.js';
+import { exportGif } from './exportGif.jsx';
 import './map.css';
 
 const Base = memo(TrackDrawing);
@@ -131,11 +132,15 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,result,onPointCl
     ctrl.signal.addEventListener('abort',clear,{once:true});
     setExporting(true);beginExport(ctrl,label);
     try{
-      const {exportGif}=await import('./exportGif.jsx');
+      // Keep the encoder in the loaded app: an unsaved draft must still export
+      // after a deployment replaces old assets, or when connectivity drops.
       await exportGif({scenario,result,view:v,theme,signal:ctrl.signal,onProgress:p=>updateExport(ctrl,p)});
       if(!ctrl.signal.aborted)notify(label+' downloaded');
-    }catch{
-      if(!ctrl.signal.aborted)notify('Could not export the GIF. Please retry.','error');
+    }catch(error){
+      if(!ctrl.signal.aborted){
+        console.error('GIF export failed',error);
+        notify('Could not export the GIF. Please retry.','error');
+      }
     }finally{
       ctrl.signal.removeEventListener('abort',clear);clear();
       if(active.current===ctrl){active.current=null;setExporting(false);}
