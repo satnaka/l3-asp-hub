@@ -1,4 +1,4 @@
-import { ChevronLeft, Monitor, Moon, Sun, LogIn, UserRound } from 'lucide-react';
+import { Home, Monitor, Moon, Sun, LogIn, UserRound } from 'lucide-react';
 import { PresenceTiles } from './AccountAccess';
 import { ActionButton, CommandLauncher, Tip } from './ProUI';
 
@@ -13,7 +13,7 @@ export function StudioHeader({atStudio, actions, appearance, setAppearance, onHo
       <ActionButton variant="ghost" size={user?'sm':'icon'} className={`workspace-account${user?'':' bar-tool'}`} onClick={onAccount} disabled={authLoading} aria-label={user?'Account and Editors':'Sign In'}>{user?<><UserRound size={15} aria-hidden/><span>{user.displayName}</span></>:<LogIn size={15} aria-hidden/>}</ActionButton>
       <PresenceTiles onlineUsers={onlineUsers} currentUser={user} compact/>
       <div className="appearance-tools" role="group" aria-label="Color theme">{[['light',Sun],['dark',Moon],['system',Monitor]].map(([key,Icon])=><Tool key={key} icon={Icon} label={key[0].toUpperCase()+key.slice(1)+' theme'} active={appearance===key} onClick={()=>setAppearance(key)}/>)}</div>
-      {!atStudio && <ActionButton size="sm" className="bar-primary" aria-label="Back to Studio" onClick={onHome}><ChevronLeft size={14}/><span>Back to Studio</span></ActionButton>}
+      {!atStudio && <ActionButton variant="ghost" size="icon" className="bar-tool" aria-label="Home" onClick={onHome}><Home size={16} aria-hidden/></ActionButton>}
     </div>
   </header>;
 }
