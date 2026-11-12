@@ -70,10 +70,10 @@ export function SceneLibrary({ presets=PRESETS, activeId, activeSaved, draftTitl
   const visible = entries.filter(entry => matchesCategory(entry, category));
 
   return (
-    <aside className="scene-library" aria-label="Scenario Library">
+    <aside className="scene-library" aria-label="Workspace">
       <div className="scene-library-header">
         <div className="scene-library-heading">
-          <h2>My Workspace</h2>
+          <h2>Workspace</h2>
           <p>Create and manage your scenarios.</p>
         </div>
         <div className="scene-library-actions" role="group" aria-label="Scenario Actions">

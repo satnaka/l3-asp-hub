@@ -159,7 +159,7 @@ export function StudioPanels({ library, inspector, children, mobilePane, onNew, 
 
   function separator(side) {
     return <div className={'studio-pane-resizer studio-pane-resizer-' + side} role="separator" tabIndex={0}
-      aria-label={'Resize ' + (side === 'left' ? 'Scenario Library' : 'Tune the Scenario')}
+      aria-label={'Resize ' + (side === 'left' ? 'Workspace' : 'Tune the Scenario')}
       aria-orientation="vertical" aria-valuemin={RAIL} aria-valuemax={LIMITS[side].max} aria-valuenow={layout[side]}
       aria-valuetext={layout[side] === RAIL ? 'Collapsed to Icons' : layout[side] + ' Pixels'}
       aria-controls={id + '-' + side} onPointerDown={event => startDrag(event, side)} onPointerMove={moveDrag}
@@ -173,14 +173,14 @@ export function StudioPanels({ library, inspector, children, mobilePane, onNew, 
     style={{ '--studio-left-width': layout.left + 'px', '--studio-right-width': layout.right + 'px' }}>
     <div className="library-slot studio-side-pane studio-left-pane" id={id + '-left'}>
       <div className="studio-pane-content">{library}</div>
-      <nav className="studio-icon-rail" aria-label="Scenario Library Shortcuts">
-        <ActionButton variant="ghost" size="icon" className="studio-pane-icon" aria-label="Expand Scenario Library" aria-expanded={false} aria-controls={id + '-left'} onClick={() => toggle('left')}><PanelLeftOpen size={17} aria-hidden/></ActionButton>
+      <nav className="studio-icon-rail" aria-label="Workspace Shortcuts">
+        <ActionButton variant="ghost" size="icon" className="studio-pane-icon" aria-label="Expand Workspace" aria-expanded={false} aria-controls={id + '-left'} onClick={() => toggle('left')}><PanelLeftOpen size={17} aria-hidden/></ActionButton>
         <span className="studio-rail-divider" />
         <ActionButton variant="ghost" size="icon" className="studio-pane-icon" aria-label="New Scenario" onClick={onNew}><FilePlus2 size={17} aria-hidden/></ActionButton>
         <ActionButton variant="ghost" size="icon" className="studio-pane-icon" aria-label="Shared Scenarios" onClick={onManage}><Cloud size={17} aria-hidden/></ActionButton>
         <ActionButton variant="ghost" size="icon" className="studio-pane-icon" aria-label="ASP Plan Library" onClick={onPlans}><BookOpen size={17} aria-hidden/></ActionButton>
       </nav>
-      <ActionButton variant="ghost" size="icon" className="studio-pane-collapse" aria-label="Collapse Scenario Library" aria-expanded={true} aria-controls={id + '-left'} onClick={() => toggle('left')}><ChevronLeft size={15} aria-hidden/></ActionButton>
+      <ActionButton variant="ghost" size="icon" className="studio-pane-collapse" aria-label="Collapse Workspace" aria-expanded={true} aria-controls={id + '-left'} onClick={() => toggle('left')}><ChevronLeft size={15} aria-hidden/></ActionButton>
       {separator('left')}
     </div>
     <div className="studio-canvas-slot">

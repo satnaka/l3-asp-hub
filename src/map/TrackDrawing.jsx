@@ -27,7 +27,7 @@ function chevrons(route, avoid, color) {
   return list;
 }
 
-export function TrackDrawing({scene,colors:c,onPointClick,onStationClick,onCentralStationClick,showPoints=true,exportLabel,studio=false,pulseStrength=0}) {
+export function TrackDrawing({scene,colors:c,onPointClick,onStationClick,showPoints=true,exportLabel,studio=false,pulseStrength=0}) {
   const {x,scenario}=scene;
   const compactLabel=studio&&scene.condensed;
   const stationWidth=compactLabel?32:42;
@@ -73,7 +73,7 @@ export function TrackDrawing({scene,colors:c,onPointClick,onStationClick,onCentr
       {scene.stations.map(s=><g key={s} {...layers} data-station-guides={s}>
         {stationBadges(s).flatMap(b=>b.tracks.map(t=>{
           const above=b.y<railY(t);
-          return <line key={t} x1={x(b.x)} y1={b.y+(above?13:-13)} x2={platformX(s,t)} y2={railY(t)+(above?-5:5)} stroke={c.edge} strokeDasharray="2 4"/>;
+          return <line key={t} x1={x(b.x)+(b.offsetX||0)} y1={b.y+(above?1:-1)*(b.central?15:13)} x2={platformX(s,t)} y2={railY(t)+(above?-5:5)} stroke={c.edge} strokeDasharray="2 4"/>;
         }))}
       </g>)}
       {[2,1].map(t=><g key={t} {...layers}>
@@ -97,17 +97,17 @@ export function TrackDrawing({scene,colors:c,onPointClick,onStationClick,onCentr
       {scene.breaks.map(v=><g key={v} {...layers}><text {...mono} x={v} y="150" fontSize="16" letterSpacing="2">···</text><title>Intermediate stations omitted in compact view</title></g>)}
       {scene.stations.map(s=><g key={s} {...layers}>
         {stationBadges(s).map(b=>{
-          const central=b.tracks.length===2,bx=x(b.x),by=b.y,t=b.tracks[0];
+          const central=!!b.central,bx=x(b.x)+(b.offsetX||0),by=b.y,t=b.tracks[0];
+          const badgeHeight=central?26:22;
           const affected=b.tracks.filter(track=>scene.outages.has(s+'-'+track)),block=affected.length>0;
           const selected=selectedPlatforms.has(s+'-'+t);
-          const handler=central?onCentralStationClick:onStationClick;
-          const activate=()=>central?handler?.(s):handler?.(s,t);
-          return <g key={t} data-station-badge={s} data-central-station={central||undefined}
+          const handler=onStationClick;
+          const activate=()=>handler?.(s,t);
+          return <g key={t} data-station-badge={s} data-platform-badge={s+'-'+t} data-central-station={central||undefined}
             className={handler?'l3-station-button':undefined} role={handler?'button':undefined}
             tabIndex={handler?0:undefined} style={handler?{pointerEvents:'all'}:undefined}
-            aria-label={handler?(central?s+' Central Station, Choose Track':s+' Track '+t+', '+(selected?'Remove Track Blockage':'Block Track')):undefined}
-            aria-haspopup={handler&&central?'dialog':undefined}
-            aria-pressed={handler&&!central?selected:undefined}
+            aria-label={handler?s+' Track '+t+', '+(selected?'Remove Track Blockage':'Block Track'):undefined}
+            aria-pressed={handler?selected:undefined}
             aria-description={handler&&block?'Out of Service: '+affected.map(track=>'Track '+track).join(' and ')+'.':undefined}
             onClick={handler?activate:undefined}
             onKeyDown={handler?event=>{
@@ -115,10 +115,11 @@ export function TrackDrawing({scene,colors:c,onPointClick,onStationClick,onCentr
                 event.preventDefault();if(!event.repeat)activate();
               }
             }:undefined}>
-            <rect x={bx-stationWidth/2} y={by-11} width={stationWidth} height="22" rx="6" fill={block?c.failBg:c.badge} stroke={block?'none':c.edge}/>
-            {block&&<rect className={studio?'l3-alert-pulse l3-platform-pulse':undefined} x={bx-stationWidth/2} y={by-11} width={stationWidth} height="22" rx="6" fill="none" stroke={c.fail} strokeWidth="1" opacity={.32+.68*pulseStrength}/>}
-            {onStationClick&&<rect className="l3-station-hover" x={bx-stationWidth/2} y={by-11} width={stationWidth} height="22" rx="6" fill={c.failBg} stroke={c.fail} strokeWidth="1" opacity="0"/>}
-            <text {...label} x={bx} y={by+4.5} fontSize={compactLabel?11.5:12.5} fontWeight="700">{s}</text>
+            <rect x={bx-stationWidth/2} y={by-badgeHeight/2} width={stationWidth} height={badgeHeight} rx="6" fill={block?c.failBg:c.badge} stroke={block?'none':c.edge}/>
+            {block&&<rect className={studio?'l3-alert-pulse l3-platform-pulse':undefined} x={bx-stationWidth/2} y={by-badgeHeight/2} width={stationWidth} height={badgeHeight} rx="6" fill="none" stroke={c.fail} strokeWidth="1" opacity={.32+.68*pulseStrength}/>}
+            {onStationClick&&<rect className="l3-station-hover" x={bx-stationWidth/2} y={by-badgeHeight/2} width={stationWidth} height={badgeHeight} rx="6" fill={c.failBg} stroke={c.fail} strokeWidth="1" opacity="0"/>}
+            <text {...label} x={bx} y={by+(central?-1.5:4.5)} fontSize={central?11:compactLabel?11.5:12.5} fontWeight="700">{s}</text>
+            {central&&<text {...label} x={bx} y={by+9} fontSize="8.5" fontWeight="600" fill={c.subtle}>{'PF'+t}</text>}
             {block&&<title>{s+' · Out of Service: '+affected.map(track=>'Track '+track).join(' and ')}</title>}
           </g>;
         })}

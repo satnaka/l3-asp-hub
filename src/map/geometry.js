@@ -49,11 +49,11 @@ for(const station of ['3F1','3J1','3K1'])stationAnchors.set(station+'-2',station
 export const displayStationX=(station,track)=>stationAnchors.get(station+'-'+track)??stationX(station,track);
 export const stationLabelX=displayStationX;
 
-// User-confirmed central stations use one shared badge between the rails.
-// Track-specific station coordinates and outage screening remain independent.
-export const isCentralStation=station=>station==='3H1'||station==='3J2';
+// Each central station has two independently selectable platform badges.
+// D1's badge offset clears the pocket arms without moving infrastructure.
+export const isCentralStation=station=>['3D1','3H1','3J2'].includes(station);
 export const stationBadges=station=>isCentralStation(station)
-  ?[{tracks:[2,1],x:stationLabelX(station,2),y:(railY(2)+railY(1))/2}]
+  ?[2,1].map(track=>({tracks:[track],central:true,x:stationLabelX(station,track),offsetX:station==='3D1'?26:0,y:track===2?130:166}))
   :[2,1].map(track=>({tracks:[track],x:stationLabelX(station,track),y:track===2?45:249}));
 
 // Add space beside the aligned stations without changing infrastructure order.
@@ -224,7 +224,7 @@ export function buildScene(scenario={},result={},view='compact',availableWidth,f
   for(const station of stations)for(const badge of stationBadges(station)){
     const affected=badge.tracks.filter(track=>outages.has(station+'-'+track));
     if(affected.length)alerts.push({kind:'platform',station,track:badge.tracks.length===1?badge.tracks[0]:null,
-      x:axis.x(badge.x),y:badge.y});
+      x:axis.x(badge.x)+(badge.offsetX||0),y:badge.y});
   }
   for(const p of pts)if((scenario.failedPoints||[]).includes(p.id))alerts.push({kind:'point',id:p.id,x:axis.x(p.x),y:railY(p.track)});
   return {...axis,points:pts,stations,routes,areas,areaPreview,serviceGap,scenario,view,alerts,outages,cycleSeconds:view==='full'?32:20};

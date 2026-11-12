@@ -40,6 +40,7 @@ main.artboard-slot { width:100%; padding:0; margin:0; max-width:none; position:r
 .alt-preview button { display:flex; align-items:center; gap:6px; color:var(--primary) }
 .reference-page { width:100%; max-width:1250px; padding:24px clamp(12px,2.5vw,40px) 40px;margin:0 auto }
 .reference-page .page-kicker i { background:var(--primary) }
+.reference-page .reference-back { height:32px; padding-inline:8px; margin:0 0 18px -8px; gap:6px; color:var(--primary); font-size:12px; }
 .studio-dialog.wide:has(.results-grid) { width:min(880px,96vw) }
 .studio-dialog .dialog-head { flex-shrink:0 }
 .studio-dialog .results-grid { overflow:auto; min-height:0; margin:0; padding:0 4px 12px; gap:2px }

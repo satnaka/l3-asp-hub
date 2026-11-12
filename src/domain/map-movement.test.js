@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { evaluate, PLANS, POINTS } from './engine.js';
-import { AREAS, STATIONS, stationX } from './network.js';
+import { AREAS, STATIONS, stationX, pointById } from './network.js';
 import { loops } from './routes.js';
 import { Gif } from '../map/gif.js';
 import { buildScene, displayStationX, stationBadges, railY, trainPose } from '../map/geometry.js';
@@ -103,20 +103,24 @@ test('only unavailable platforms and failed points receive alert halos on the tw
 });
 
 
-test('central stations share one centered badge and GIF alert while track outages remain independent',()=>{
-  for(const station of ['3H1','3J2'])for(const tracks of [[1],[2],[1,2]]){
+test('central stations show two platform badges with independent dashboard and GIF alerts',()=>{
+  for(const station of ['3D1','3H1','3J2'])for(const tracks of [[1],[2],[1,2]]){
     const scenario={blockedTracks:tracks.map(track=>({station,track}))};
     for(const view of ['compact','full']){
       const scene=buildScene(scenario,evaluate(scenario),view,532,true);
       assert.ok(scene.stations.includes(station));
-      const [badge,...extra]=stationBadges(station);
-      assert.equal(extra.length,0);
-      assert.equal(badge.y,(railY(1)+railY(2))/2);
-      assert.deepEqual(badge.tracks,[2,1]);
+      const badges=stationBadges(station);
+      assert.equal(badges.length,2);
+      assert.deepEqual(badges.map(b=>b.tracks),[[2],[1]]);
+      assert.ok(badges[0].y<badges[1].y);
+      for(const badge of badges){
+        assert.ok(badge.y-13>railY(2)&&badge.y+13<railY(1));
+        assert.ok(badge.central);
+      }
+      if(station==='3D1')assert.ok(scene.x(badges[0].x)+badges[0].offsetX-21>scene.x(pointById.P08.x));
       assert.deepEqual([1,2].filter(track=>scene.outages.has(station+'-'+track)),tracks);
-      assert.deepEqual(scene.alerts.filter(a=>a.station===station),[
-        {kind:'platform',station,track:null,x:scene.x(badge.x),y:badge.y},
-      ]);
+      assert.deepEqual(scene.alerts.filter(a=>a.station===station),badges.filter(b=>tracks.includes(b.tracks[0])).map(b=>
+        ({kind:'platform',station,track:b.tracks[0],x:scene.x(b.x)+b.offsetX,y:b.y})));
     }
   }
   assert.deepEqual(stationBadges('3J1').map(b=>b.y),[45,249]);
@@ -153,7 +157,8 @@ test('platform display anchors preserve pocket coincidence and the requested sta
   for(const mode of ['compact','full']){
     const scene=buildScene(check,evaluate(check),mode,532,true);
     for(const [track,id] of [[1,'P07'],[2,'P08']]){
-      assert.equal(scene.alerts.find(a=>a.station==='3D1'&&a.track===track).x,scene.alerts.find(a=>a.id===id).x);
+      assert.equal(scene.x(displayStationX('3D1',track)),scene.alerts.find(a=>a.id===id).x);
+      assert.equal(scene.alerts.find(a=>a.station==='3D1'&&a.track===track).x,scene.x(displayStationX('3D1',track))+26);
     }
     assert.deepEqual(scene.alerts.find(a=>a.id==='P09'),{kind:'point',id:'P09',x:scene.x(545),y:railY(0)});
   }
