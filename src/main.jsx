@@ -2,7 +2,7 @@ import React,{useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {MotionConfig} from 'motion/react';
 import {EASE_OUT} from './components/beui/lib/ease';
-import {Activity,Home,Bookmark,BookOpen,CircleDot,Layers3,MonitorPlay,Route,Save,ShieldCheck,SlidersHorizontal,Trash2} from 'lucide-react';
+import {Activity,ArrowLeft,Bookmark,BookOpen,CircleDot,Layers3,MonitorPlay,Route,Save,ShieldCheck,SlidersHorizontal,Trash2} from 'lucide-react';
 import {ActionButton,ScenarioMetrics,TipProvider} from './components/ProUI';
 import {StudioHeader} from './components/StudioHeader';
 import {LoginPanel,AccountPanel} from './components/AccountAccess';
@@ -337,7 +337,7 @@ function Shell(){
            independentPreview={alt} previewOffer={previewOffer} onPreview={previewMission} onReturn={()=>setPreview(null)}/>
        </main>
      </StudioPanels>
-   </>:<main className="reference-page" id="content" tabIndex={-1}><ActionButton variant="ghost" size="icon" className="reference-back" aria-label="Home" onClick={()=>go('simulator')}><Home size={17} aria-hidden/></ActionButton>{page==='saved'?<ScenarioManager readOnly={readOnly} items={saved} loading={library.loading} error={library.error} busy={saving} onRefresh={library.refresh} localCount={localPending.length} onImportLocal={importLocalScenarios} importing={importing} activeId={activeSaved?.id} dirty={dirty} onCreate={fresh} onLoad={loadSaved} onEdit={entry=>loadSaved(entry,true)} canEdit={!!auth.user} onRename={renameScenario} onDuplicate={duplicateScenario} onDelete={entry=>requestDelete('saved',entry)} onPlans={()=>go('plans')} onContinue={()=>go('simulator')}/>:<Catalog key={page+'-'+catalog.key} page={page} initialQuery={catalog.q} openDetail={catalog.detail} loadPlan={loadPlan} addArea={addArea}/>}</main>}
+   </>:<main className="reference-page" id="content" tabIndex={-1}><ActionButton variant="ghost" size="icon" className="reference-back" aria-label="Back to Simulator" onClick={()=>go('simulator')}><ArrowLeft size={17} aria-hidden/></ActionButton>{page==='saved'?<ScenarioManager readOnly={readOnly} items={saved} loading={library.loading} error={library.error} busy={saving} onRefresh={library.refresh} localCount={localPending.length} onImportLocal={importLocalScenarios} importing={importing} activeId={activeSaved?.id} dirty={dirty} onCreate={fresh} onLoad={loadSaved} onEdit={entry=>loadSaved(entry,true)} canEdit={!!auth.user} onRename={renameScenario} onDuplicate={duplicateScenario} onDelete={entry=>requestDelete('saved',entry)} onPlans={()=>go('plans')} onContinue={()=>go('simulator')}/>:<Catalog key={page+'-'+catalog.key} page={page} initialQuery={catalog.q} openDetail={catalog.detail} loadPlan={loadPlan} addArea={addArea}/>}</main>}
  </div>
  {modal==='assessment'&&<Dialog title="Service assessment" eyebrow={scenarioName} close={()=>setModal(null)} wide><ResultPanel result={result} onPreview={previewMission} edit={beginEdit} openPlan={openPlan} compareD1={()=>loadPlan(8)}/></Dialog>}
  {drawer&&!readOnly&&!saving&&!importing&&<Controls scenario={scenario} update={set} initial={drawer} close={()=>setDrawer(null)}/>}
