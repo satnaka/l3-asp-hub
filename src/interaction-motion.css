@@ -1,0 +1,10 @@
+/* Keep form feedback in the same visual rhythm as the beUI React controls.
+   No geometry or canvas properties are transitioned. */
+:where(.studio-workspace, .studio-dialog, .account-access-panel, .si-shuttle-panel) :is(input:not([type="range"]), select, textarea) {
+  transition: border-color 160ms ease-out, background-color 160ms ease-out, box-shadow 160ms ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+  :where(.studio-workspace, .studio-dialog, .account-access-panel, .si-shuttle-panel) :is(input, select, textarea) {
+    transition: none;
+  }
+}

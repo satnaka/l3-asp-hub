@@ -1,4 +1,6 @@
 import { useMemo, useState } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
+import { EASE_OUT } from '../components/beui/lib/ease';
 import { ArrowLeft, ArrowUpRight, BookOpen, Check, Clock3, Cloud, CloudOff, Copy, FilePenLine, FolderOpen, LoaderCircle, Pencil, Plus, RefreshCw, Search, ShieldCheck, TrainFront, Trash2, UploadCloud } from 'lucide-react';
 import { ActionButton, ScenarioMetrics, SearchInput } from '../components/ProUI';
 import { formatScenarioTime } from '../domain/scenarioLibrary.js';
@@ -36,6 +38,8 @@ function RecordTime({ value }) {
 
 export function ScenarioManager({ items, activeId, dirty, readOnly=false, onCreate, onLoad, onEdit, canEdit=false, onRename, onDuplicate, onDelete, onPlans, onContinue,
   loading=false, error='', busy=false, onRefresh, localCount=0, onImportLocal, importing=false }) {
+  const reduceMotion = useReducedMotion();
+  const entryMotion = { initial: reduceMotion ? false : { opacity: 0 }, animate: { opacity: 1 }, transition: { duration: reduceMotion ? 0 : .16, ease: EASE_OUT } };
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState('edited');
   const active = items.find(item => item.id === activeId);
@@ -73,20 +77,20 @@ export function ScenarioManager({ items, activeId, dirty, readOnly=false, onCrea
       <ActionButton variant="ghost" size="sm" onClick={onRefresh} disabled={loading||busy||importing||!onRefresh}><RefreshCw size={13} aria-hidden/>{error?'Retry':'Refresh'}</ActionButton>
     </div>
 
-    {localCount>0&&<section className="scenario-manager-import" aria-label="Local Scenarios">
+    {localCount>0&&<motion.section {...entryMotion} className="scenario-manager-import" aria-label="Local Scenarios">
       <UploadCloud size={20} aria-hidden/>
       <div><h2>Local Scenarios</h2><p>{localCount} {localCount===1?'scenario is':'scenarios are'} saved only on this browser. Publish copies to make them available to everyone.</p></div>
       <ActionButton variant="outline" onClick={onImportLocal} disabled={loading||busy||importing||!!error||!onImportLocal}>
         {importing?<LoaderCircle className="scenario-sync-spinner" size={14} aria-hidden/>:<UploadCloud size={14} aria-hidden/>}
         {importing?'Publishing…':'Publish Local Scenarios'}
       </ActionButton>
-    </section>}
+    </motion.section>}
 
-    {(active || dirty) && <section className="scenario-manager-editing" aria-label="Current Scenario">
+    {(active || dirty) && <motion.section {...entryMotion} className="scenario-manager-editing" aria-label="Current Scenario">
       <div className="scenario-manager-editing-icon"><FilePenLine size={18} aria-hidden /></div>
       <div><strong>{active?.name || 'New Scenario'}</strong><p>{dirty ? 'Unsaved changes in the simulator.' : 'Open in the simulator. All changes saved.'}</p></div>
       <ActionButton variant="outline" onClick={onContinue}><ArrowLeft size={14} aria-hidden />{readOnly?'View Diagram':'Continue Editing'}</ActionButton>
-    </section>}
+    </motion.section>}
 
     {items.length > 0 && <ScenarioMetrics title="Library Overview" className="scenario-manager-metrics" metrics={[
       { id: 'saved', label: 'Saved Scenarios', value: items.length },
@@ -103,10 +107,10 @@ export function ScenarioManager({ items, activeId, dirty, readOnly=false, onCrea
       {visible.length ? <ul className="scenario-manager-list">
         {visible.map(entry => {
           const editing = activeId === entry.id;
-          return <li key={entry.id}>
+          return <motion.li key={entry.id} {...entryMotion}>
             <article className="scenario-manager-record" data-editing={editing || undefined} aria-label={entry.name}>
               <div className="scenario-manager-record-content">
-                <div className="scenario-manager-record-title"><h2>{entry.name}</h2>{editing && <span className={'scenario-manager-status' + (dirty ? ' is-dirty' : '')}>{dirty ? <Pencil size={11} aria-hidden /> : <Check size={11} aria-hidden />}{dirty ? 'Unsaved Changes' : readOnly?'Viewing':'Editing'}</span>}</div>
+                <div className="scenario-manager-record-title"><h2>{entry.name}</h2>{editing && <motion.span {...entryMotion} className={'scenario-manager-status' + (dirty ? ' is-dirty' : '')}>{dirty ? <Pencil size={11} aria-hidden /> : <Check size={11} aria-hidden />}{dirty ? 'Unsaved Changes' : readOnly?'Viewing':'Editing'}</motion.span>}</div>
                 {entry.description && <p className="scenario-manager-description">{entry.description}</p>}
                 <ScenarioSummary scenario={entry.scenario} />
               </div>
@@ -122,18 +126,18 @@ export function ScenarioManager({ items, activeId, dirty, readOnly=false, onCrea
                 <ActionButton variant="ghost" size="icon" className="scenario-manager-delete" aria-label={'Delete ' + entry.name} disabled={loading||busy||importing||!!error} onClick={() => onDelete(entry)}><Trash2 size={15} aria-hidden /></ActionButton>
               </div>
             </article>
-          </li>;
+          </motion.li>;
         })}
-      </ul> : loading||error?<div className="scenario-manager-empty">
+      </ul> : loading||error?<motion.div key={loading?'loading':'error'} {...entryMotion} className="scenario-manager-empty">
         <span>{loading?<LoaderCircle className="scenario-sync-spinner" size={26} aria-hidden/>:<CloudOff size={28} aria-hidden/>}</span>
         <h2>{loading?'Loading Shared Scenarios':'Shared Library Unavailable'}</h2>
         <p>{loading?'Retrieving the scenarios saved by your team.':'Your working diagram is preserved. Retry the connection to load shared scenarios.'}</p>
-      </div>:<div className="scenario-manager-empty">
+      </motion.div>:<motion.div key="empty" {...entryMotion} className="scenario-manager-empty">
         <span>{items.length ? <Search size={26} aria-hidden /> : <FolderOpen size={28} aria-hidden />}</span>
         <h2>{items.length ? 'No Matching Scenarios' : 'Your Shared Scenario Library'}</h2>
         <p>{items.length ? 'Try another name, point, station, or mission ID.' : 'Start with New Scenario or an editable copy from the ASP Plan Library. Saved scenarios appear here for everyone using the dashboard.'}</p>
         {items.length ? <ActionButton variant="outline" onClick={() => setQuery('')}>Clear Search</ActionButton> : <ActionButton className="scenario-manager-primary" onClick={onCreate}><Plus size={15} aria-hidden />Create Your First Scenario</ActionButton>}
-      </div>}
+      </motion.div>}
     </section>
   </div>;
 }

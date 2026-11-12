@@ -179,7 +179,7 @@
 }
 .si-tab .si-condition-icon { width: 13px; height: 13px; color:var(--si-tone); }
 .si-fault-node { fill: var(--card); }
-.si-choice .si-choice-check { position: absolute; right: 3px; top: 3px; color: var(--si-tone); }
+.si-choice .si-choice-check { position: absolute; display:inline-flex; pointer-events:none; right: 3px; top: 3px; color: var(--si-tone); }
 .scenario-inspector .si-choice[aria-pressed=true] {
   border-color: var(--si-tone);
   background-color: color-mix(in srgb,var(--si-tone) 24%,var(--control-surface));

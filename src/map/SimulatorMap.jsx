@@ -1,4 +1,6 @@
 import React, { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { EASE_OUT } from '../components/beui/lib/ease';
 import { ChevronDown, Download, ArrowLeftRight, Expand, Focus, LoaderCircle, LockKeyhole, Minimize2, Minus, Pause, Pencil, Play, Plus, Save } from 'lucide-react';
 import { ActionButton, Tip } from '../components/ProUI';
 import { useNotifications } from '../components/NotificationIsland';
@@ -53,6 +55,7 @@ function Playback({scene,colors,playing,speed,slider,clock,resetKey}) {
 
 export function SimulatorMap({scenario,scenarioKey,timerSession,result,onPointClick,onPoint,onStationClick,theme='light',view:outerView,onViewChange,scenarioName,
   independentPreview,previewOffer,onPreview,onReturn,missionGlance,areaPreview,onEditScenario,onSaveScenario,scenarioSaved=false,readOnly=false,viewMode=readOnly,showEditAction=true}) {
+  const reduceMotion=useReducedMotion();
   const [localView,setView]=useState('compact'),view=outerView||localView;
   const [playing,setPlaying]=useState(()=>!window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const [speed,setSpeed]=useState(1),[zoom,setZoom]=useState(1);
@@ -207,7 +210,7 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,result,onPointCl
         <div className="l3-stage-controls">
           <div className="l3-playback">
             <ActionButton size="sm" variant="outline" className="l3-play" disabled={!moving} onClick={()=>setPlaying(!playing)} aria-label={playing&&moving?'Pause Animation':'Play Animation'}>{playing&&moving?<Pause size={12} fill="currentColor"/>:<Play size={12} fill="currentColor"/>}{playing&&moving?'Pause':'Play'}</ActionButton>
-            <button type="button" className="l3-speed" disabled={!moving} title="Change Playback Speed" aria-label={'Playback speed '+speed+' times. Change speed'} onClick={()=>setSpeed(speed===1?2:speed===2?.5:1)}>{speed}×</button>
+            <ActionButton variant="plain" type="button" className="l3-speed" disabled={!moving} title="Change Playback Speed" aria-label={'Playback speed '+speed+' times. Change speed'} onClick={()=>setSpeed(speed===1?2:speed===2?.5:1)}>{speed}×</ActionButton>
             <input className="l3-scrub" aria-label="Animation Position" disabled={!moving} type="range" min="0" max="1000" defaultValue="0" ref={slider} onInput={e=>{clock.current=Number(e.currentTarget.value)/1000;e.currentTarget.dispatchEvent(new Event('l3-scrub'));}}/>
           </div>
           <div className="l3-zoom">
@@ -234,10 +237,12 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,result,onPointCl
         <ActionButton ref={trigger} size="sm" variant="outline" className="l3-download" aria-expanded={menu} aria-controls={id+'-export'} aria-label="Download GIF" title={hasAnimation?'Download the complete animation':'This scenario has no train movement or animated alerts'} disabled={exporting||!hasAnimation} onClick={()=>setMenu(!menu)}>
           {exporting?<LoaderCircle size={14} className="l3-spin"/>:<Download size={14}/>}<span>{exporting?'Exporting…':'Download GIF'}</span><ChevronDown size={12}/>
         </ActionButton>
-        {menu&&<div className="l3-export-menu" id={id+'-export'} aria-label="Download Diagram">
+        <AnimatePresence>{menu&&<motion.div className="l3-export-menu" id={id+'-export'} aria-label="Download Diagram"
+          initial={reduceMotion?false:{opacity:0,y:4}} animate={{opacity:1,y:0}}
+          exit={{opacity:0,y:reduceMotion?0:4,pointerEvents:'none'}} transition={{duration:reduceMotion?0:0.14,ease:EASE_OUT}}>
           <small>Download Looping Animation</small>
-          {['compact','full'].map(v=><button type="button" key={v} onClick={()=>download(v)}><Download size={15}/><span>{v==='full'?'Full-Line GIF':'Compact GIF'}<em>{v==='full'?'Entire mainline':'Selected stations and turnbacks'}</em></span></button>)}
-        </div>}
+          {['compact','full'].map(v=><ActionButton variant="plain" type="button" key={v} onClick={()=>download(v)}><Download size={15}/><span>{v==='full'?'Full-Line GIF':'Compact GIF'}<em>{v==='full'?'Entire mainline':'Selected stations and turnbacks'}</em></span></ActionButton>)}
+        </motion.div>}</AnimatePresence>
       </div>
     </div>
     {statusMessage&&<div className="l3-feedback" aria-live="polite">{statusMessage}</div>}

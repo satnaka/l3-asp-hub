@@ -1,4 +1,5 @@
 import {useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
+import {motion, useReducedMotion} from 'motion/react';
 import {ArrowLeft, Eye, Plus, X} from 'lucide-react';
 import {MISSIONS} from '../domain/catalog';
 import {missionClarifications, missionDescription} from '../domain/missionClarifications';
@@ -6,8 +7,11 @@ import {searchMissions} from '../domain/missionSearch';
 import {STATIONS} from '../domain/network';
 import {ActionButton} from './ProUI';
 import {Checkbox} from './beui/motion/checkbox';
+import {EASE_OUT} from './beui/lib/ease';
 
 export function MissionBrowser({titleId,movements,onAdd,onClose,onPreview,glance,onShowCanvas,replacing=null}) {
+  const reduceMotion=useReducedMotion();
+  const entryMotion={initial:reduceMotion?false:{opacity:0},animate:{opacity:1},transition:{duration:reduceMotion?0:0.14,ease:EASE_OUT}};
   const [query,setQuery]=useState('');
   const [scope,setScope]=useState('start');
   const [from,setFrom]=useState('');
@@ -56,12 +60,12 @@ export function MissionBrowser({titleId,movements,onAdd,onClose,onPreview,glance
         <ActionButton variant="ghost" size="sm" aria-pressed={scope==='anywhere'} onClick={()=>setScope('anywhere')}>Anywhere</ActionButton>
       </div>}
       <small className="si-mission-count" role="status" aria-atomic="true">{matches.length} {matches.length===1?'match':'matches'} · {pending.length} selected{added.size?' · '+added.size+' added':''}</small>
-      {pending.length>0&&<ul className="si-mission-picks" aria-label={replacing?'Replacement Mission':'Missions to Add'}>{pending.map(id=><li key={id}>
+      {pending.length>0&&<ul className="si-mission-picks" aria-label={replacing?'Replacement Mission':'Missions to Add'}>{pending.map(id=><motion.li key={id} {...entryMotion}>
         <ActionButton variant="outline" size="sm" aria-label={'Remove DID '+id+' from selection'} onClick={()=>setSelected(ids=>ids.filter(value=>value!==id))}>DID {id}<X size={11}/></ActionButton>
-      </li>)}</ul>}
+      </motion.li>)}</ul>}
     </div>
     <div ref={results} id={titleId+'-results'} className="si-mission-results" role="group" aria-label="Mission Search Results">
-      {matches.map(item=><div key={item.id} className="si-mission-option" data-preview={glance?.spec?.mission===item.id||undefined}
+      {matches.map(item=><motion.div key={item.id} {...entryMotion} className="si-mission-option" data-preview={glance?.spec?.mission===item.id||undefined}
         onMouseEnter={()=>onPreview(item.id)} onFocus={()=>onPreview(item.id)}>
         <Checkbox checked={pending.includes(item.id)||added.has(item.id)} disabled={added.has(item.id)}
           aria-label={'DID '+item.id} label={'DID '+item.id+(added.has(item.id)?' · Added':'')}
@@ -69,7 +73,7 @@ export function MissionBrowser({titleId,movements,onAdd,onClose,onPreview,glance
         <div className="si-mission-row-meta"><small>{item.type} · Workbook Row {item.row}</small>
           <ActionButton variant="ghost" size="icon" aria-label={'Preview DID '+item.id} onClick={()=>onPreview(item.id)}><Eye size={13}/></ActionButton>
         </div>
-      </div>)}
+      </motion.div>)}
       {!matches.length&&<p className="si-mission-empty">{from||to?'No missions match these stations and search. Change a station or clear the search.':station&&scope==='start'?'No missions start here. Try Anywhere or another station.':'No matching missions. Try another DID or station.'}</p>}
     </div>
     {record&&<div className="si-mission-glance-info" aria-live="polite">

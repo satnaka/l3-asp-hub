@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Check, CircleAlert, Download } from 'lucide-react';
+import { ActionButton } from './ProUI';
 import './NotificationIsland.css';
 
 const Notifications = createContext(null);
@@ -51,7 +52,7 @@ export function NotificationProvider({children}) {
           {job && <>
             <span className="notification-percent" role="progressbar" aria-label="GIF export progress"
               aria-valuemin={0} aria-valuemax={100} aria-valuenow={job.percent}>{job.percent}%</span>
-            <button type="button" className="notification-cancel" onClick={() => job.controller.abort()}>Cancel</button>
+            <ActionButton variant="plain" type="button" className="notification-cancel" onClick={() => job.controller.abort()}>Cancel</ActionButton>
           </>}
         </motion.div>}
       </AnimatePresence>

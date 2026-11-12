@@ -1,10 +1,12 @@
 import { useState } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
 import { BookOpen, Check, Cloud, CloudOff, Copy, FilePlus2, LoaderCircle, RotateCcw, Trash2 } from 'lucide-react';
 import { PRESETS } from '../domain/engine';
 import { formatScenarioTime } from '../domain/scenarioLibrary';
 import { titleCase } from '../titleCase.js';
 import { ActionButton } from './ProUI';
 import { SharedLayoutBg } from './beui/motion/shared-layout-bg';
+import { EASE_OUT } from './beui/lib/ease';
 import './SceneLibrary.css';
 
 const categories = ['All', 'Failures', 'Protection'];
@@ -66,6 +68,8 @@ function TerminalThumbnail({ scenario }) {
 export function SceneLibrary({ presets=PRESETS, activeId, activeSaved, draftTitle='New Scenario', sourcePlan, dirty, savedCount=0, onSelect, onNew, onSaveCopy, onManage, onPlans,
   onDeletePreset, hiddenPresetCount=0, onRestorePresets, libraryLoading=false, libraryError='' }) {
   const [category, setCategory] = useState('All');
+  const reduceMotion = useReducedMotion();
+  const fade = { duration: reduceMotion ? 0 : 0.16, ease: EASE_OUT };
   const entries = presets.map(entry=>({...entry,kind:'preset'}));
   const visible = entries.filter(entry => matchesCategory(entry, category));
 
@@ -104,18 +108,21 @@ export function SceneLibrary({ presets=PRESETS, activeId, activeSaved, draftTitl
         ))}
       </div>
       <div className="scene-library-scroll">
-        <SharedLayoutBg as="ul" inset={0} className="scene-library-list" aria-label={category + ' Scenarios'}
+        <SharedLayoutBg key={category} as="ul" inset={0} className="scene-library-list" aria-label={category + ' Scenarios'}
           pillClassName="scene-library-hover">
-          {visible.map(entry => {
+          {visible.map((entry, index) => {
             const selected = entry.id === activeId;
             const { title, description } = details[entry.id] || { title: entry.label };
             return (
-              <li key={entry.kind+'-'+entry.id} data-scenario-id={entry.id} data-scenario-kind={entry.kind}>
+              <motion.li key={entry.kind+'-'+entry.id} data-scenario-id={entry.id} data-scenario-kind={entry.kind}
+                initial={reduceMotion ? false : { opacity: 0.6 }} animate={{ opacity: 1 }}
+                transition={{ ...fade, delay: reduceMotion ? 0 : Math.min(index * 0.015, 0.075) }}>
                 <ActionButton variant="ghost" className="scene-library-card" aria-pressed={selected}
                   aria-label={'Load ' + titleCase(entry.label)} onClick={() => onSelect(entry.id)}>
                   <TerminalThumbnail scenario={entry.scenario} />
                   <span className="scene-library-copy">
-                    <span className="scene-library-title">{titleCase(title)}{selected && <Check size={12} aria-hidden />}</span>
+                    <span className="scene-library-title">{titleCase(title)}<motion.span className="scene-library-selected-icon" aria-hidden="true"
+                      initial={false} animate={{ opacity: selected ? 1 : 0 }} transition={fade}><Check size={12}/></motion.span></span>
                     {description && <span className="scene-library-description">{description}</span>}
                   </span>
                 </ActionButton>
@@ -123,7 +130,7 @@ export function SceneLibrary({ presets=PRESETS, activeId, activeSaved, draftTitl
                   aria-label={'Delete '+titleCase(entry.label)} onClick={()=>onDeletePreset(entry)}>
                   <Trash2 size={13} aria-hidden/>
                 </ActionButton>
-              </li>
+              </motion.li>
             );
           })}
         </SharedLayoutBg>

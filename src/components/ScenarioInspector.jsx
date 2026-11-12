@@ -1,9 +1,11 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
 import { Check, ChevronLeft, ChevronRight, GitBranch, TrainTrack, Shield, Zap } from 'lucide-react';
 import { titleCase } from '../titleCase.js';
 import { ActionButton, Tip } from './ProUI';
 import { MovementControls } from './MovementControls';
 import { MissionBrowser } from './MissionBrowser';
+import { EASE_OUT } from './beui/lib/ease';
 import { AREAS, POINTS, STATIONS, stationX } from '../domain/network';
 import { getEditableTrackBlocks, toggleTrackBlock } from '../domain/engine.js';
 import './ScenarioInspector.css';
@@ -89,6 +91,8 @@ export function ScenarioInspector({ scenario, update, resultTitle, onShowCanvas,
   movements = [], onAddMovement, onAddMovements, onRemoveMovement, onUpdateMovement, includeSuggested, onIncludeSuggestedChange,
   missionGlance, onPreviewMission, readOnly = false, requestedTab, panelCollapsed = false }) {
   const [missionOpen,setMissionOpen]=useState(false);
+  const reduceMotion = useReducedMotion();
+  const fade = { duration: reduceMotion ? 0 : 0.16, ease: EASE_OUT };
   const [missionReplacement,setMissionReplacement]=useState(null);
   if(readOnly&&missionOpen){setMissionOpen(false);setMissionReplacement(null);}
   const showMissions=missionOpen&&!readOnly;
@@ -194,14 +198,15 @@ export function ScenarioInspector({ scenario, update, resultTitle, onShowCanvas,
               onKeyDown={event => keyTab(event, index)} onClick={() => changeTab(index)}>
               <ConditionIcon group={group}/>
               <span className="si-tab-label">{group.label}
-                {selectedFor(group.key).length > 0 && <span className="si-tab-dot" aria-hidden="true"/>}
+                <motion.span className="si-tab-dot" aria-hidden="true" initial={false}
+                  animate={{ opacity: selectedFor(group.key).length > 0 ? 1 : 0 }} transition={fade}/>
               </span>
             </ActionButton>
           ))}
         </div>
       </header>
-      <div id={baseId + '-panel'} role="tabpanel" aria-labelledby={baseId + '-tab-' + tabKey}
-        className="si-scroll">
+      <motion.div key={tabKey} id={baseId + '-panel'} role="tabpanel" aria-labelledby={baseId + '-tab-' + tabKey}
+        className="si-scroll" initial={reduceMotion ? false : { opacity: 0.6 }} animate={{ opacity: 1 }} transition={fade}>
         <div className="si-intro">
           <div className="si-intro-line"><h3>{tab.heading}</h3><span className="si-count" aria-live="polite">{selected.length} active</span></div>
           <p>{tab.description}</p>
@@ -215,7 +220,8 @@ export function ScenarioInspector({ scenario, update, resultTitle, onShowCanvas,
           ))}
         </div>
         <div className="si-choice-space" ref={space} data-condition={tabKey}>
-          {items.length ? <div className="si-cards" role="group" aria-label={tab.heading}>
+          {items.length ? <motion.div key={filter + ':' + currentPage} className="si-cards" role="group" aria-label={tab.heading}
+            initial={reduceMotion ? false : { opacity: 0.6 }} animate={{ opacity: 1 }} transition={fade}>
             {tracks ? items.map(({ station, cards }) => (
               <div className="si-track-pair" key={station} role="group" aria-label={station}>
                 <span className="si-station-code">{station}</span>
@@ -234,14 +240,17 @@ export function ScenarioInspector({ scenario, update, resultTitle, onShowCanvas,
                   onBlur={clearPreview}>
                   <span className="si-choice-title"><ConditionIcon group={tab} point={card.point}/>{card.title}</span>
                   <span className="si-choice-caption">{card.caption}</span>
-                  {selectedIds.has(card.id) && <Check className="si-choice-check" size={9} strokeWidth={3} aria-hidden="true"/>}
+                  <motion.span className="si-choice-check" aria-hidden="true" initial={false}
+                    animate={{ opacity: selectedIds.has(card.id) ? 1 : 0 }} transition={fade}>
+                    <Check size={9} strokeWidth={3}/>
+                  </motion.span>
                 </ActionButton>
               </Tip>
             ))}
-          </div> : <div className="si-empty">
+          </motion.div> : <motion.div className="si-empty" initial={reduceMotion ? false : { opacity: 0.6 }} animate={{ opacity: 1 }} transition={fade}>
             <p>No {tab.label.toLowerCase()} selected.</p>
             <ActionButton variant="ghost" size="sm" className="si-show-all" onClick={() => changeFilter('All')}>Show All {tab.label}</ActionButton>
-          </div>}
+          </motion.div>}
           {pageCount > 1 && <nav className="si-pager" aria-label={tab.label + ' pages'}>
             <ActionButton variant="ghost" size="icon" aria-label="Previous choices" disabled={currentPage === 0}
               onClick={() => setPage(currentPage - 1)}><ChevronLeft size={15}/></ActionButton>
@@ -250,7 +259,7 @@ export function ScenarioInspector({ scenario, update, resultTitle, onShowCanvas,
               onClick={() => setPage(currentPage + 1)}><ChevronRight size={15}/></ActionButton>
           </nav>}
         </div>
-      </div>
+      </motion.div>
       <MovementControls movements={movements} onAddMovements={onAddMovements} onRemoveMovement={onRemoveMovement} onUpdateMovement={onUpdateMovement}
         readOnly={readOnly||panelCollapsed} onBrowseMissions={item=>{if(!readOnly){setMissionReplacement(item || null);setMissionOpen(true);}}}
         includeSuggested={includeSuggested} onIncludeSuggestedChange={onIncludeSuggestedChange} onShowCanvas={onShowCanvas}/>

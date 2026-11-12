@@ -1,10 +1,13 @@
 import { useCallback, useRef, useState } from 'react';
+import { motion, useReducedMotion } from 'motion/react';
 import { ArrowLeftRight, ChevronRight, Pencil, Route, X } from 'lucide-react';
 import { Dialog } from '../Dialog';
 import { STATIONS } from '../domain/network';
 import { shuttleSelections } from '../domain/manualMovements';
 import { ActionButton } from './ProUI';
 import { ShuttlePanel } from './ShuttlePanel';
+import { Checkbox } from './beui/motion/checkbox';
+import { EASE_OUT } from './beui/lib/ease';
 
 function ShuttleForm({onAdd, onCancel, initial}) {
   const [from, setFrom] = useState(initial?.from || '');
@@ -46,6 +49,7 @@ function ShuttleForm({onAdd, onCancel, initial}) {
 }
 
 export function MovementControls({movements, onAddMovements, onRemoveMovement, onUpdateMovement, includeSuggested, onIncludeSuggestedChange, onShowCanvas, onBrowseMissions, readOnly = false}) {
+  const reduceMotion = useReducedMotion();
   const [mode, setMode] = useState(null);
   const [editing, setEditing] = useState(null);
   // Entering view mode closes this editor rather than reviving it on the next Edit.
@@ -93,17 +97,18 @@ export function MovementControls({movements, onAddMovements, onRemoveMovement, o
       <ActionButton ref={shuttleTrigger} variant="outline" size="sm" disabled={readOnly} aria-haspopup="dialog" aria-expanded={mode==='shuttle'&&!readOnly} onClick={openShuttle}><ArrowLeftRight size={14} aria-hidden/>Add Shuttle Train</ActionButton>
       <ActionButton variant="outline" size="sm" data-open-missions disabled={readOnly} onClick={() => {if(!readOnly)onBrowseMissions();}}><Route size={14} aria-hidden/>Mission ID</ActionButton>
     </div>
-    {movements.some(item=>!item.suggested) && <label className="si-include">
-      <input type="checkbox" checked={includeSuggested} disabled={readOnly} onChange={event => {if(!readOnly)onIncludeSuggestedChange(event.target.checked);}}/>
-      Include Suggested Trains
-    </label>}
+    {movements.some(item=>!item.suggested) && <Checkbox className="si-include [&>button]:size-3.5 [&>span>span]:text-[11px] [&>span>span]:leading-4"
+      checked={includeSuggested} disabled={readOnly} label="Include Suggested Trains"
+      onCheckedChange={checked => {if(!readOnly)onIncludeSuggestedChange(checked);}}/>}
     <ShuttlePanel open={mode==='shuttle'&&!readOnly} triggerRef={shuttleTrigger} onClose={close} title={editing?'Edit Shuttle Train':'Add Shuttle Train'}>
       <ShuttleForm key={editing?.key || 'new'} initial={editing?.spec} onAdd={add} onCancel={close}/>
     </ShuttlePanel>
     {mode === 'selected' && <Dialog title="Train Movements" eyebrow="Movement Preview" close={close}>
       <div className="dialog-body si-movement-list">
         <p>Each movement is previewed individually. Shared-track clearance requires separate review.</p>
-        {movements.length ? <ul>{movements.map(item => <li key={item.key}>
+        {movements.length ? <ul>{movements.map(item => <motion.li key={item.key}
+          initial={reduceMotion ? false : {opacity:0}} animate={{opacity:1}}
+          transition={{duration:reduceMotion ? 0 : 0.14,ease:EASE_OUT}}>
           <div><strong>{item.title}</strong><p>{item.service ? 'Shown on the diagram' : item.reason}</p></div>
           <div className="si-movement-item-actions">
             <ActionButton variant="ghost" size="icon" className="icon-btn" aria-label={'Edit ' + item.title}
@@ -111,7 +116,7 @@ export function MovementControls({movements, onAddMovements, onRemoveMovement, o
             <ActionButton variant="ghost" size="icon" className="icon-btn" aria-label={'Remove ' + item.title}
               disabled={readOnly} onClick={() => {if(!readOnly)onRemoveMovement(item.key);}}><X size={15} aria-hidden/></ActionButton>
           </div>
-        </li>)}</ul> : <p>No movements selected.</p>}
+        </motion.li>)}</ul> : <p>No movements selected.</p>}
         <div className="form-actions"><ActionButton onClick={close}>Done</ActionButton></div>
       </div>
     </Dialog>}

@@ -1,5 +1,7 @@
 import React,{useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
+import {MotionConfig} from 'motion/react';
+import {EASE_OUT} from './components/beui/lib/ease';
 import {Activity,Home,Bookmark,BookOpen,CircleDot,Layers3,MonitorPlay,Route,Save,ShieldCheck,SlidersHorizontal,Trash2} from 'lucide-react';
 import {ActionButton,ScenarioMetrics,TipProvider} from './components/ProUI';
 import {StudioHeader} from './components/StudioHeader';
@@ -29,6 +31,7 @@ import {titleCase} from './titleCase';
 import './studio.css';
 import './workspace.css';
 import './beui-theme.css';
+import './interaction-motion.css';
 const pages=[['simulator','Service Simulator',Activity],['saved','Shared Scenarios',Bookmark],['plans','ASP Plan Library',BookOpen],['missions','Mission Register',Route],['areas','Protection Areas',ShieldCheck]];
 const read=(k,fallback)=>{try{return JSON.parse(localStorage.getItem('line3-studio:'+k))??fallback;}catch{return fallback;}};
 const write=(k,v)=>{try{localStorage.setItem('line3-studio:'+k,JSON.stringify(v));return true;}catch{return false;}};
@@ -349,4 +352,4 @@ function Shell(){
  </TipProvider>;
 }
 function Guide({n,title,copy}){return <div className="guide"><b>{n}</b><div><h3>{titleCase(title)}</h3><p>{copy}</p></div></div>;}
-createRoot(document.getElementById('root')).render(<NotificationProvider><Shell/></NotificationProvider>);
+createRoot(document.getElementById('root')).render(<MotionConfig reducedMotion="user" transition={{duration:0.16,ease:EASE_OUT}}><NotificationProvider><Shell/></NotificationProvider></MotionConfig>);
