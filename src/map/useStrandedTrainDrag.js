@@ -1,5 +1,5 @@
 import {useCallback, useEffect, useRef} from 'react';
-import {strandedTrainLocationAtX} from './geometry.js';
+import {strandedTrainLocationAtX,strandedTrainPlacement} from './geometry.js';
 
 // Preview the marker in place, then commit once on release. Rebuilding the
 // compact axis on every pointer move would shift the diagram under the cursor.
@@ -9,7 +9,7 @@ export function useStrandedTrainDrag({scene,scroll,readOnly,onMove}) {
   const finish=useCallback((commit=false)=>{
     const current=drag.current;if(!current)return;
     drag.current=null;cancelAnimationFrame(current.frame);
-    current.node.removeAttribute('transform');current.node.removeAttribute('data-dragging');
+    current.node.removeAttribute('transform');current.node.removeAttribute('data-dragging');current.node.removeAttribute('data-drop-invalid');
     if(current.node.hasPointerCapture(current.pointerId))current.node.releasePointerCapture(current.pointerId);
     if(commit&&current.moved&&current.location)move.current?.(current.marker.id,current.location);
   },[]);
@@ -34,6 +34,7 @@ export function useStrandedTrainDrag({scene,scroll,readOnly,onMove}) {
     const segments=current.scene.interstationSegments.filter(segment=>segment.track===current.marker.track);
     const x=Math.max(segments[0].x1,Math.min(segments.at(-1).x2,local.x-current.offset));
     current.location=strandedTrainLocationAtX(current.scene,current.marker,x);
+    current.node.setAttribute('data-drop-invalid',String(!strandedTrainPlacement(current.scene,current.location).allowed));
     current.node.setAttribute('transform','translate('+(x-current.marker.x)+' 0)');
   },[]);
   const onPointerDown=useCallback((event,marker)=>{

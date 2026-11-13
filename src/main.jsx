@@ -15,7 +15,8 @@ import {StudioPanels} from './components/StudioPanels';
 import {STATIONS,POINTS,PLANS,MISSIONS,PRESETS,emptyScenario,evaluate,normalizePlanTrackOverrides,toggleTrackBlock} from './domain/engine';
 import {SimulatorMap} from './map/SimulatorMap';
 import {evaluateMovement,movementKey,normaliseMovements} from './domain/manualMovements';
-import {MAX_STRANDED_TRAINS,normaliseStrandedTrains} from './domain/strandedTrains';
+import {MAX_STRANDED_TRAINS,normaliseStrandedTrains,normaliseTrainId} from './domain/strandedTrains';
+import {buildScene,strandedTrainPlacement} from './map/geometry';
 import {movementPreview} from './map/movementPreview';
 import {managedMovementEntries,editScenarioMovement} from './domain/movementEditing';
 import {useSharedScenarios} from './useSharedScenarios';
@@ -211,6 +212,9 @@ function Shell(){
  function addStrandedTrain(location){
    if(scenario.strandedTrains.length>=MAX_STRANDED_TRAINS){notify('This Scenario Has Reached Its Train Marker Limit.');return;}
    const marker=normaliseStrandedTrains([{...location,id:crypto.randomUUID()}])[0];
+   if(!marker)return;
+   const placement=strandedTrainPlacement(buildScene(scenario,displayed,'full'),marker);
+   if(!placement.allowed){notify(placement.reason);return;}
    if(marker&&set(s=>({...s,strandedTrains:[...s.strandedTrains,marker]})))notify('Stranded Train Added');
  }
  function removeStrandedTrain(id){
@@ -219,9 +223,16 @@ function Shell(){
  function moveStrandedTrain(id,location){
    const previous=scenario.strandedTrains.find(train=>train.id===id);
    if(!previous)return;
-   const next=normaliseStrandedTrains([{...location,id,track:previous.track}])[0];
+   const next=normaliseStrandedTrains([{...previous,...location,id,track:previous.track}])[0];
    if(!next||(next.from===previous.from&&next.to===previous.to&&Math.abs(next.position-previous.position)<1e-9))return;
+   const placement=strandedTrainPlacement(buildScene(scenario,displayed,'full'),next);
+   if(!placement.allowed){notify(placement.reason);return;}
    set(s=>({...s,strandedTrains:s.strandedTrains.map(train=>train.id===id?next:train)}));
+ }
+ function updateStrandedTrainId(id,value){
+   const trainId=normaliseTrainId(value);
+   if(trainId===null)return;
+   if(set(s=>({...s,strandedTrains:normaliseStrandedTrains(s.strandedTrains.map(train=>train.id===id?{...train,trainId}:train))})))notify('Train ID Saved');
  }
  function addArea(kind,id){const k=kind.toLowerCase();if(!set(s=>({...s,[k]:[...new Set([...s[k],id])]})))return;go('simulator');notify(kind+id+' added to scenario');}
  function openPlan(id){go('plans',{detail:PLANS.find(p=>p.id===id)});}
@@ -350,7 +361,7 @@ function Shell(){
      >
        <main className="artboard-slot" id="content" tabIndex={-1} ref={canvasRef}><h1 className="sr-only">Line 3 Service Simulator</h1>
          <SimulatorMap scenarioKey={scenarioKey} timerSession={timerSession} scenario={scenario} result={displayed} missionGlance={missionGlance} areaPreview={areaPreview} scenarioName={displayed.title} onPointClick={togglePoint} onStationClick={toggleStation} theme={theme}
-           onAddStrandedTrain={addStrandedTrain} onRemoveStrandedTrain={removeStrandedTrain} onMoveStrandedTrain={moveStrandedTrain}
+           onAddStrandedTrain={addStrandedTrain} onRemoveStrandedTrain={removeStrandedTrain} onMoveStrandedTrain={moveStrandedTrain} onUpdateStrandedTrainId={updateStrandedTrainId}
            readOnly={readOnly||saving||importing} viewMode={viewMode} showEditAction={!!auth.user} onEditScenario={()=>beginEdit()} onSaveScenario={saveFromDiagram} scenarioSaved={viewMode}
            independentPreview={alt} previewOffer={previewOffer} onPreview={previewMission} onReturn={()=>setPreview(null)}/>
        </main>

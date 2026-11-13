@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {MAX_STRANDED_TRAINS, interstationSegments, isInterstationPair, isStrandedTrain,
-  normaliseStrandedTrains, strandedTrainX} from './strandedTrains.js';
+import {MAX_STRANDED_TRAINS, MAX_TRAIN_ID_LENGTH, interstationSegments, isInterstationPair, isStrandedTrain,
+  normaliseStrandedTrains, normaliseTrainId, strandedTrainX} from './strandedTrains.js';
 import {STATIONS, stationX} from './network.js';
 import {PLANS, PRESETS, evaluate, getEditableTrackBlocks} from './engine.js';
 import {evaluateMovement} from './manualMovements.js';
@@ -54,6 +54,24 @@ test('normalization retains precise positions while rejecting malformed, duplica
   assert.equal(isStrandedTrain(marker({position:1})), true);
 });
 
+test('optional Train IDs retain case and leading zeros, reject invalid text, and omit blank labels', () => {
+  assert.equal(normaliseTrainId('  001Ab-07  '), '001Ab-07');
+  assert.equal(normaliseTrainId('T'.repeat(MAX_TRAIN_ID_LENGTH)), 'T'.repeat(MAX_TRAIN_ID_LENGTH));
+  assert.deepEqual(normaliseStrandedTrains([marker({trainId:'  001Ab-07  '})]), [marker({trainId:'001Ab-07'})]);
+  for (const trainId of [undefined, '', '   ']) {
+    assert.equal(normaliseTrainId(trainId), '');
+    assert.deepEqual(normaliseStrandedTrains([marker({trainId})]), [marker()]);
+    assert.equal(scenarioSnapshot({strandedTrains:[marker({trainId})]}), scenarioSnapshot({strandedTrains:[marker()]}));
+  }
+  for (const trainId of [null, 7, false, {}, [], 'T'.repeat(MAX_TRAIN_ID_LENGTH + 1),
+    '\n001', '001\r', '00\t1', '00\u00001', '00\u007f1', '00\u00851', '00\u20281', '00\u20291']) {
+    assert.equal(normaliseTrainId(trainId), null);
+    assert.equal(isStrandedTrain(marker({trainId})), false);
+    assert.deepEqual(normaliseStrandedTrains([marker({trainId})]), []);
+  }
+  assert.notEqual(scenarioSnapshot({strandedTrains:[marker({trainId:'001Ab'})]}), scenarioSnapshot({strandedTrains:[marker({trainId:'001ab'})]}));
+});
+
 test('saved markers reload independently, count as an edit, and can be removed without affecting other trains', () => {
   const first = marker(), second = marker({id:'train-b',track:2,position:0.8});
   const scenario = {failedPoints:['P06'],strandedTrains:[first,second]};
@@ -73,7 +91,7 @@ test('saved markers reload independently, count as an edit, and can be removed w
 });
 
 test('an adjusted marker keeps its ID and precise position when the working scenario is saved and reloaded', () => {
-  const first = marker(), other = marker({id:'train-b',track:2,position:0.8});
+  const first = marker({trainId:'001Ab'}), other = marker({id:'train-b',track:2,position:0.8});
   const original = {strandedTrains:[first,other]};
   const saved = saveScenarioRecord([], {name:'Adjust Position',scenario:original,now:1000,newId:'adjust'});
   const adjusted = {...first,from:'3A2',to:'3B1',position:0.64375};

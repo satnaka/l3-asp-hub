@@ -102,6 +102,35 @@ test('adjusting a stranded marker preserves its identity and other markers throu
   assert.deepEqual(JSON.parse(history[1].record_json).scenario.strandedTrains,[repositioned,second]);
 });
 
+test('Train IDs can be named, edited and cleared without replacing the marker or changing another train', async t => {
+  const db = context(t);
+  const first = {id:'internal-marker-one',from:'3A1',to:'3A2',track:1,position:0.23};
+  const second = {id:'internal-marker-two',from:'3F1',to:'3F2',track:2,position:0.71,trainId:'0002b'};
+  const original = {...scenario(),strandedTrains:[first,second]};
+  const created = await send(db,'POST','',draft({scenario:original}));
+  assert.equal(created.status,201);
+  const {id} = created.data.entry;
+  const saveLabel = (trainId,revision) => send(db,'PUT','/' + id,{...draft({scenario:{...original,
+    strandedTrains:[{...first,trainId},second]}}),revision});
+  const named = await saveLabel('  0001Ab  ',1);
+  assert.equal(named.status,200);
+  assert.deepEqual(named.data.entry.scenario.strandedTrains,[{...first,trainId:'0001Ab'},second]);
+  const edited = await saveLabel('0001aB',2);
+  assert.equal(edited.status,200);
+  const reloaded = (await send(db,'GET','/' + id,undefined,{anonymous:true})).data.entry;
+  assert.deepEqual(reloaded.scenario.strandedTrains,[{...first,trainId:'0001aB'},second]);
+  assert.equal(reloaded.scenario.strandedTrains[0].id,first.id);
+  assert.equal(reloaded.scenario.strandedTrains[0].position,first.position);
+  const cleared = await saveLabel('   ',3);
+  assert.equal(cleared.status,200);
+  assert.deepEqual(cleared.data.entry.scenario,original);
+  const unchanged = await send(db,'PUT','/' + id,{...draft({scenario:original}),revision:4});
+  assert.deepEqual(unchanged.data.entry,cleared.data.entry);
+  const history = db.sqlite.prepare('SELECT record_json FROM shared_scenario_versions WHERE scenario_id=? ORDER BY revision').all(id);
+  assert.equal(history.length,4);
+  assert.deepEqual(JSON.parse(history[0].record_json).scenario,original);
+});
+
 test('simultaneous saves and deletes compare revisions atomically; only one wins',async t => {
   const db = context(t), created = await send(db,'POST','',draft());
   const {id,revision} = created.data.entry;

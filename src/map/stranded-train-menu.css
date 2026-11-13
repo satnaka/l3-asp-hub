@@ -1,9 +1,25 @@
 .l3-train-context {
-  position:fixed; z-index:250; min-width:196px; padding:6px;
-  color:var(--foreground); background:var(--card); border:1px solid var(--border);
-  border-radius:13px; box-shadow:0 12px 38px #0003; font-family:inherit;
+  position: fixed;
+  z-index: 250;
+  width: 248px;
+  max-width: calc(100vw - 16px);
+  padding: 8px;
+  border: 1px solid var(--border);
+  border-radius: 13px;
+  background: var(--card);
+  color: var(--text);
+  box-shadow: 0 12px 32px #0004;
 }
-.l3-train-context>p { display:flex; justify-content:space-between; gap:18px; margin:0; padding:7px 9px 9px; font-size:11px; color:var(--muted-foreground); }
-.l3-train-context>button { display:flex; justify-content:flex-start; width:100%; gap:9px; height:36px; padding:0 9px; border-radius:8px; font-size:13px; color:var(--primary); }
-.l3-train-context>button:hover,.l3-train-context>button:focus-visible { background:var(--accent-soft); }
-.l3-train-context>button.is-remove { color:#ff405b; }
+.l3-train-context-location { display: flex; justify-content: space-between; gap: 18px; margin: 0; padding: 5px 6px 12px; font-size: 11px; color: var(--muted-foreground); }
+.l3-train-id-field { padding: 0 2px 8px; }
+.l3-train-id-input { height: 36px; border-radius: 8px; }
+.l3-train-context-reason { margin: 0; padding: 2px 6px 9px; font-size: 12px; line-height: 1.5; color: var(--muted-foreground); }
+.l3-train-context button { width: 100%; justify-content: flex-start; gap: 9px; height: 36px; padding: 0 9px; border-radius: 8px; font-size: 13px; color: var(--primary); }
+.l3-train-context button:not(:disabled):hover, .l3-train-context button:focus-visible { background: var(--accent-soft); }
+.l3-train-context button.is-remove { color: #ff405b; }
+.l3-train-context button:disabled { opacity: .45; cursor: not-allowed; }
+.l3-stranded-train[data-drop-invalid="true"], .l3-stranded-train[data-drop-invalid="true"] * { cursor: not-allowed; }
+
+.l3-train-context form { margin: 0; padding: 0; }
+.l3-train-context button { display: flex; align-items: center; justify-content: flex-start !important; text-align: left; }
+.l3-train-context button > svg { width: 16px; height: 16px; flex: 0 0 16px; margin: 0; }

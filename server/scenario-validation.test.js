@@ -12,6 +12,18 @@ test('scenario validation preserves valid stationary markers and leaves old empt
     [marker({position:0}),marker({id:'end',position:1})]);
 });
 
+test('optional Train ID validation trims text and preserves legacy marker shapes when the label is cleared', () => {
+  assert.deepEqual(validateScenario({strandedTrains:[marker({trainId:'  0003aB  '})]}).strandedTrains,
+    [marker({trainId:'0003aB'})]);
+  for (const trainId of ['', '   ', undefined]) {
+    assert.deepEqual(validateScenario({strandedTrains:[marker({trainId})]}), validateScenario({strandedTrains:[marker()]}));
+  }
+  for (const trainId of [null, 3, true, [], {}, 'a'.repeat(25), '\n001', '001\r', '0\t01', '0\u000001', '0\u007f01', '0\u008501', '0\u202801', '0\u202901']) {
+    assert.throws(() => validateScenario({strandedTrains:[marker({trainId})]}), error =>
+      error instanceof ApiError && error.status === 400 && /Train ID/.test(error.message));
+  }
+});
+
 test('scenario validation rejects invalid marker records before persistence', () => {
   const invalid = error => error instanceof ApiError && error.status === 400 && error.code === 'invalid_input';
   for (const strandedTrains of [

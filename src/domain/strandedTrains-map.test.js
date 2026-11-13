@@ -1,15 +1,18 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { evaluate, PLANS } from './engine.js';
-import { STATIONS } from './network.js';
+import { STATIONS, stationX } from './network.js';
 import { interstationSegments, normaliseStrandedTrains } from './strandedTrains.js';
-import { buildScene, displayStationX, railY, strandedTrainLocationAtX } from '../map/geometry.js';
+import { loops, shuttle } from './routes.js';
+import { buildScene, displayStationX, railY, strandedTrainLocationAtX, strandedTrainLocationInSegment, strandedTrainPlacement, strandedTrainOccupiedIntervals } from '../map/geometry.js';
 
 const modes = [
   ['Compact Dashboard', 'compact', 532, true],
   ['Compact GIF', 'compact', undefined, false],
   ['Full-Line GIF', 'full', undefined, false],
 ];
+const positionX=(scene,segment,position)=>scene.x(displayStationX(segment.from,segment.track)+
+  (displayStationX(segment.to,segment.track)-displayStationX(segment.from,segment.track))*position);
 
 test('interstation click intervals follow real adjacent stations on both displayed rails', () => {
   for (const [, view, width, fit] of modes) {
@@ -39,7 +42,7 @@ test('stranded positions stay between their displayed endpoints in dashboard and
       assert.ok(scene.stations.includes(gap.from) && scene.stations.includes(gap.to), name);
       assert.ok(segment.visible, name);
       assert.ok(!scene.breaks.some(x => x > segment.x1 && x < segment.x2), name + ': no omitted section inside marker gap');
-      assert.deepEqual(rendered.pose, { x: segment.x1 + (segment.x2 - segment.x1) * .37, y: railY(track), angle: 0 });
+      assert.deepEqual(rendered.pose, { x: positionX(scene,segment,.37), y: railY(track), angle: 0 });
       assert.deepEqual(scene.alerts, [{ kind: 'stranded-train', id: marker.id, x: rendered.x, y: rendered.y }], name + ': marker-only scenes retain a GIF pulse');
       assert.deepEqual(scene.routes, []);
       assert.equal(scene.outages.size, 0);
@@ -77,7 +80,7 @@ test('dragging a marker resolves adjacent gaps on the same track in either direc
     const marker={id:'drag-test',from:'3F1',to:'3F2',track,position:.5};
     const scene=buildScene({strandedTrains:[marker]},{services:[]},view,width,fit);
     for(const segment of scene.interstationSegments.filter(item=>item.track===track)){
-      const moved=strandedTrainLocationAtX(scene,scene.strandedTrains[0],segment.x1+(segment.x2-segment.x1)*.73);
+      const moved=strandedTrainLocationAtX(scene,scene.strandedTrains[0],positionX(scene,segment,.73));
       assert.equal(moved.id,marker.id);
       assert.equal(moved.track,track);
       assert.deepEqual([moved.from,moved.to],[segment.from,segment.to]);
@@ -108,14 +111,14 @@ test('dragging into an omitted compact gap persists through save and both GIF sc
     const scene=buildScene({strandedTrains:[marker]},{services:[]},'compact',532,true);
     const gap=scene.interstationSegments.find(item=>item.track===track&&item.from==='3E4'&&item.to==='3E5');
     assert.equal(gap.visible,false,'test destination is initially omitted');
-    const moved=strandedTrainLocationAtX(scene,marker,gap.x1+(gap.x2-gap.x1)*.6);
+    const moved=strandedTrainLocationAtX(scene,marker,positionX(scene,gap,.6));
     const saved=JSON.parse(JSON.stringify({strandedTrains:[moved]}));
     for(const [name,view,width,fit] of modes){
       const restored=buildScene(saved,{services:[]},view,width,fit);
       const target=restored.interstationSegments.find(item=>item.track===track&&item.from===moved.from&&item.to===moved.to);
       const actual=restored.strandedTrains[0];
       assert.ok(target.visible,name);
-      assert.ok(Math.abs(actual.x-(target.x1+(target.x2-target.x1)*.6))<1e-8,name);
+      assert.ok(Math.abs(actual.x-positionX(restored,target,.6))<1e-8,name);
       assert.equal(actual.y,railY(track));
       assert.deepEqual(strandedTrainLocationAtX(restored,actual,actual.x),moved);
       assert.equal(restored.alerts[0].kind,'stranded-train');
@@ -146,4 +149,121 @@ test('drag helper rejects invalid coordinates, malformed markers and missing sam
   assert.equal(strandedTrainLocationAtX(scene,{...marker,to:'3K1'},100),null);
   assert.equal(strandedTrainLocationAtX(null,marker,100),null);
   assert.equal(strandedTrainLocationAtX({interstationSegments:scene.interstationSegments.filter(item=>item.track===2)},marker,100),null);
+});
+
+test('placement excludes only the same-track shuttle section, including its endpoints', () => {
+  for(const [,view,width,fit] of modes){
+    const scene=buildScene({},{services:[shuttle('3A2','3B2',1)]},view,width,fit);
+    const location={from:'3A2',to:'3B1',track:1,position:.5};
+    assert.equal(strandedTrainPlacement(scene,location).allowed,false);
+    assert.equal(strandedTrainPlacement(scene,{...location,track:2}).allowed,true);
+    assert.equal(strandedTrainPlacement(scene,{from:'3B2',to:'3C2',track:1,position:.5}).allowed,true);
+    assert.equal(strandedTrainPlacement(scene,{from:'3B2',to:'3C2',track:1,position:0}).allowed,false);
+    assert.equal(strandedTrainPlacement(scene,{from:'3B2',to:'3C2',track:1,position:.001}).allowed,true);
+    assert.deepEqual(strandedTrainOccupiedIntervals(scene,2),[]);
+  }
+});
+
+test('committed loop paths leave the actual gap between western and eastern services available', () => {
+  for(const [,view,width,fit] of modes){
+    const scene=buildScene({},{services:[loops.get(1533),loops.get(1606)]},view,width,fit);
+    for(const track of [1,2]){
+      assert.equal(strandedTrainPlacement(scene,{from:'3A2',to:'3B1',track,position:.5}).allowed,false);
+      assert.equal(strandedTrainPlacement(scene,{from:'3F1',to:'3F2',track,position:.5}).allowed,false);
+      assert.equal(strandedTrainPlacement(scene,{from:'3C2',to:'3D3',track,position:.5}).allowed,true);
+    }
+  }
+});
+
+test('schematic spans cover only their plotted fraction and do not override verified path geometry', () => {
+  const start=stationX('3A1',1),end=(start+stationX('3A2',1))/2;
+  const schematic={id:'schematic-test',from:'3A1',to:'3A2',points:[],animation:'schematic',spans:[{start,end,track:1}]};
+  for(const [,view,width,fit] of modes){
+    const scene=buildScene({},{services:[schematic]},view,width,fit);
+    const location={from:'3A1',to:'3A2',track:1,position:.25};
+    assert.equal(strandedTrainPlacement(scene,location).allowed,false);
+    assert.equal(strandedTrainPlacement(scene,{...location,position:.75}).allowed,true);
+    assert.equal(strandedTrainPlacement(scene,{...location,track:2}).allowed,true);
+    const actual=shuttle('3A1','3A2',1);
+    const plotted=buildScene({},{services:[{...actual,spans:[{start,end:stationX('3K1',1),track:1}]}]},view,width,fit);
+    assert.equal(strandedTrainPlacement(plotted,{from:'3F1',to:'3F2',track:1,position:.5}).allowed,true);
+  }
+});
+
+test('crossover diagonals do not occupy their projected horizontal span on the opposite rail', () => {
+  const service={id:'crossing-test',from:'3A1',to:'3C2',points:[],animation:'verified',waypoints:[
+    {x:102,track:1},{x:200,track:2},{x:300,track:2},{x:394,track:1},{x:102,track:1},
+  ]};
+  const scene=buildScene({},{services:[service]},'full');
+  const marker={id:'crossing-marker',from:'3A1',to:'3A2',track:2,position:.5};
+  for(const [x,allowed] of [[150,true],[200,false],[250,false],[300,false],[350,true]]){
+    const location=strandedTrainLocationAtX(scene,marker,scene.x(x));
+    assert.equal(strandedTrainPlacement(scene,location).allowed,allowed,'Track 2 at '+x);
+  }
+});
+
+test('transient mission glances do not prevent placement or remove an existing marker', () => {
+  const marker={id:'saved-marker',from:'3A1',to:'3A2',track:2,position:.5};
+  for(const [,view,width,fit] of modes){
+    const service=shuttle('3A1','3B2',2);
+    const scene=buildScene({strandedTrains:[marker]},{services:[{...service,glance:true}]},view,width,fit);
+    assert.equal(strandedTrainPlacement(scene,marker).allowed,true);
+    assert.deepEqual(strandedTrainOccupiedIntervals(scene,2),[]);
+    const active=buildScene({strandedTrains:[marker]},{services:[service]},view,width,fit);
+    assert.equal(strandedTrainPlacement(active,marker).allowed,false);
+    assert.equal(active.strandedTrains[0].id,marker.id,'existing marker is preserved');
+    assert.ok(active.alerts.some(alert=>alert.kind==='stranded-train'&&alert.id===marker.id),'existing marker remains in GIF output');
+  }
+});
+
+test('train IDs persist when dragged into another gap and through GIF scene construction', () => {
+  const marker={id:'identified-train',trainId:'  0016-A  ',from:'3A1',to:'3A2',track:1,position:.5};
+  const scene=buildScene({strandedTrains:[marker]},{services:[]},'compact',532,true);
+  const target=scene.interstationSegments.find(item=>item.track===1&&item.from==='3F1');
+  const moved=strandedTrainLocationAtX(scene,scene.strandedTrains[0],(target.x1+target.x2)/2);
+  assert.equal(moved.trainId,'0016-A');
+  for(const view of ['compact','full']){
+    const saved=JSON.parse(JSON.stringify({strandedTrains:[moved]}));
+    const exported=buildScene(saved,{services:[]},view);
+    assert.equal(exported.strandedTrains[0].trainId,'0016-A');
+  }
+});
+
+test('Add Train converts rendered clicks back to the same logical position across all views', () => {
+  for(const [,view,width,fit] of modes){
+    const scene=buildScene({},{services:[]},view,width,fit);
+    for(const segment of scene.interstationSegments)for(const position of [.15,.55,.85]){
+      const location=strandedTrainLocationInSegment(scene,segment,positionX(scene,segment,position));
+      assert.deepEqual([location.from,location.to,location.track],[segment.from,segment.to,segment.track]);
+      assert.ok(Math.abs(location.position-position)<1e-10);
+      const marker={id:'click-marker',...location};
+      const full=buildScene({strandedTrains:[marker]},{services:[]},'full');
+      assert.ok(Math.abs(full.strandedTrains[0].x-positionX(full,segment,position))<1e-8);
+    }
+    const segment=scene.interstationSegments[0];
+    assert.equal(strandedTrainLocationInSegment(scene,segment,segment.x1-1).position,0);
+    assert.equal(strandedTrainLocationInSegment(scene,segment,segment.x2+1).position,1);
+    assert.equal(strandedTrainLocationInSegment(scene,segment,NaN),null);
+    assert.equal(strandedTrainLocationInSegment(scene,{...segment,to:'3K1'},segment.x1),null);
+  }
+});
+
+test('compact placement matches full-line placement at each registered loop approach and crossover boundary', () => {
+  for(const service of loops.values()){
+    const full=buildScene({},{services:[service]},'full');
+    const compact=buildScene({},{services:[service]},'compact',532,true);
+    for(const vertex of service.waypoints||[]){
+      if(vertex.track!==1&&vertex.track!==2)continue;
+      const marker={id:'boundary-marker',from:'3A1',to:'3A2',track:vertex.track,position:.5};
+      const raw=vertex.station?displayStationX(vertex.station,vertex.track):vertex.x;
+      for(const offset of [-.00001,0,.00001]){
+        const location=strandedTrainLocationAtX(full,marker,full.x(raw+offset));
+        assert.equal(strandedTrainPlacement(compact,location).allowed,strandedTrainPlacement(full,location).allowed,
+          'DID '+service.mission+' Track '+vertex.track+' at '+(raw+offset));
+      }
+    }
+  }
+  const scene=buildScene({},{services:[loops.get(1544)]},'compact',532,true);
+  assert.equal(strandedTrainPlacement(scene,{from:'3B2',to:'3C2',track:1,position:.6}).allowed,false,
+    'previous compact/full discrepancy is rejected consistently');
 });

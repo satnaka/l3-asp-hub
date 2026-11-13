@@ -185,6 +185,33 @@ export function trainPose(path, phase) {
 
 // Resolve a drag against the captured display axis, including compressed gaps.
 // Only the marker's annotation changes; no operating coordinates or routes do.
+const strandedTrainDisplayX=(scene,location)=>{
+  const from=displayStationX(location.from,location.track),to=displayStationX(location.to,location.track);
+  return scene.x(from+(to-from)*location.position);
+};
+
+export function strandedTrainLocationInSegment(scene,segment,renderedX) {
+  const valid=normaliseStrandedTrains([{id:'placement-check',from:segment?.from,to:segment?.to,track:segment?.track,position:0}])[0];
+  const actual=valid&&scene?.interstationSegments?.find(item=>item.from===valid.from&&item.to===valid.to&&item.track===valid.track);
+  if(!actual||typeof scene?.x!=='function'||!Number.isFinite(renderedX))return null;
+  const x=Math.max(actual.x1,Math.min(actual.x2,renderedX));
+  const from=displayStationX(valid.from,valid.track),to=displayStationX(valid.to,valid.track);
+  let position;
+  if(x<=actual.x1)position=0;
+  else if(x>=actual.x2)position=1;
+  else{
+    // Invert the monotone axis, including omissions and added crossover space.
+    // A screen-space fraction would change the stored location between views.
+    let low=from,high=to;
+    for(let step=0;step<48;step++){
+      const middle=(low+high)/2;
+      if(scene.x(middle)<x)low=middle;else high=middle;
+    }
+    position=((low+high)/2-from)/(to-from);
+  }
+  return {from:valid.from,to:valid.to,track:valid.track,position};
+}
+
 export function strandedTrainLocationAtX(scene,marker,renderedX) {
   const original=normaliseStrandedTrains([marker])[0];
   if(!original||!Number.isFinite(renderedX))return null;
@@ -193,12 +220,59 @@ export function strandedTrainLocationAtX(scene,marker,renderedX) {
   if(!segments.length)return null;
   const x=Math.max(segments[0].x1,Math.min(segments.at(-1).x2,renderedX));
   const current=segments.find(segment=>segment.from===original.from&&segment.to===original.to);
-  if(current&&Math.abs(x-(current.x1+(current.x2-current.x1)*original.position))<1e-7)return original;
+  if(current&&typeof scene?.x==='function'&&Math.abs(x-strandedTrainDisplayX(scene,original))<1e-7)return original;
   const segment=current&&x>=current.x1&&x<=current.x2?current:
     segments.find(item=>x>=item.x1&&x<=item.x2);
   if(!segment)return null;
-  return normaliseStrandedTrains([{id:original.id,from:segment.from,to:segment.to,track:original.track,
-    position:Math.max(0,Math.min(1,(x-segment.x1)/(segment.x2-segment.x1)))}])[0]||null;
+  const location=strandedTrainLocationInSegment(scene,segment,x);
+  return location?normaliseStrandedTrains([{...original,...location}])[0]||null:null;
+}
+
+// Placement uses the plotted service, not a whole-line restriction or a
+// transient mission-search preview. Intervals are display coordinates only.
+export function strandedTrainOccupiedIntervals(scene,track) {
+  if(track!==1&&track!==2)return [];
+  const intervals=[],y=railY(track),epsilon=1e-7;
+  const add=(a,b)=>{
+    if(Number.isFinite(a)&&Number.isFinite(b))intervals.push({start:Math.min(a,b),end:Math.max(a,b)});
+  };
+  for(const route of scene?.routes||[]){
+    if(route.service?.glance)continue;
+    const points=route.path?.points;
+    if(Array.isArray(points)&&points.length){
+      for(let i=1;i<points.length;i++){
+        const a=points[i-1],b=points[i];
+        const aOnRail=Math.abs(a[1]-y)<epsilon,bOnRail=Math.abs(b[1]-y)<epsilon;
+        if(aOnRail&&bOnRail)add(a[0],b[0]);
+        else{
+          // A diagonal crossover only touches this track at its endpoint.
+          if(aOnRail)add(a[0],a[0]);
+          if(bOnRail)add(b[0],b[0]);
+        }
+      }
+    }else if(typeof scene?.x==='function'){
+      for(const span of route.service?.spans||[])if(span.track===track)add(scene.x(span.start),scene.x(span.end));
+    }
+  }
+  intervals.sort((a,b)=>a.start-b.start);
+  const merged=[];
+  for(const interval of intervals){
+    const previous=merged.at(-1);
+    if(previous&&interval.start<=previous.end+epsilon)previous.end=Math.max(previous.end,interval.end);
+    else merged.push({...interval});
+  }
+  return merged;
+}
+
+export function strandedTrainPlacement(scene,marker) {
+  const location=normaliseStrandedTrains([{...marker,id:marker?.id??'placement-check'}])[0];
+  const segment=location&&scene?.interstationSegments?.find(item=>item.from===location.from&&item.to===location.to&&item.track===location.track);
+  if(!segment||typeof scene?.x!=='function'||!Number.isFinite(segment.x1)||!Number.isFinite(segment.x2)||segment.x2<=segment.x1)
+    return {allowed:false,reason:'Choose a valid position between adjacent stations.'};
+  const x=strandedTrainDisplayX(scene,location);
+  const occupied=strandedTrainOccupiedIntervals(scene,location.track).some(interval=>x>=interval.start-1e-7&&x<=interval.end+1e-7);
+  return occupied?{allowed:false,reason:'This section of Track '+location.track+' already has a Mission ID or shuttle movement.'}:
+    {allowed:true,reason:''};
 }
 
 export function buildScene(scenario={},result={},view='compact',availableWidth,fitOverview=false,previewArea=null) {
@@ -224,7 +298,7 @@ export function buildScene(scenario={},result={},view='compact',availableWidth,f
   })));
   const strandedTrains=stranded.map(train=>{
     const segment=interstationSegments.find(item=>item.from===train.from&&item.to===train.to&&item.track===train.track);
-    const pose={x:segment.x1+(segment.x2-segment.x1)*train.position,y:segment.y,angle:0};
+    const pose={x:strandedTrainDisplayX(axis,train),y:segment.y,angle:0};
     return {...train,...pose,pose};
   });
   const movementColors=assignMovementColors(services);

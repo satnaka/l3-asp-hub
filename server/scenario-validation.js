@@ -1,6 +1,6 @@
 import {MISSIONS, PLANS} from '../src/domain/catalog.js';
 import {POINTS, STATIONS} from '../src/domain/network.js';
-import {MAX_STRANDED_TRAINS, isStrandedTrain, normaliseStrandedTrains} from '../src/domain/strandedTrains.js';
+import {MAX_STRANDED_TRAINS, MAX_TRAIN_ID_LENGTH, isStrandedTrain, normaliseStrandedTrains, normaliseTrainId} from '../src/domain/strandedTrains.js';
 
 const pointIds = new Set(POINTS.map(point => point.id));
 const stationIds = new Set(STATIONS);
@@ -67,7 +67,8 @@ function strandedTrains(value) {
   const entries = array(value ?? [], MAX_STRANDED_TRAINS, 'Stranded trains'), seen = new Set();
   for (const raw of entries) {
     const item = object(raw, 'Stranded train');
-    allowedKeys(item, ['id', 'from', 'to', 'track', 'position'], 'Stranded train');
+    allowedKeys(item, ['id', 'from', 'to', 'track', 'position', 'trainId'], 'Stranded train');
+    if (normaliseTrainId(item.trainId) === null) invalid('Train ID must be text of at most ' + MAX_TRAIN_ID_LENGTH + ' characters, without control characters or line breaks.');
     if (!isStrandedTrain(item)) invalid('A stranded train requires a valid ID, neighboring stations in west-to-east order, Track 1 or 2, and a position from 0 to 1.');
     if (seen.has(item.id)) invalid('Stranded train IDs must be unique.');
     seen.add(item.id);

@@ -56,7 +56,10 @@ export async function exportGif({scenario,result,view,theme,onProgress,signal,sh
   const scene=buildScene(scenario,result,view),c=colorsFor(theme,scene.routes);
   const figureTitle=result.manualPreview?result.title+' · '+result.movementContext:aspLabel(result)||titleCase(result.title||'Service Planning');
   const title=(view==='full'?'Full Line':'Compact View')+'   /   '+figureTitle;
-  const inputs=[...(scenario.failedPoints||[]),...(scenario.ra||[]).map(i=>'RA'+i),...(scenario.tp||[]).map(i=>'TP'+i),...(scenario.blockedTracks||[]).map(b=>b.station+' T'+b.track),...scene.strandedTrains.map(train=>'Stranded Train '+train.from+'–'+train.to+' T'+train.track)];
+  const inputs=[...(scenario.failedPoints||[]),...(scenario.ra||[]).map(i=>'RA'+i),...(scenario.tp||[]).map(i=>'TP'+i),...(scenario.blockedTracks||[]).map(b=>b.station+' T'+b.track),...scene.strandedTrains.map(train=>{
+    const trainId=typeof train.trainId==='string'?train.trainId.trim().slice(0,24):'';
+    return 'Stranded Train'+(trainId?' '+trainId:'')+' '+train.from+'–'+train.to+' T'+train.track;
+  })];
   const planning=scene.routes.filter(r=>r.path);
   if(!planning.length&&!scene.alerts.length)throw new Error('No movement or alerts to animate.');
   const detail=(inputs.length?inputs.join(' · ')+'   /   ':'')+(!scene.routes.length?'No route plotted   /   ':'')+'Planning illustration';
@@ -91,6 +94,7 @@ export async function exportGif({scenario,result,view,theme,onProgress,signal,sh
     }
   }
   const pixels=r=>convert(ctx.getImageData(0,0,r.w,r.h).data);
+  // Train ID labels stay in the static base; only their icons pulse.
   // Only a small halo changes around each badge or turnout. Cache the
   // quantized states for those rectangles, never one full image per frame.
   const pulses=scene.alerts.map(p=>{

@@ -104,7 +104,7 @@ export function TrackDrawing({scene,colors:c,onPointClick,onStationClick,onInter
           data-interstation-segment={segment.from+'-'+segment.to+'-'+segment.track}
           x={segment.x1+inset} width={Math.max(1,segment.x2-segment.x1-2*inset)} y={segment.y-8} height="16"
           fill="transparent" pointerEvents="all" role="button" tabIndex="0"
-          aria-haspopup="menu" aria-label={'Add Train Between '+segment.from+' and '+segment.to+' on Track '+segment.track}
+          aria-haspopup="dialog" aria-label={'Add Train Between '+segment.from+' and '+segment.to+' on Track '+segment.track}
           onContextMenu={openMenu} onKeyDown={event=>{
             if(['Enter',' ','ContextMenu'].includes(event.key)||(event.shiftKey&&event.key==='F10')){
               event.preventDefault();event.stopPropagation();if(!event.repeat)onInterstationContextMenu(event,segment);
@@ -167,16 +167,32 @@ export function TrackDrawing({scene,colors:c,onPointClick,onStationClick,onInter
         </g>;
       })}
       {(scene.strandedTrains||[]).map(marker=>{
-        const description='Stranded Train · '+marker.from+'–'+marker.to+' · Track '+marker.track;
+        const trainId=typeof marker.trainId==='string'?marker.trainId.trim().slice(0,24):'';
+        const trainName=trainId?'Train '+trainId:'Stranded Train';
+        const description=(trainId?'Stranded '+trainName:trainName)+' · '+marker.from+'–'+marker.to+' · Track '+marker.track;
+        const labelWidth=Math.max(32,trainId.length*6.1+14);
+        const labelHeight=18;
+        const labelX=Math.max(6,Math.min(scene.width-labelWidth-6,marker.x-labelWidth/2));
+        let labelY=marker.y-38;
+        // Keep the ID above its marker, clear of the central platform badges.
+        for(let attempt=0;attempt<3;attempt++){
+          const overlap=scene.stations.some(station=>stationBadges(station).some(b=>{
+            if(!b.central)return false;
+            const bx=x(b.x)+(b.offsetX||0);
+            return labelX<bx+stationWidth/2+3&&labelX+labelWidth>bx-stationWidth/2-3&&labelY<b.y+16&&labelY+labelHeight>b.y-16;
+          }));
+          if(!overlap)break;
+          labelY-=24;
+        }
         const openMenu=event=>{
           event.preventDefault();event.stopPropagation();onStrandedTrainContextMenu?.(event,marker);
         };
         return <g key={marker.id} data-stranded-train={marker.id} className="l3-stranded-train"
           role={onStrandedTrainContextMenu?'button':'img'} tabIndex={onStrandedTrainContextMenu?0:undefined}
           aria-label={description+(onStrandedTrainContextMenu?' · Open Train Menu':'')}
-          aria-description={strandedTrainInteraction?'Drag along this track or use the Left and Right arrow keys. Right-click to remove.':undefined}
+          aria-description={strandedTrainInteraction?'Drag along this track or use the Left and Right arrow keys. Right-click to edit the Train ID or remove.':undefined}
           aria-keyshortcuts={strandedTrainInteraction?'ArrowLeft ArrowRight':undefined}
-          aria-haspopup={onStrandedTrainContextMenu?'menu':undefined}
+          aria-haspopup={onStrandedTrainContextMenu?'dialog':undefined}
           onPointerDown={strandedTrainInteraction?event=>strandedTrainInteraction.onPointerDown(event,marker):onStrandedTrainContextMenu?event=>event.stopPropagation():undefined}
           onPointerMove={strandedTrainInteraction?.onPointerMove}
           onPointerUp={strandedTrainInteraction?.onPointerUp}
@@ -194,6 +210,10 @@ export function TrackDrawing({scene,colors:c,onPointClick,onStationClick,onInter
           <g className={studio?'l3-stranded-train-pulse':undefined} opacity={.68+.32*pulseStrength}>
             <Train pose={marker.pose} color={c.fail} variant={description}/>
           </g>
+          {trainId&&<g className="l3-stranded-train-label" data-stranded-train-label={marker.id}>
+            <rect x={labelX} y={labelY} width={labelWidth} height={labelHeight} rx="5" fill={c.badge} stroke={c.edge} strokeWidth=".8"/>
+            <text x={labelX+7} y={labelY+12.5} textLength={labelWidth-14} lengthAdjust="spacingAndGlyphs" fontFamily={mono.fontFamily} fontSize="10" fontWeight="600" fill={c.ink}>{trainId}</text>
+          </g>}
         </g>;
       })}
     </g>

@@ -5,7 +5,7 @@ import { ChevronDown, Download, ArrowLeftRight, Expand, Focus, LoaderCircle, Loc
 import { ActionButton, Tip } from '../components/ProUI';
 import { useNotifications } from '../components/NotificationIsland';
 import { aspLabel, titleCase } from '../titleCase.js';
-import { HEIGHT, buildScene, colorsFor, routePose } from './geometry.js';
+import { HEIGHT, buildScene, colorsFor, routePose, strandedTrainPlacement, strandedTrainLocationInSegment } from './geometry.js';
 import { TrackDrawing, MovingTrains } from './TrackDrawing.jsx';
 import { AspTimer } from './AspTimer.jsx';
 import { StrandedTrainMenu } from './StrandedTrainMenu.jsx';
@@ -55,7 +55,7 @@ function Playback({scene,colors,playing,speed,slider,clock,resetKey}) {
   return <div ref={wrap} className="l3-motion-layer"><MovingTrains scene={scene} colors={colors} phase={clock.current}/></div>;
 }
 
-export function SimulatorMap({scenario,scenarioKey,timerSession,result,onPointClick,onPoint,onStationClick,onAddStrandedTrain,onRemoveStrandedTrain,onMoveStrandedTrain,theme='light',view:outerView,onViewChange,scenarioName,
+export function SimulatorMap({scenario,scenarioKey,timerSession,result,onPointClick,onPoint,onStationClick,onAddStrandedTrain,onRemoveStrandedTrain,onMoveStrandedTrain,onUpdateStrandedTrainId,theme='light',view:outerView,onViewChange,scenarioName,
   independentPreview,previewOffer,onPreview,onReturn,missionGlance,areaPreview,onEditScenario,onSaveScenario,scenarioSaved=false,readOnly=false,viewMode=readOnly,showEditAction=true}) {
   const reduceMotion=useReducedMotion();
   const [localView,setView]=useState('compact'),view=outerView||localView;
@@ -71,6 +71,12 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,result,onPointCl
     if(restore)(trainMenuTarget.current?.isConnected?trainMenuTarget.current:scroll.current)?.focus({preventScroll:true});
     setTrainMenu(null);
   },[]);
+  const fitOverview=view==='compact'&&window.matchMedia('(min-width:1024px)').matches;
+  const scene=useMemo(()=>{
+    const peek=missionGlance?.service;
+    const drawing=peek?{...result,services:[...result.services,{...peek,id:'glance-'+peek.id,glance:true}]}:result;
+    return buildScene(scenario,drawing,view,viewport,fitOverview,areaPreview);
+  },[scenario,result,missionGlance,areaPreview,view,viewport,fitOverview]);
   const openTrainMenu=useCallback((event,item,marker=false)=>{
     if(readOnly)return;
     event.preventDefault();event.stopPropagation();pan.current=null;
@@ -83,17 +89,10 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,result,onPointCl
     const local=client.matrixTransform(matrix.inverse());
     setMenu(false);
     setTrainMenu({x:client.x,y:client.y,target,
-      ...(marker?{marker:item}:{location:{from:item.from,to:item.to,track:item.track,
-        position:Math.max(.05,Math.min(.95,(local.x-item.x1)/(item.x2-item.x1)))}})});
-  },[readOnly]);
+      ...(marker?{marker:item}:{location:strandedTrainLocationInSegment(scene,item,local.x)})});
+  },[readOnly,scene]);
   const openSegmentMenu=useCallback((event,segment)=>openTrainMenu(event,segment),[openTrainMenu]);
   const openMarkerMenu=useCallback((event,marker)=>openTrainMenu(event,marker,true),[openTrainMenu]);
-  const fitOverview=view==='compact'&&window.matchMedia('(min-width:1024px)').matches;
-  const scene=useMemo(()=>{
-    const peek=missionGlance?.service;
-    const drawing=peek?{...result,services:[...result.services,{...peek,id:'glance-'+peek.id,glance:true}]}:result;
-    return buildScene(scenario,drawing,view,viewport,fitOverview,areaPreview);
-  },[scenario,result,missionGlance,areaPreview,view,viewport,fitOverview]);
   const trainDrag=useStrandedTrainDrag({scene,scroll,readOnly,onMove:onMoveStrandedTrain});
   const c=useMemo(()=>colorsFor(theme,scene.routes),[theme,scene.routes]);
   const committedRoutes=scene.routes.filter(r=>!r.service.glance);
@@ -284,6 +283,6 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,result,onPointCl
       {independentPreview?<ActionButton size="sm" variant="ghost" onClick={onReturn}>Return to Service Pattern</ActionButton>:
         <ActionButton size="sm" variant="ghost" onClick={()=>onPreview(previewOffer.service)}>Preview DID {previewOffer.mission}</ActionButton>}
     </div>}
-    {trainMenu&&<StrandedTrainMenu menu={trainMenu} onClose={closeTrainMenu} onAdd={onAddStrandedTrain} onRemove={onRemoveStrandedTrain}/>}
+    {trainMenu&&<StrandedTrainMenu key={trainMenu.marker?.id||JSON.stringify(trainMenu.location)} menu={trainMenu} placement={trainMenu.marker?{allowed:true}:strandedTrainPlacement(scene,trainMenu.location)} onUpdateId={onUpdateStrandedTrainId} onClose={closeTrainMenu} onAdd={onAddStrandedTrain} onRemove={onRemoveStrandedTrain}/>}
   </section>;
 }
