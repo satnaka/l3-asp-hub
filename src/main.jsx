@@ -317,7 +317,7 @@ function Shell(){
  function previewMission(route){setPreview(route.id);setModal(null);setMobilePane('canvas');}
  return <TipProvider><LiveCursorOverlay user={auth.user} page={page}/><a className="skip" href="#content" onClick={e=>{e.preventDefault();document.querySelector('main')?.focus();}}>Skip to main content</a>
  <div className={'studio-workspace '+(page==='simulator'?'is-editor':'is-catalog')}>
-   <StudioHeader atStudio={page==='simulator'} actions={actions} appearance={appearance} setAppearance={setAppearance} onHome={()=>go('simulator')}
+   <StudioHeader actions={actions} appearance={appearance} setAppearance={setAppearance}
      user={auth.user} onlineUsers={auth.onlineUsers} authLoading={auth.loading} onAccount={()=>{if(auth.user){setAccountOpen(true);auth.refreshUsers();}else{pendingLogin.current=null;setLoginOpen(true);}}}/>
    {page==='simulator'?<>
      <nav className="mobile-panes" aria-label="Studio panels">{[['canvas','Canvas',MonitorPlay],['library','Scenarios',Layers3],['inspector','Configure',SlidersHorizontal]].map(([id,label,Icon])=><ActionButton variant="ghost" size="sm" key={id} aria-pressed={mobilePane===id} onClick={()=>setMobilePane(id)}><Icon size={13}/>{label}</ActionButton>)}</nav>
