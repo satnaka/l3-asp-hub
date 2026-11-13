@@ -1,5 +1,5 @@
 import {useCallback, useEffect, useRef} from 'react';
-import {strandedTrainLocationAtX,strandedTrainPlacement} from './geometry.js';
+import {railY,strandedTrainLocationAtX,strandedTrainLocationAtPoint,strandedTrainPlacement} from './geometry.js';
 
 // Preview the marker in place, then commit once on release. Rebuilding the
 // compact axis on every pointer move would shift the diagram under the cursor.
@@ -31,11 +31,12 @@ export function useStrandedTrainDrag({scene,scroll,readOnly,onMove}) {
   const paint=useCallback(current=>{
     const matrix=current.svg.getScreenCTM();if(!matrix)return;
     const local=new DOMPoint(current.clientX,current.clientY).matrixTransform(matrix.inverse());
-    const segments=current.scene.interstationSegments.filter(segment=>segment.track===current.marker.track);
-    const x=Math.max(segments[0].x1,Math.min(segments.at(-1).x2,local.x-current.offset));
-    current.location=strandedTrainLocationAtX(current.scene,current.marker,x);
+    current.location=strandedTrainLocationAtPoint(current.scene,current.marker,local.x-current.offsetX,local.y-current.offsetY);
+    if(!current.location)return;
+    const segments=current.scene.interstationSegments.filter(segment=>segment.track===current.location.track);
+    const x=Math.max(segments[0].x1,Math.min(segments.at(-1).x2,local.x-current.offsetX));
     current.node.setAttribute('data-drop-invalid',String(!strandedTrainPlacement(current.scene,current.location).allowed));
-    current.node.setAttribute('transform','translate('+(x-current.marker.x)+' 0)');
+    current.node.setAttribute('transform','translate('+(x-current.marker.x)+' '+(railY(current.location.track)-current.marker.y)+')');
   },[]);
   const onPointerDown=useCallback((event,marker)=>{
     event.stopPropagation();
@@ -44,8 +45,8 @@ export function useStrandedTrainDrag({scene,scroll,readOnly,onMove}) {
     if(!matrix)return;
     event.preventDefault();finish();node.querySelector('.l3-stranded-train-control')?.focus({preventScroll:true});
     const local=new DOMPoint(event.clientX,event.clientY).matrixTransform(matrix.inverse());
-    const current={node,svg,scene,marker,pointerId:event.pointerId,offset:local.x-marker.x,
-      startX:event.clientX,clientX:event.clientX,clientY:event.clientY,moved:false,frame:0,lastTime:null};
+    const current={node,svg,scene,marker,pointerId:event.pointerId,offsetX:local.x-marker.x,offsetY:local.y-marker.y,
+      startX:event.clientX,startY:event.clientY,clientX:event.clientX,clientY:event.clientY,moved:false,frame:0,lastTime:null};
     drag.current=current;node.setPointerCapture(event.pointerId);
     const tick=time=>{
       if(drag.current!==current)return;
@@ -66,7 +67,7 @@ export function useStrandedTrainDrag({scene,scroll,readOnly,onMove}) {
     const current=drag.current;if(!current||event.pointerId!==current.pointerId)return;
     event.preventDefault();event.stopPropagation();
     current.clientX=event.clientX;current.clientY=event.clientY;
-    if(Math.abs(event.clientX-current.startX)>=3){current.moved=true;current.node.setAttribute('data-dragging','true');}
+    if(Math.hypot(event.clientX-current.startX,event.clientY-current.startY)>=3){current.moved=true;current.node.setAttribute('data-dragging','true');}
     if(current.moved)paint(current);
   },[paint]);
   const onPointerUp=useCallback(event=>{
@@ -78,9 +79,11 @@ export function useStrandedTrainDrag({scene,scroll,readOnly,onMove}) {
   },[paint,finish]);
   const onPointerCancel=useCallback(event=>{if(drag.current?.pointerId===event.pointerId)finish();},[finish]);
   const onKeyDown=useCallback((event,marker)=>{
-    if(readOnly||!['ArrowLeft','ArrowRight'].includes(event.key))return;
+    if(readOnly||!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(event.key))return;
     event.preventDefault();event.stopPropagation();
-    const next=strandedTrainLocationAtX(scene,marker,marker.x+(event.key==='ArrowRight'?1:-1)*(event.shiftKey?24:8));
+    const vertical=event.key==='ArrowUp'||event.key==='ArrowDown';
+    const next=vertical?strandedTrainLocationAtPoint(scene,marker,marker.x,railY(event.key==='ArrowUp'?2:1)):
+      strandedTrainLocationAtX(scene,marker,marker.x+(event.key==='ArrowRight'?1:-1)*(event.shiftKey?24:8));
     if(next)move.current?.(marker.id,next);
   },[scene,readOnly]);
   return {onPointerDown,onPointerMove,onPointerUp,onPointerCancel,onLostPointerCapture:onPointerCancel,onKeyDown};

@@ -223,8 +223,8 @@ function Shell(){
  function moveStrandedTrain(id,location){
    const previous=scenario.strandedTrains.find(train=>train.id===id);
    if(!previous)return;
-   const next=normaliseStrandedTrains([{...previous,...location,id,track:previous.track}])[0];
-   if(!next||(next.from===previous.from&&next.to===previous.to&&Math.abs(next.position-previous.position)<1e-9))return;
+   const next=normaliseStrandedTrains([{...previous,...location,id}])[0];
+   if(!next||(next.track===previous.track&&next.from===previous.from&&next.to===previous.to&&Math.abs(next.position-previous.position)<1e-9))return;
    const placement=strandedTrainPlacement(buildScene(scenario,displayed,'full'),next);
    if(!placement.allowed){notify(placement.reason);return;}
    set(s=>({...s,strandedTrains:s.strandedTrains.map(train=>train.id===id?next:train)}));

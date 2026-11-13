@@ -228,6 +228,16 @@ export function strandedTrainLocationAtX(scene,marker,renderedX) {
   return location?normaliseStrandedTrains([{...original,...location}])[0]||null:null;
 }
 
+// A marker is an annotation: dropping on the other rail changes its location,
+// not a train route. Keep the current track at the exact midpoint between rails.
+export function strandedTrainLocationAtPoint(scene,marker,renderedX,renderedY) {
+  const original=normaliseStrandedTrains([marker])[0];
+  if(!original||!Number.isFinite(renderedY))return null;
+  const upper=Math.abs(renderedY-railY(2)),lower=Math.abs(renderedY-railY(1));
+  const track=upper===lower?original.track:upper<lower?2:1;
+  return strandedTrainLocationAtX(scene,{...original,track},renderedX);
+}
+
 // Placement uses the plotted service, not a whole-line restriction or a
 // transient mission-search preview. Intervals are display coordinates only.
 export function strandedTrainOccupiedIntervals(scene,track) {

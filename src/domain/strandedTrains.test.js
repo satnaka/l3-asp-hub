@@ -90,11 +90,11 @@ test('saved markers reload independently, count as an edit, and can be removed w
   assert.equal(scenarioSnapshot({failedPoints:[]}), scenarioSnapshot({failedPoints:[],strandedTrains:[]}));
 });
 
-test('an adjusted marker keeps its ID and precise position when the working scenario is saved and reloaded', () => {
+test('an adjusted marker keeps its changed track, ID and precise position when saved and reloaded', () => {
   const first = marker({trainId:'001Ab'}), other = marker({id:'train-b',track:2,position:0.8});
   const original = {strandedTrains:[first,other]};
   const saved = saveScenarioRecord([], {name:'Adjust Position',scenario:original,now:1000,newId:'adjust'});
-  const adjusted = {...first,from:'3A2',to:'3B1',position:0.64375};
+  const adjusted = {...first,from:'3A2',to:'3B1',track:2,position:0.64375};
   const scenario = {...original,strandedTrains:normaliseStrandedTrains([adjusted,other])};
   assert.notEqual(scenarioSnapshot(scenario),scenarioSnapshot(original));
   const update = saveScenarioRecord(saved.items, {id:'adjust',name:'Adjust Position',scenario,now:2000});
@@ -102,7 +102,7 @@ test('an adjusted marker keeps its ID and precise position when the working scen
     strandedTrains:normaliseStrandedTrains(item.strandedTrains)}));
   assert.deepEqual(reload[0].scenario.strandedTrains,[adjusted,other]);
   assert.equal(reload[0].scenario.strandedTrains[0].id,first.id);
-  assert.equal(reload[0].scenario.strandedTrains[0].track,first.track);
+  assert.equal(reload[0].scenario.strandedTrains[0].track,2);
   assert.deepEqual(saved.entry.scenario.strandedTrains,[first,other]);
   assert.equal(reload[0].createdAt,1000);
   assert.equal(reload[0].updatedAt,2000);

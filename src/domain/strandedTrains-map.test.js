@@ -4,7 +4,7 @@ import { evaluate, PLANS } from './engine.js';
 import { STATIONS, stationX } from './network.js';
 import { interstationSegments, normaliseStrandedTrains } from './strandedTrains.js';
 import { loops, shuttle } from './routes.js';
-import { buildScene, displayStationX, railY, strandedTrainLocationAtX, strandedTrainLocationInSegment, strandedTrainPlacement, strandedTrainOccupiedIntervals } from '../map/geometry.js';
+import { buildScene, displayStationX, railY, strandedTrainLocationAtX, strandedTrainLocationAtPoint, strandedTrainLocationInSegment, strandedTrainPlacement, strandedTrainOccupiedIntervals } from '../map/geometry.js';
 
 const modes = [
   ['Compact Dashboard', 'compact', 532, true],
@@ -91,6 +91,86 @@ test('dragging a marker resolves adjacent gaps on the same track in either direc
   }
 });
 
+test('vertical and diagonal drags reach either track while retaining the marker and Train ID', () => {
+  for(const [,view,width,fit] of modes)for(const track of [1,2]){
+    const targetTrack=3-track;
+    for(const gap of interstationSegments(track)){
+      const marker={id:'cross-track',trainId:'001aB',from:gap.from,to:gap.to,track,position:.37};
+      const scene=buildScene({strandedTrains:[marker]},{services:[]},view,width,fit);
+      const rendered=scene.strandedTrains[0];
+      const vertical=strandedTrainLocationAtPoint(scene,rendered,rendered.x,railY(targetTrack));
+      assert.deepEqual([vertical.id,vertical.trainId,vertical.from,vertical.to,vertical.track],
+        [marker.id,marker.trainId,marker.from,marker.to,targetTrack]);
+      assert.ok(Math.abs(vertical.position-marker.position)<1e-10);
+      const destination=scene.interstationSegments.find(item=>item.track===targetTrack&&item.from==='3E6');
+      const diagonal=strandedTrainLocationAtPoint(scene,rendered,positionX(scene,destination,.81),railY(targetTrack));
+      assert.deepEqual([diagonal.from,diagonal.to,diagonal.track],['3E6','3F1',targetTrack]);
+      assert.ok(Math.abs(diagonal.position-.81)<1e-10);
+      assert.equal(diagonal.trainId,marker.trainId);
+      assert.deepEqual(scene.scenario.strandedTrains,[marker],'drag resolution does not mutate the scenario');
+    }
+  }
+});
+
+test('cross-track snapping chooses the nearest rail, keeps midpoint ties, and rejects invalid coordinates', () => {
+  const middle=(railY(1)+railY(2))/2;
+  for(const track of [1,2]){
+    const marker={id:'snap-track',from:'3A1',to:'3A2',track,position:.5};
+    const scene=buildScene({strandedTrains:[marker]},{services:[]});
+    const x=scene.strandedTrains[0].x;
+    assert.equal(strandedTrainLocationAtPoint(scene,marker,x,middle).track,track);
+    assert.equal(strandedTrainLocationAtPoint(scene,marker,x,middle-1).track,2);
+    assert.equal(strandedTrainLocationAtPoint(scene,marker,x,middle+1).track,1);
+    for(const bad of [NaN,Infinity,-Infinity,undefined,null,'100']){
+      assert.equal(strandedTrainLocationAtPoint(scene,marker,bad,railY(2)),null);
+      assert.equal(strandedTrainLocationAtPoint(scene,marker,x,bad),null);
+    }
+    assert.equal(strandedTrainLocationAtPoint(null,marker,x,railY(2)),null);
+    assert.equal(strandedTrainLocationAtPoint(scene,{...marker,track:0},x,railY(2)),null);
+  }
+});
+
+test('cross-track placement checks the destination service and allows leaving an occupied source track', () => {
+  for(const [,view,width,fit] of modes)for(const track of [1,2]){
+    const targetTrack=3-track;
+    const marker={id:'cross-service',from:'3A2',to:'3B1',track,position:.5};
+    const destinationService=buildScene({strandedTrains:[marker]},{services:[shuttle('3A1','3B2',targetTrack)]},view,width,fit);
+    const blocked=strandedTrainLocationAtPoint(destinationService,marker,destinationService.strandedTrains[0].x,railY(targetTrack));
+    assert.equal(strandedTrainPlacement(destinationService,marker).allowed,true);
+    assert.equal(strandedTrainPlacement(destinationService,blocked).allowed,false);
+    const sourceService=buildScene({strandedTrains:[marker]},{services:[shuttle('3A1','3B2',track)]},view,width,fit);
+    const clear=strandedTrainLocationAtPoint(sourceService,marker,sourceService.strandedTrains[0].x,railY(targetTrack));
+    assert.equal(strandedTrainPlacement(sourceService,marker).allowed,false);
+    assert.equal(strandedTrainPlacement(sourceService,clear).allowed,true);
+    const mission=buildScene({strandedTrains:[marker]},{services:[loops.get(1533)]},view,width,fit);
+    const missionDrop=strandedTrainLocationAtPoint(mission,marker,mission.strandedTrains[0].x,railY(targetTrack));
+    assert.equal(strandedTrainPlacement(mission,missionDrop).allowed,false,'active Mission ID occupies destination');
+    const freeGap=mission.interstationSegments.find(item=>item.track===targetTrack&&item.from==='3C2');
+    const freeDrop=strandedTrainLocationAtPoint(mission,marker,positionX(mission,freeGap,.5),railY(targetTrack));
+    assert.equal(strandedTrainPlacement(mission,freeDrop).allowed,true,'service elsewhere does not block the whole destination track');
+  }
+});
+
+test('a cross-track drop retains its destination and ID in compact and full GIF scenes', () => {
+  for(const track of [1,2]){
+    const marker={id:'cross-export',trainId:'007X',from:'3A1',to:'3A2',track,position:.25};
+    const scene=buildScene({strandedTrains:[marker]},{services:[]},'compact',532,true);
+    const targetTrack=3-track;
+    const destination=scene.interstationSegments.find(item=>item.track===targetTrack&&item.from==='3E6');
+    const moved=strandedTrainLocationAtPoint(scene,marker,positionX(scene,destination,.6),railY(targetTrack));
+    const saved=JSON.parse(JSON.stringify({strandedTrains:[moved]}));
+    for(const [name,view,width,fit] of modes){
+      const restored=buildScene(saved,{services:[]},view,width,fit);
+      const actual=restored.strandedTrains[0];
+      assert.equal(actual.track,targetTrack,name);
+      assert.equal(actual.y,railY(targetTrack),name);
+      assert.equal(actual.trainId,marker.trainId,name);
+      assert.ok(Math.abs(actual.x-positionX(restored,destination,.6))<1e-8,name);
+      assert.deepEqual(strandedTrainLocationAtPoint(restored,actual,actual.x,actual.y),moved,name);
+    }
+  }
+});
+
 test('drag positions clamp at the mainline station extent and retain boundary/no-op identity', () => {
   for(const track of [1,2])for(const [,view,width,fit] of modes){
     const marker={id:'drag-clamp',from:'3F1',to:'3F2',track,position:.42};
@@ -126,13 +206,14 @@ test('dragging into an omitted compact gap persists through save and both GIF sc
   }
 });
 
-test('moving a marker preserves all 23 plan evaluations and routing geometry', () => {
+test('moving a marker to the other track preserves all 23 plan evaluations and routing geometry', () => {
   const marker={id:'drag-plan',from:'3A1',to:'3A2',track:1,position:.5};
   for(const plan of PLANS){
     const scenario={plan:plan.id,strandedTrains:[marker]},result=evaluate(scenario);
     const before=buildScene(scenario,result,'full');
-    const gap=before.interstationSegments.find(item=>item.track===1&&item.to==='3K1');
-    const moved=strandedTrainLocationAtX(before,marker,(gap.x1+gap.x2)/2);
+    const gap=before.interstationSegments.find(item=>item.track===2&&item.to==='3K1');
+    const moved=strandedTrainLocationAtPoint(before,marker,(gap.x1+gap.x2)/2,railY(2));
+    assert.equal(moved.track,2);
     const updated={...scenario,strandedTrains:[moved]};
     assert.deepEqual(evaluate(updated),result,'ASP '+plan.id);
     const after=buildScene(updated,result,'full');

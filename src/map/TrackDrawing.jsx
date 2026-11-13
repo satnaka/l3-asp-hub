@@ -205,8 +205,8 @@ export function TrackDrawing({scene,colors:c,onPointClick,onStationClick,onInter
           <g className="l3-stranded-train-control" role={onStrandedTrainContextMenu?'button':undefined}
             tabIndex={onStrandedTrainContextMenu?0:undefined}
             aria-label={onStrandedTrainContextMenu?description+' · Open Train Menu':undefined}
-            aria-description={strandedTrainInteraction?'Drag along this track or use the Left and Right arrow keys. Click the ID box to edit, or right-click the train for more actions.':undefined}
-            aria-keyshortcuts={strandedTrainInteraction?'ArrowLeft ArrowRight':undefined}
+            aria-description={strandedTrainInteraction?'Drag to an empty section on either track. Use Left and Right to adjust position, Up for Track 2 and Down for Track 1. Click the ID box to edit, or right-click the train for more actions.':undefined}
+            aria-keyshortcuts={strandedTrainInteraction?'ArrowLeft ArrowRight ArrowUp ArrowDown':undefined}
             aria-haspopup={onStrandedTrainContextMenu?'dialog':undefined}>
           <title>{description+(strandedTrainInteraction?' · Drag to Adjust Position':'')}</title>
           {onStrandedTrainContextMenu&&<rect className="l3-stranded-train-hit" x={marker.x-18} y={marker.y-13} width="36" height="26" rx="6" fill="transparent"/>}
