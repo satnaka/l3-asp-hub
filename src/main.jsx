@@ -216,6 +216,13 @@ function Shell(){
  function removeStrandedTrain(id){
    if(set(s=>({...s,strandedTrains:s.strandedTrains.filter(train=>train.id!==id)})))notify('Stranded Train Removed');
  }
+ function moveStrandedTrain(id,location){
+   const previous=scenario.strandedTrains.find(train=>train.id===id);
+   if(!previous)return;
+   const next=normaliseStrandedTrains([{...location,id,track:previous.track}])[0];
+   if(!next||(next.from===previous.from&&next.to===previous.to&&Math.abs(next.position-previous.position)<1e-9))return;
+   set(s=>({...s,strandedTrains:s.strandedTrains.map(train=>train.id===id?next:train)}));
+ }
  function addArea(kind,id){const k=kind.toLowerCase();if(!set(s=>({...s,[k]:[...new Set([...s[k],id])]})))return;go('simulator');notify(kind+id+' added to scenario');}
  function openPlan(id){go('plans',{detail:PLANS.find(p=>p.id===id)});}
  function loadPlan(id){requestSwitch(()=>{switchWorkspace(createScenarioFromPlan(id));notify('Created an editable copy of ASP '+String(id).padStart(2,'0'));});}
@@ -343,7 +350,7 @@ function Shell(){
      >
        <main className="artboard-slot" id="content" tabIndex={-1} ref={canvasRef}><h1 className="sr-only">Line 3 Service Simulator</h1>
          <SimulatorMap scenarioKey={scenarioKey} timerSession={timerSession} scenario={scenario} result={displayed} missionGlance={missionGlance} areaPreview={areaPreview} scenarioName={displayed.title} onPointClick={togglePoint} onStationClick={toggleStation} theme={theme}
-           onAddStrandedTrain={addStrandedTrain} onRemoveStrandedTrain={removeStrandedTrain}
+           onAddStrandedTrain={addStrandedTrain} onRemoveStrandedTrain={removeStrandedTrain} onMoveStrandedTrain={moveStrandedTrain}
            readOnly={readOnly||saving||importing} viewMode={viewMode} showEditAction={!!auth.user} onEditScenario={()=>beginEdit()} onSaveScenario={saveFromDiagram} scenarioSaved={viewMode}
            independentPreview={alt} previewOffer={previewOffer} onPreview={previewMission} onReturn={()=>setPreview(null)}/>
        </main>

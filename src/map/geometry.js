@@ -183,6 +183,24 @@ export function trainPose(path, phase) {
     angle:Math.atan2(d?b[1]-a[1]:a[1]-prev[1],d?b[0]-a[0]:a[0]-prev[0])*180/Math.PI};
 }
 
+// Resolve a drag against the captured display axis, including compressed gaps.
+// Only the marker's annotation changes; no operating coordinates or routes do.
+export function strandedTrainLocationAtX(scene,marker,renderedX) {
+  const original=normaliseStrandedTrains([marker])[0];
+  if(!original||!Number.isFinite(renderedX))return null;
+  const segments=(scene?.interstationSegments||[]).filter(segment=>segment.track===original.track&&
+    Number.isFinite(segment.x1)&&Number.isFinite(segment.x2)&&segment.x2>segment.x1).sort((a,b)=>a.x1-b.x1);
+  if(!segments.length)return null;
+  const x=Math.max(segments[0].x1,Math.min(segments.at(-1).x2,renderedX));
+  const current=segments.find(segment=>segment.from===original.from&&segment.to===original.to);
+  if(current&&Math.abs(x-(current.x1+(current.x2-current.x1)*original.position))<1e-7)return original;
+  const segment=current&&x>=current.x1&&x<=current.x2?current:
+    segments.find(item=>x>=item.x1&&x<=item.x2);
+  if(!segment)return null;
+  return normaliseStrandedTrains([{id:original.id,from:segment.from,to:segment.to,track:original.track,
+    position:Math.max(0,Math.min(1,(x-segment.x1)/(segment.x2-segment.x1)))}])[0]||null;
+}
+
 export function buildScene(scenario={},result={},view='compact',availableWidth,fitOverview=false,previewArea=null) {
   const services=Array.isArray(result.services)?result.services:[];
   const serviceGap=result.serviceGap||null;

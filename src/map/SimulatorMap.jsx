@@ -9,6 +9,7 @@ import { HEIGHT, buildScene, colorsFor, routePose } from './geometry.js';
 import { TrackDrawing, MovingTrains } from './TrackDrawing.jsx';
 import { AspTimer } from './AspTimer.jsx';
 import { StrandedTrainMenu } from './StrandedTrainMenu.jsx';
+import { useStrandedTrainDrag } from './useStrandedTrainDrag.js';
 import { canvasViewport } from './viewport.js';
 import { exportGif } from './exportGif.jsx';
 import './map.css';
@@ -54,7 +55,7 @@ function Playback({scene,colors,playing,speed,slider,clock,resetKey}) {
   return <div ref={wrap} className="l3-motion-layer"><MovingTrains scene={scene} colors={colors} phase={clock.current}/></div>;
 }
 
-export function SimulatorMap({scenario,scenarioKey,timerSession,result,onPointClick,onPoint,onStationClick,onAddStrandedTrain,onRemoveStrandedTrain,theme='light',view:outerView,onViewChange,scenarioName,
+export function SimulatorMap({scenario,scenarioKey,timerSession,result,onPointClick,onPoint,onStationClick,onAddStrandedTrain,onRemoveStrandedTrain,onMoveStrandedTrain,theme='light',view:outerView,onViewChange,scenarioName,
   independentPreview,previewOffer,onPreview,onReturn,missionGlance,areaPreview,onEditScenario,onSaveScenario,scenarioSaved=false,readOnly=false,viewMode=readOnly,showEditAction=true}) {
   const reduceMotion=useReducedMotion();
   const [localView,setView]=useState('compact'),view=outerView||localView;
@@ -93,6 +94,7 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,result,onPointCl
     const drawing=peek?{...result,services:[...result.services,{...peek,id:'glance-'+peek.id,glance:true}]}:result;
     return buildScene(scenario,drawing,view,viewport,fitOverview,areaPreview);
   },[scenario,result,missionGlance,areaPreview,view,viewport,fitOverview]);
+  const trainDrag=useStrandedTrainDrag({scene,scroll,readOnly,onMove:onMoveStrandedTrain});
   const c=useMemo(()=>colorsFor(theme,scene.routes),[theme,scene.routes]);
   const committedRoutes=scene.routes.filter(r=>!r.service.glance);
   const moving=committedRoutes.some(r=>r.path);
@@ -227,7 +229,8 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,result,onPointCl
           onPointerUp={()=>{pan.current=null;}} onPointerCancel={()=>{pan.current=null;}}>
           <div className="l3-artboard" style={{width}}>
             <Base scene={scene} colors={c} studio onPointClick={readOnly?undefined:onPointClick||onPoint} onStationClick={readOnly?undefined:onStationClick}
-              onInterstationContextMenu={readOnly?undefined:openSegmentMenu} onStrandedTrainContextMenu={readOnly?undefined:openMarkerMenu}/>
+              onInterstationContextMenu={readOnly?undefined:openSegmentMenu} onStrandedTrainContextMenu={readOnly?undefined:openMarkerMenu}
+              strandedTrainInteraction={readOnly?undefined:trainDrag}/>
             <Playback scene={scene} colors={c} playing={playing&&moving} speed={speed} slider={slider} clock={clock} resetKey={signature}/>
           </div>
         </div>

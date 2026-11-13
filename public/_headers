@@ -1,0 +1,19 @@
+# Always fetch the current application document, including SPA fallback routes.
+# Pages Functions retain their own API cache headers.
+/*
+  Cache-Control: no-store
+
+# Vite changes these filenames whenever their contents change.
+# Remove the broad rule first; Pages otherwise joins Cache-Control values.
+/assets/*
+  ! Cache-Control
+  Cache-Control: public, max-age=31536000, immutable
+
+# Reference documents and the favicon use stable filenames, so revalidate them.
+/reference/*
+  ! Cache-Control
+  Cache-Control: public, max-age=0, must-revalidate
+
+/line3.svg
+  ! Cache-Control
+  Cache-Control: public, max-age=0, must-revalidate

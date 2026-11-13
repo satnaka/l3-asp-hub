@@ -72,6 +72,36 @@ test('stranded markers persist for other viewers, can be individually removed, a
   assert.equal(JSON.stringify(PLANS),plansBefore);
 });
 
+test('adjusting a stranded marker preserves its identity and other markers through an authorized save and reload', async t => {
+  const db = context(t);
+  const first = {id:'dragged-train',from:'3A1',to:'3A2',track:1,position:0.23};
+  const second = {id:'untouched-train',from:'3F1',to:'3F2',track:2,position:0.71};
+  const original = {...scenario(),strandedTrains:[first,second]};
+  const created = await send(db,'POST','',draft({scenario:original}),{anonymous:true});
+  assert.equal(created.status,201);
+  const {id} = created.data.entry;
+  const repositioned = {...first,from:'3A2',to:'3B1',position:0.64375};
+  const edited = {...original,strandedTrains:[repositioned,second]};
+  const payload = {...draft({scenario:edited}),revision:1};
+  const unauthorized = await send(db,'PUT','/' + id,payload,{anonymous:true});
+  assert.equal(unauthorized.status,401);
+  assert.deepEqual((await send(db,'GET','/' + id)).data.entry.scenario,original);
+  const updated = await send(db,'PUT','/' + id,payload);
+  assert.equal(updated.status,200);
+  assert.equal(updated.data.entry.revision,2);
+  const reloaded = (await send(db,'GET','/' + id,undefined,{anonymous:true})).data.entry;
+  assert.deepEqual(reloaded.scenario.strandedTrains,[repositioned,second]);
+  assert.deepEqual(reloaded.scenario.movements,original.movements);
+  assert.equal(reloaded.scenario.strandedTrains[0].id,first.id);
+  assert.equal(reloaded.scenario.strandedTrains[0].track,first.track);
+  const repeated = await send(db,'PUT','/' + id,{...payload,revision:2});
+  assert.deepEqual(repeated.data.entry,reloaded);
+  const history = db.sqlite.prepare('SELECT record_json FROM shared_scenario_versions WHERE scenario_id=? ORDER BY revision').all(id);
+  assert.equal(history.length,2);
+  assert.deepEqual(JSON.parse(history[0].record_json).scenario.strandedTrains,[first,second]);
+  assert.deepEqual(JSON.parse(history[1].record_json).scenario.strandedTrains,[repositioned,second]);
+});
+
 test('simultaneous saves and deletes compare revisions atomically; only one wins',async t => {
   const db = context(t), created = await send(db,'POST','',draft());
   const {id,revision} = created.data.entry;

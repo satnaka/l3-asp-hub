@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { evaluate, PLANS } from './engine.js';
 import { STATIONS } from './network.js';
-import { interstationSegments } from './strandedTrains.js';
-import { buildScene, displayStationX, railY } from '../map/geometry.js';
+import { interstationSegments, normaliseStrandedTrains } from './strandedTrains.js';
+import { buildScene, displayStationX, railY, strandedTrainLocationAtX } from '../map/geometry.js';
 
 const modes = [
   ['Compact Dashboard', 'compact', 532, true],
@@ -70,4 +70,80 @@ test('invalid marker data is not rendered as a guessed position', () => {
   ] }, { services: [] });
   assert.deepEqual(scene.strandedTrains, []);
   assert.deepEqual(scene.alerts, []);
+});
+
+test('dragging a marker resolves adjacent gaps on the same track in either direction', () => {
+  for(const [,view,width,fit] of modes)for(const track of [1,2]){
+    const marker={id:'drag-test',from:'3F1',to:'3F2',track,position:.5};
+    const scene=buildScene({strandedTrains:[marker]},{services:[]},view,width,fit);
+    for(const segment of scene.interstationSegments.filter(item=>item.track===track)){
+      const moved=strandedTrainLocationAtX(scene,scene.strandedTrains[0],segment.x1+(segment.x2-segment.x1)*.73);
+      assert.equal(moved.id,marker.id);
+      assert.equal(moved.track,track);
+      assert.deepEqual([moved.from,moved.to],[segment.from,segment.to]);
+      assert.ok(Math.abs(moved.position-.73)<1e-10);
+      assert.deepEqual(normaliseStrandedTrains([moved]),[moved]);
+    }
+    assert.deepEqual(scene.scenario.strandedTrains,[marker]);
+  }
+});
+
+test('drag positions clamp at the mainline station extent and retain boundary/no-op identity', () => {
+  for(const track of [1,2])for(const [,view,width,fit] of modes){
+    const marker={id:'drag-clamp',from:'3F1',to:'3F2',track,position:.42};
+    const scene=buildScene({strandedTrains:[marker]},{services:[]},view,width,fit);
+    const rail=scene.interstationSegments.filter(item=>item.track===track);
+    assert.deepEqual(strandedTrainLocationAtX(scene,marker,-10000),{id:marker.id,from:rail[0].from,to:rail[0].to,track,position:0});
+    assert.deepEqual(strandedTrainLocationAtX(scene,marker,10000),{id:marker.id,from:rail.at(-1).from,to:rail.at(-1).to,track,position:1});
+    assert.deepEqual(strandedTrainLocationAtX(scene,scene.strandedTrains[0],scene.strandedTrains[0].x),marker);
+    const current=rail.find(item=>item.from===marker.from&&item.to===marker.to);
+    assert.deepEqual(strandedTrainLocationAtX(scene,marker,current.x1),{...marker,position:0});
+    assert.deepEqual(strandedTrainLocationAtX(scene,marker,current.x2),{...marker,position:1});
+  }
+});
+
+test('dragging into an omitted compact gap persists through save and both GIF scene formats', () => {
+  for(const track of [1,2]){
+    const marker={id:'drag-compact',from:'3A1',to:'3A2',track,position:.25};
+    const scene=buildScene({strandedTrains:[marker]},{services:[]},'compact',532,true);
+    const gap=scene.interstationSegments.find(item=>item.track===track&&item.from==='3E4'&&item.to==='3E5');
+    assert.equal(gap.visible,false,'test destination is initially omitted');
+    const moved=strandedTrainLocationAtX(scene,marker,gap.x1+(gap.x2-gap.x1)*.6);
+    const saved=JSON.parse(JSON.stringify({strandedTrains:[moved]}));
+    for(const [name,view,width,fit] of modes){
+      const restored=buildScene(saved,{services:[]},view,width,fit);
+      const target=restored.interstationSegments.find(item=>item.track===track&&item.from===moved.from&&item.to===moved.to);
+      const actual=restored.strandedTrains[0];
+      assert.ok(target.visible,name);
+      assert.ok(Math.abs(actual.x-(target.x1+(target.x2-target.x1)*.6))<1e-8,name);
+      assert.equal(actual.y,railY(track));
+      assert.deepEqual(strandedTrainLocationAtX(restored,actual,actual.x),moved);
+      assert.equal(restored.alerts[0].kind,'stranded-train');
+    }
+  }
+});
+
+test('moving a marker preserves all 23 plan evaluations and routing geometry', () => {
+  const marker={id:'drag-plan',from:'3A1',to:'3A2',track:1,position:.5};
+  for(const plan of PLANS){
+    const scenario={plan:plan.id,strandedTrains:[marker]},result=evaluate(scenario);
+    const before=buildScene(scenario,result,'full');
+    const gap=before.interstationSegments.find(item=>item.track===1&&item.to==='3K1');
+    const moved=strandedTrainLocationAtX(before,marker,(gap.x1+gap.x2)/2);
+    const updated={...scenario,strandedTrains:[moved]};
+    assert.deepEqual(evaluate(updated),result,'ASP '+plan.id);
+    const after=buildScene(updated,result,'full');
+    assert.deepEqual(after.routes,before.routes);
+    assert.deepEqual(after.outages,before.outages);
+  }
+});
+
+test('drag helper rejects invalid coordinates, malformed markers and missing same-track geometry', () => {
+  const marker={id:'drag-invalid',from:'3A1',to:'3A2',track:1,position:.5};
+  const scene=buildScene({strandedTrains:[marker]},{services:[]});
+  for(const x of [NaN,Infinity,-Infinity,undefined,null,'100'])assert.equal(strandedTrainLocationAtX(scene,marker,x),null);
+  assert.equal(strandedTrainLocationAtX(scene,{...marker,track:0},100),null);
+  assert.equal(strandedTrainLocationAtX(scene,{...marker,to:'3K1'},100),null);
+  assert.equal(strandedTrainLocationAtX(null,marker,100),null);
+  assert.equal(strandedTrainLocationAtX({interstationSegments:scene.interstationSegments.filter(item=>item.track===2)},marker,100),null);
 });

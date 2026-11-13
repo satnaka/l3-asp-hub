@@ -27,7 +27,7 @@ function chevrons(route, avoid, color) {
   return list;
 }
 
-export function TrackDrawing({scene,colors:c,onPointClick,onStationClick,onInterstationContextMenu,onStrandedTrainContextMenu,showPoints=true,exportLabel,studio=false,pulseStrength=0}) {
+export function TrackDrawing({scene,colors:c,onPointClick,onStationClick,onInterstationContextMenu,onStrandedTrainContextMenu,strandedTrainInteraction,showPoints=true,exportLabel,studio=false,pulseStrength=0}) {
   const {x,scenario}=scene;
   const compactLabel=studio&&scene.condensed;
   const stationWidth=compactLabel?32:42;
@@ -174,15 +174,22 @@ export function TrackDrawing({scene,colors:c,onPointClick,onStationClick,onInter
         return <g key={marker.id} data-stranded-train={marker.id} className="l3-stranded-train"
           role={onStrandedTrainContextMenu?'button':'img'} tabIndex={onStrandedTrainContextMenu?0:undefined}
           aria-label={description+(onStrandedTrainContextMenu?' · Open Train Menu':'')}
+          aria-description={strandedTrainInteraction?'Drag along this track or use the Left and Right arrow keys. Right-click to remove.':undefined}
+          aria-keyshortcuts={strandedTrainInteraction?'ArrowLeft ArrowRight':undefined}
           aria-haspopup={onStrandedTrainContextMenu?'menu':undefined}
-          onPointerDown={onStrandedTrainContextMenu?event=>event.stopPropagation():undefined}
+          onPointerDown={strandedTrainInteraction?event=>strandedTrainInteraction.onPointerDown(event,marker):onStrandedTrainContextMenu?event=>event.stopPropagation():undefined}
+          onPointerMove={strandedTrainInteraction?.onPointerMove}
+          onPointerUp={strandedTrainInteraction?.onPointerUp}
+          onPointerCancel={strandedTrainInteraction?.onPointerCancel}
+          onLostPointerCapture={strandedTrainInteraction?.onLostPointerCapture}
           onContextMenu={onStrandedTrainContextMenu?openMenu:undefined}
           onKeyDown={onStrandedTrainContextMenu?event=>{
+            strandedTrainInteraction?.onKeyDown(event,marker);
             if(['Enter',' ','ContextMenu'].includes(event.key)||(event.shiftKey&&event.key==='F10')){
               event.preventDefault();event.stopPropagation();if(!event.repeat)onStrandedTrainContextMenu(event,marker);
             }
           }:undefined}>
-          <title>{description}</title>
+          <title>{description+(strandedTrainInteraction?' · Drag to Adjust Position':'')}</title>
           {onStrandedTrainContextMenu&&<rect className="l3-stranded-train-hit" x={marker.x-18} y={marker.y-13} width="36" height="26" rx="6" fill="transparent"/>}
           <g className={studio?'l3-stranded-train-pulse':undefined} opacity={.68+.32*pulseStrength}>
             <Train pose={marker.pose} color={c.fail} variant={description}/>
