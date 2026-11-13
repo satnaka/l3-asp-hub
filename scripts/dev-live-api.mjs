@@ -7,7 +7,7 @@ import {hashPassword} from '../server/auth-crypto.js';
 const root = fileURLToPath(new URL('../',import.meta.url));
 const modules = ['server/auth-api.js','server/auth-crypto.js','server/scenario-validation.js',
   'server/scenarios-api.js','server/cursor-room.js','server/cursor-protocol.js','server/cursors-api.js',
-  'src/domain/catalog.js','src/domain/network.js'].map(path=>({type:'ESModule',path:root+path}));
+  'src/domain/catalog.js','src/domain/network.js','src/domain/strandedTrains.js'].map(path=>({type:'ESModule',path:root+path}));
 const entry = `import {handleAuthRequest} from '../server/auth-api.js';
 import {handleCursorsRequest} from '../server/cursors-api.js';
 import {handleScenarioRequest} from '../server/scenarios-api.js';

@@ -1,5 +1,7 @@
 // User-created scenarios are stored separately from the read-only ASP catalogue.
 // All timestamps are supplied by the caller so migration never invents history.
+import {normaliseStrandedTrains} from './strandedTrains.js';
+
 const validTimestamp = value => Number.isSafeInteger(value) && value >= 0 && value <= 8.64e15;
 const timestamp = value => validTimestamp(value) ? value : null;
 const text = value => typeof value === 'string' ? value.trim() : '';
@@ -44,6 +46,7 @@ export function scenarioSnapshot(scenario = {}) {
     blockedTracks:uniqueBlocks,
     plan:scenario.plan ?? null,
     movements:list(scenario.movements),
+    strandedTrains:normaliseStrandedTrains(scenario.strandedTrains),
     includeSuggested:scenario.includeSuggested === true,
     emptyStart:scenario.emptyStart === true,
   }));

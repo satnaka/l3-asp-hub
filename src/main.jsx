@@ -15,6 +15,7 @@ import {StudioPanels} from './components/StudioPanels';
 import {STATIONS,POINTS,PLANS,MISSIONS,PRESETS,emptyScenario,evaluate,normalizePlanTrackOverrides,toggleTrackBlock} from './domain/engine';
 import {SimulatorMap} from './map/SimulatorMap';
 import {evaluateMovement,movementKey,normaliseMovements} from './domain/manualMovements';
+import {MAX_STRANDED_TRAINS,normaliseStrandedTrains} from './domain/strandedTrains';
 import {movementPreview} from './map/movementPreview';
 import {managedMovementEntries,editScenarioMovement} from './domain/movementEditing';
 import {useSharedScenarios} from './useSharedScenarios';
@@ -36,7 +37,7 @@ const pages=[['simulator','Service Simulator',Activity],['saved','Shared Scenari
 const read=(k,fallback)=>{try{return JSON.parse(localStorage.getItem('line3-studio:'+k))??fallback;}catch{return fallback;}};
 const write=(k,v)=>{try{localStorage.setItem('line3-studio:'+k,JSON.stringify(v));return true;}catch{return false;}};
 function validScenario(raw) {
- const defaults={...emptyScenario(),movements:[],includeSuggested:false,emptyStart:false};
+ const defaults={...emptyScenario(),movements:[],strandedTrains:[],includeSuggested:false,emptyStart:false};
  if(!raw||typeof raw!=='object')return defaults;
  const list=(v,pass)=>[...new Set((Array.isArray(v)?v:[]).filter(pass))];
  const movements=normaliseMovements(raw.movements);
@@ -49,7 +50,7 @@ function validScenario(raw) {
    plan:PLANS.some(p=>p.id===raw.plan)?raw.plan:null,
    ...(PLANS.some(p=>p.id===raw.sourcePlan)?{sourcePlan:raw.sourcePlan}:{}),
    ...(Object.keys(planTrackOverrides).length?{planTrackOverrides}:{}),
-   movements,includeSuggested:movements.length>0&&raw.includeSuggested===true,emptyStart:raw.emptyStart===true,...(raw.movementsEdited===true?{movementsEdited:true}:{}),
+   movements,strandedTrains:normaliseStrandedTrains(raw.strandedTrains),includeSuggested:movements.length>0&&raw.includeSuggested===true,emptyStart:raw.emptyStart===true,...(raw.movementsEdited===true?{movementsEdited:true}:{}),
  };
 }
 function scenarioSignature(s) {
@@ -59,6 +60,7 @@ function scenarioSignature(s) {
  if(s.movementsEdited)fields.push('edited-movements');
  if(s.sourcePlan)fields.push('source-plan-'+s.sourcePlan);
  if(s.planTrackOverrides)fields.push(s.planTrackOverrides);
+ if(s.strandedTrains?.length)fields.push(normaliseStrandedTrains(s.strandedTrains));
  return JSON.stringify(fields);
 }
 const defaultPage=()=>pages.find(p=>p[0]===location.hash.slice(1))?.[0]||'simulator';
@@ -206,6 +208,14 @@ function Shell(){
  function fresh(){requestSwitch(()=>{switchWorkspace({...emptyScenario(),emptyStart:true});notify('New Scenario · No Train Movements');});}
  function togglePoint(point){set(s=>({...s,failedPoints:s.failedPoints.includes(point)?s.failedPoints.filter(p=>p!==point):[...s.failedPoints,point]}));}
  function toggleStation(station,track){set(s=>toggleTrackBlock(s,station,track));}
+ function addStrandedTrain(location){
+   if(scenario.strandedTrains.length>=MAX_STRANDED_TRAINS){notify('This Scenario Has Reached Its Train Marker Limit.');return;}
+   const marker=normaliseStrandedTrains([{...location,id:crypto.randomUUID()}])[0];
+   if(marker&&set(s=>({...s,strandedTrains:[...s.strandedTrains,marker]})))notify('Stranded Train Added');
+ }
+ function removeStrandedTrain(id){
+   if(set(s=>({...s,strandedTrains:s.strandedTrains.filter(train=>train.id!==id)})))notify('Stranded Train Removed');
+ }
  function addArea(kind,id){const k=kind.toLowerCase();if(!set(s=>({...s,[k]:[...new Set([...s[k],id])]})))return;go('simulator');notify(kind+id+' added to scenario');}
  function openPlan(id){go('plans',{detail:PLANS.find(p=>p.id===id)});}
  function loadPlan(id){requestSwitch(()=>{switchWorkspace(createScenarioFromPlan(id));notify('Created an editable copy of ASP '+String(id).padStart(2,'0'));});}
@@ -333,6 +343,7 @@ function Shell(){
      >
        <main className="artboard-slot" id="content" tabIndex={-1} ref={canvasRef}><h1 className="sr-only">Line 3 Service Simulator</h1>
          <SimulatorMap scenarioKey={scenarioKey} timerSession={timerSession} scenario={scenario} result={displayed} missionGlance={missionGlance} areaPreview={areaPreview} scenarioName={displayed.title} onPointClick={togglePoint} onStationClick={toggleStation} theme={theme}
+           onAddStrandedTrain={addStrandedTrain} onRemoveStrandedTrain={removeStrandedTrain}
            readOnly={readOnly||saving||importing} viewMode={viewMode} showEditAction={!!auth.user} onEditScenario={()=>beginEdit()} onSaveScenario={saveFromDiagram} scenarioSaved={viewMode}
            independentPreview={alt} previewOffer={previewOffer} onPreview={previewMission} onReturn={()=>setPreview(null)}/>
        </main>

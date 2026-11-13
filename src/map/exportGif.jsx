@@ -56,7 +56,7 @@ export async function exportGif({scenario,result,view,theme,onProgress,signal,sh
   const scene=buildScene(scenario,result,view),c=colorsFor(theme,scene.routes);
   const figureTitle=result.manualPreview?result.title+' · '+result.movementContext:aspLabel(result)||titleCase(result.title||'Service Planning');
   const title=(view==='full'?'Full Line':'Compact View')+'   /   '+figureTitle;
-  const inputs=[...(scenario.failedPoints||[]),...(scenario.ra||[]).map(i=>'RA'+i),...(scenario.tp||[]).map(i=>'TP'+i),...(scenario.blockedTracks||[]).map(b=>b.station+' T'+b.track)];
+  const inputs=[...(scenario.failedPoints||[]),...(scenario.ra||[]).map(i=>'RA'+i),...(scenario.tp||[]).map(i=>'TP'+i),...(scenario.blockedTracks||[]).map(b=>b.station+' T'+b.track),...scene.strandedTrains.map(train=>'Stranded Train '+train.from+'–'+train.to+' T'+train.track)];
   const planning=scene.routes.filter(r=>r.path);
   if(!planning.length&&!scene.alerts.length)throw new Error('No movement or alerts to animate.');
   const detail=(inputs.length?inputs.join(' · ')+'   /   ':'')+(!scene.routes.length?'No route plotted   /   ':'')+'Planning illustration';
@@ -94,7 +94,7 @@ export async function exportGif({scenario,result,view,theme,onProgress,signal,sh
   // Only a small halo changes around each badge or turnout. Cache the
   // quantized states for those rectangles, never one full image per frame.
   const pulses=scene.alerts.map(p=>{
-    const halfWidth=p.kind==='platform'?26:15,halfHeight=p.kind==='platform'?16:15;
+    const halfWidth=p.kind==='platform'?26:p.kind==='stranded-train'?16:15,halfHeight=p.kind==='platform'?16:15;
     const r={x:Math.floor((p.x-halfWidth)*zoom),y:Math.floor((headerHeight+p.y-halfHeight)*zoom),w:Math.ceil(2*halfWidth*zoom)+2,h:Math.ceil(2*halfHeight*zoom)+2};
     const states=Array.from({length:levels+1},(_,step)=>{paintTile(r,step);return pixels(r);});
     return {...r,states};

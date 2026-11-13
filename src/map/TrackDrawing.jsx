@@ -27,7 +27,7 @@ function chevrons(route, avoid, color) {
   return list;
 }
 
-export function TrackDrawing({scene,colors:c,onPointClick,onStationClick,showPoints=true,exportLabel,studio=false,pulseStrength=0}) {
+export function TrackDrawing({scene,colors:c,onPointClick,onStationClick,onInterstationContextMenu,onStrandedTrainContextMenu,showPoints=true,exportLabel,studio=false,pulseStrength=0}) {
   const {x,scenario}=scene;
   const compactLabel=studio&&scene.condensed;
   const stationWidth=compactLabel?32:42;
@@ -95,6 +95,22 @@ export function TrackDrawing({scene,colors:c,onPointClick,onStationClick,showPoi
           (r.service.spans||[]).map((s,i)=><line key={i} x1={x(s.start)} x2={x(s.end)} y1={railY(s.track)} y2={railY(s.track)} stroke={c[r.color]} strokeWidth="4" strokeDasharray="5 7"/>)}
       </g>)}
       {scene.breaks.map(v=><g key={v} {...layers}><text {...mono} x={v} y="150" fontSize="16" letterSpacing="2">···</text><title>Intermediate stations omitted in compact view</title></g>)}
+      {onInterstationContextMenu&&scene.interstationSegments.map(segment=>{
+        const openMenu=event=>{
+          event.preventDefault();event.stopPropagation();onInterstationContextMenu(event,segment);
+        };
+        const inset=Math.min(2,(segment.x2-segment.x1)/8);
+        return <rect key={segment.from+'-'+segment.to+'-'+segment.track} className="l3-interstation-hit"
+          data-interstation-segment={segment.from+'-'+segment.to+'-'+segment.track}
+          x={segment.x1+inset} width={Math.max(1,segment.x2-segment.x1-2*inset)} y={segment.y-8} height="16"
+          fill="transparent" pointerEvents="all" role="button" tabIndex="0"
+          aria-haspopup="menu" aria-label={'Add Train Between '+segment.from+' and '+segment.to+' on Track '+segment.track}
+          onContextMenu={openMenu} onKeyDown={event=>{
+            if(['Enter',' ','ContextMenu'].includes(event.key)||(event.shiftKey&&event.key==='F10')){
+              event.preventDefault();event.stopPropagation();if(!event.repeat)onInterstationContextMenu(event,segment);
+            }
+          }}/>;
+      })}
       {scene.stations.map(s=><g key={s} {...layers}>
         {stationBadges(s).map(b=>{
           const central=!!b.central,bx=x(b.x)+(b.offsetX||0),by=b.y,t=b.tracks[0];
@@ -148,6 +164,29 @@ export function TrackDrawing({scene,colors:c,onPointClick,onStationClick,showPoi
           <circle className="l3-point-ring" cx={px} cy={py} r="9" fill={selected?c.failBg:c.badge} stroke={selected?c.fail:c.route} strokeWidth="1.7" opacity={selected?1:0}/>
           <circle cx={px} cy={py} r={selected?4.3:3.4} fill={selected?c.fail:activePoint.get(p.id)||c.rail} />
           {(showPoints||selected)&&<text {...mono} x={px} y={labelY} className="l3-point-label" fontSize={compactLabel?9.5:10.5} fontWeight={selected?800:600} fill={selected?c.fail:c.subtle}>{p.id}</text>}
+        </g>;
+      })}
+      {(scene.strandedTrains||[]).map(marker=>{
+        const description='Stranded Train · '+marker.from+'–'+marker.to+' · Track '+marker.track;
+        const openMenu=event=>{
+          event.preventDefault();event.stopPropagation();onStrandedTrainContextMenu?.(event,marker);
+        };
+        return <g key={marker.id} data-stranded-train={marker.id} className="l3-stranded-train"
+          role={onStrandedTrainContextMenu?'button':'img'} tabIndex={onStrandedTrainContextMenu?0:undefined}
+          aria-label={description+(onStrandedTrainContextMenu?' · Open Train Menu':'')}
+          aria-haspopup={onStrandedTrainContextMenu?'menu':undefined}
+          onPointerDown={onStrandedTrainContextMenu?event=>event.stopPropagation():undefined}
+          onContextMenu={onStrandedTrainContextMenu?openMenu:undefined}
+          onKeyDown={onStrandedTrainContextMenu?event=>{
+            if(['Enter',' ','ContextMenu'].includes(event.key)||(event.shiftKey&&event.key==='F10')){
+              event.preventDefault();event.stopPropagation();if(!event.repeat)onStrandedTrainContextMenu(event,marker);
+            }
+          }:undefined}>
+          <title>{description}</title>
+          {onStrandedTrainContextMenu&&<rect className="l3-stranded-train-hit" x={marker.x-18} y={marker.y-13} width="36" height="26" rx="6" fill="transparent"/>}
+          <g className={studio?'l3-stranded-train-pulse':undefined} opacity={.68+.32*pulseStrength}>
+            <Train pose={marker.pose} color={c.fail} variant={description}/>
+          </g>
         </g>;
       })}
     </g>

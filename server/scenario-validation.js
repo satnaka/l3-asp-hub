@@ -1,5 +1,6 @@
 import {MISSIONS, PLANS} from '../src/domain/catalog.js';
 import {POINTS, STATIONS} from '../src/domain/network.js';
+import {MAX_STRANDED_TRAINS, isStrandedTrain, normaliseStrandedTrains} from '../src/domain/strandedTrains.js';
 
 const pointIds = new Set(POINTS.map(point => point.id));
 const stationIds = new Set(STATIONS);
@@ -62,10 +63,22 @@ function movements(value) {
   return [...entries.values()];
 }
 
+function strandedTrains(value) {
+  const entries = array(value ?? [], MAX_STRANDED_TRAINS, 'Stranded trains'), seen = new Set();
+  for (const raw of entries) {
+    const item = object(raw, 'Stranded train');
+    allowedKeys(item, ['id', 'from', 'to', 'track', 'position'], 'Stranded train');
+    if (!isStrandedTrain(item)) invalid('A stranded train requires a valid ID, neighboring stations in west-to-east order, Track 1 or 2, and a position from 0 to 1.');
+    if (seen.has(item.id)) invalid('Stranded train IDs must be unique.');
+    seen.add(item.id);
+  }
+  return normaliseStrandedTrains(entries);
+}
+
 export function validateScenario(raw) {
   const value = object(raw, 'Scenario');
   allowedKeys(value, ['failedPoints', 'ra', 'tp', 'blockedTracks', 'plan', 'sourcePlan', 'planTrackOverrides',
-    'movements', 'includeSuggested', 'emptyStart', 'movementsEdited'], 'Scenario');
+    'movements', 'includeSuggested', 'emptyStart', 'movementsEdited', 'strandedTrains'], 'Scenario');
   const result = {
     failedPoints:ids(value.failedPoints, POINTS.length, id => pointIds.has(id), 'point'),
     ra:ids(value.ra, 17, id => Number.isInteger(id) && id >= 1 && id <= 17, 'RA key'),
@@ -87,6 +100,10 @@ export function validateScenario(raw) {
   result.includeSuggested = boolean(value.includeSuggested, 'Include suggested trains');
   result.emptyStart = boolean(value.emptyStart, 'Empty start');
   if (boolean(value.movementsEdited, 'Edited movements')) result.movementsEdited = true;
+  const markers = strandedTrains(value.strandedTrains);
+  // Omit the empty optional field so saving an older scenario unchanged does
+  // not create a new revision merely because this feature was introduced.
+  if (markers.length) result.strandedTrains = markers;
   return result;
 }
 

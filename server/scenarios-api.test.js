@@ -47,6 +47,31 @@ test('independent clients see a persisted shared scenario and all edited movemen
   assert.equal(otherClient.headers.get('cache-control'),'no-store');
 });
 
+test('stranded markers persist for other viewers, can be individually removed, and never modify ASP references', async t => {
+  const db = context(t), plansBefore = JSON.stringify(PLANS);
+  const first = {id:'stranded-first',from:'3A1',to:'3A2',track:1,position:0.23};
+  const second = {id:'stranded-second',from:'3F1',to:'3F2',track:2,position:0.71};
+  const original = {...scenario(),plan:4,strandedTrains:[first,second]};
+  const created = await send(db,'POST','',draft({scenario:original}),{anonymous:true});
+  assert.equal(created.status,201);
+  const {id} = created.data.entry;
+  const viewed = await send(db,'GET','/' + id,undefined,{anonymous:true});
+  assert.deepEqual(viewed.data.entry.scenario.strandedTrains,[first,second]);
+  const remaining = {...original,strandedTrains:[second]};
+  const removed = await send(db,'PUT','/' + id,{...draft({scenario:remaining}),revision:1});
+  assert.equal(removed.status,200);
+  assert.deepEqual((await send(db,'GET','/' + id)).data.entry.scenario.strandedTrains,[second]);
+  const cleared = await send(db,'PUT','/' + id,{...draft({scenario:{...original,strandedTrains:[]}}),revision:2});
+  assert.equal(cleared.status,200);
+  assert.equal(cleared.data.entry.scenario.strandedTrains,undefined);
+  const history = db.sqlite.prepare('SELECT record_json FROM shared_scenario_versions WHERE scenario_id=? ORDER BY revision').all(id);
+  assert.deepEqual(JSON.parse(history[0].record_json).scenario.strandedTrains,[first,second]);
+  assert.equal((await send(db,'DELETE','/' + id,{revision:3})).status,200);
+  assert.equal((await send(db,'GET','/' + id)).status,404);
+  assert.equal(PLANS.length,23);
+  assert.equal(JSON.stringify(PLANS),plansBefore);
+});
+
 test('simultaneous saves and deletes compare revisions atomically; only one wins',async t => {
   const db = context(t), created = await send(db,'POST','',draft());
   const {id,revision} = created.data.entry;

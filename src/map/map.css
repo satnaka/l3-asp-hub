@@ -47,6 +47,13 @@
 .l3-motion-layer {position:absolute;inset:0;pointer-events:none}
 .l3-moving {display:block;width:100%;height:100%}
 .l3-point[role=button] {cursor:pointer}
+.l3-interstation-hit {cursor:context-menu;outline:none}
+.l3-interstation-hit:focus-visible {stroke:var(--ring);stroke-opacity:.2}
+.l3-stranded-train[role=button] {cursor:context-menu;outline:none}
+.l3-stranded-train:focus-visible .l3-stranded-train-hit {stroke:var(--ring);stroke-width:1.5}
+.l3-stranded-train-pulse {animation:l3-stranded-train-glow 1.8s ease-in-out infinite;pointer-events:none}
+@keyframes l3-stranded-train-glow {0%,100% {opacity:.68} 50% {opacity:.9616}}
+@media(prefers-reduced-motion:reduce) {.l3-stranded-train-pulse {animation:none;opacity:.88}}
 .l3-point[role=button]:hover .l3-point-ring,.l3-point[role=button]:focus .l3-point-ring {opacity:1}
 .l3-point[role=button]:hover .l3-point-label,.l3-point[role=button]:focus .l3-point-label {text-decoration:underline}
 .l3-stage-controls {justify-content:center;align-self:start;flex-wrap:wrap;gap:7px;padding:4px 10px 15px;color:var(--map-ink)}
@@ -73,7 +80,7 @@
 .l3-map .l3-download:hover {background:var(--map-ink);color:var(--map-paper)}
 .l3-export-menu {position:absolute;right:0;bottom:calc(100% + 8px);z-index:10;background:var(--map-paper);color:var(--map-ink);border:1px solid var(--map-border);min-width:215px;border-radius:15px;padding:6px;box-shadow:0 8px 25px #0003}
 .l3-export-menu small {display:block;padding:6px 8px;font-size:10px;color:var(--map-muted)}
-.l3-export-menu button {width:100%;display:flex;align-items:center;gap:9px;padding:9px;border:0;border-radius:10px;text-align:left;background:transparent;color:inherit;font-size:12px;font-weight:600}
+.l3-export-menu button {width:100%;display:flex;align-items:center;justify-content:flex-start;gap:9px;padding:9px;border:0;border-radius:10px;text-align:left;background:transparent;color:inherit;font-size:12px;font-weight:600}
 .l3-export-menu button:hover {background:var(--map-soft)}
 .l3-export-menu em {display:block;font-size:10px;color:var(--map-muted);font-weight:400;font-style:normal}
 .l3-feedback {justify-content:center;gap:7px;flex-shrink:0;padding:6px 12px;border-top:1px solid var(--map-border);font-size:10px;line-height:1.35;text-align:center;color:var(--map-muted)}

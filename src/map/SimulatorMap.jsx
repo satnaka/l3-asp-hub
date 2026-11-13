@@ -8,6 +8,7 @@ import { aspLabel, titleCase } from '../titleCase.js';
 import { HEIGHT, buildScene, colorsFor, routePose } from './geometry.js';
 import { TrackDrawing, MovingTrains } from './TrackDrawing.jsx';
 import { AspTimer } from './AspTimer.jsx';
+import { StrandedTrainMenu } from './StrandedTrainMenu.jsx';
 import { canvasViewport } from './viewport.js';
 import { exportGif } from './exportGif.jsx';
 import './map.css';
@@ -53,7 +54,7 @@ function Playback({scene,colors,playing,speed,slider,clock,resetKey}) {
   return <div ref={wrap} className="l3-motion-layer"><MovingTrains scene={scene} colors={colors} phase={clock.current}/></div>;
 }
 
-export function SimulatorMap({scenario,scenarioKey,timerSession,result,onPointClick,onPoint,onStationClick,theme='light',view:outerView,onViewChange,scenarioName,
+export function SimulatorMap({scenario,scenarioKey,timerSession,result,onPointClick,onPoint,onStationClick,onAddStrandedTrain,onRemoveStrandedTrain,theme='light',view:outerView,onViewChange,scenarioName,
   independentPreview,previewOffer,onPreview,onReturn,missionGlance,areaPreview,onEditScenario,onSaveScenario,scenarioSaved=false,readOnly=false,viewMode=readOnly,showEditAction=true}) {
   const reduceMotion=useReducedMotion();
   const [localView,setView]=useState('compact'),view=outerView||localView;
@@ -61,9 +62,31 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,result,onPointCl
   const [speed,setSpeed]=useState(1),[zoom,setZoom]=useState(1);
   const [{width:viewport,height:viewportHeight},setViewport]=useState({width:900,height:HEIGHT});
   const [expanded,setExpanded]=useState(false),[menu,setMenu]=useState(false),[exporting,setExporting]=useState(false);
+  const [trainMenu,setTrainMenu]=useState(null),trainMenuTarget=useRef(null);
   const {notify,beginExport,updateExport,endExport}=useNotifications();
   const viewportHost=useRef(null),scroll=useRef(null),dropdown=useRef(null),trigger=useRef(null),active=useRef(null),slider=useRef(null),clock=useRef(0),pan=useRef(null);
   const id=useId().replace(/:/g,'');
+  const closeTrainMenu=useCallback((restore=false)=>{
+    if(restore)(trainMenuTarget.current?.isConnected?trainMenuTarget.current:scroll.current)?.focus({preventScroll:true});
+    setTrainMenu(null);
+  },[]);
+  const openTrainMenu=useCallback((event,item,marker=false)=>{
+    if(readOnly)return;
+    event.preventDefault();event.stopPropagation();pan.current=null;
+    const target=event.currentTarget,svg=target.ownerSVGElement;
+    trainMenuTarget.current=target;
+    const matrix=svg?.getScreenCTM();if(!matrix)return;
+    const keyboard=event.type==='keydown';
+    const center=new DOMPoint(marker?item.x:(item.x1+item.x2)/2,item.y).matrixTransform(matrix);
+    const client=keyboard?center:new DOMPoint(event.clientX,event.clientY);
+    const local=client.matrixTransform(matrix.inverse());
+    setMenu(false);
+    setTrainMenu({x:client.x,y:client.y,target,
+      ...(marker?{marker:item}:{location:{from:item.from,to:item.to,track:item.track,
+        position:Math.max(.05,Math.min(.95,(local.x-item.x1)/(item.x2-item.x1)))}})});
+  },[readOnly]);
+  const openSegmentMenu=useCallback((event,segment)=>openTrainMenu(event,segment),[openTrainMenu]);
+  const openMarkerMenu=useCallback((event,marker)=>openTrainMenu(event,marker,true),[openTrainMenu]);
   const fitOverview=view==='compact'&&window.matchMedia('(min-width:1024px)').matches;
   const scene=useMemo(()=>{
     const peek=missionGlance?.service;
@@ -98,6 +121,7 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,result,onPointCl
     if(previousKey.current!==signature){active.current?.abort();setMenu(false);}
     previousKey.current=signature;
   },[signature]);
+  useEffect(()=>{closeTrainMenu();},[signature,view,zoom,expanded,readOnly,closeTrainMenu]);
   useLayoutEffect(()=>{
     const host=viewportHost.current;if(!host)return;
     let frame=0;
@@ -193,7 +217,7 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,result,onPointCl
         <div className="l3-viewport" ref={viewportHost}>
         <div className="l3-scroll" ref={scroll} aria-label="Scrollable Track Map" tabIndex="0"
           onPointerDown={e=>{
-            if(!e.target.closest('.l3-point[role="button"], .l3-station-button')&&e.button===0&&e.pointerType!=='touch'){
+            if(!e.target.closest('.l3-point[role="button"], .l3-station-button, .l3-stranded-train')&&e.button===0&&e.pointerType!=='touch'){
               const el=e.currentTarget;
               pan.current={start:e.clientX,y:e.clientY,left:el.scrollLeft,top:el.scrollTop,scale:el.getBoundingClientRect().width/el.offsetWidth};
               el.setPointerCapture(e.pointerId);
@@ -202,7 +226,8 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,result,onPointCl
           onPointerMove={e=>{if(pan.current){const p=pan.current;scroll.current.scrollLeft=p.left+(p.start-e.clientX)/p.scale;scroll.current.scrollTop=p.top+(p.y-e.clientY)/p.scale;}}}
           onPointerUp={()=>{pan.current=null;}} onPointerCancel={()=>{pan.current=null;}}>
           <div className="l3-artboard" style={{width}}>
-            <Base scene={scene} colors={c} studio onPointClick={readOnly?undefined:onPointClick||onPoint} onStationClick={readOnly?undefined:onStationClick}/>
+            <Base scene={scene} colors={c} studio onPointClick={readOnly?undefined:onPointClick||onPoint} onStationClick={readOnly?undefined:onStationClick}
+              onInterstationContextMenu={readOnly?undefined:openSegmentMenu} onStrandedTrainContextMenu={readOnly?undefined:openMarkerMenu}/>
             <Playback scene={scene} colors={c} playing={playing&&moving} speed={speed} slider={slider} clock={clock} resetKey={signature}/>
           </div>
         </div>
@@ -230,7 +255,8 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,result,onPointCl
     <div className="l3-map-footer">
       <div className="l3-scene-summary"><strong>{caption}</strong><div className="l3-legend">
         {routeLegend.map(r=><span key={r.text}><i style={{background:r.color}}/>{r.text}{r.schematic?' · Schematic':''}</span>)}
-        {!routeLegend.length&&<span><i style={{background:c.rail}}/>Infrastructure Only</span>}
+        {!routeLegend.length&&!scene.strandedTrains.length&&<span><i style={{background:c.rail}}/>Infrastructure Only</span>}
+        {scene.strandedTrains.length>0&&<span><i style={{background:c.fail}}/>Stranded Train{scene.strandedTrains.length>1?'s':''}</span>}
         {(scenario.ra.length>0||scenario.tp.length>0)&&<span><i style={{background:c.strip}}/>Protection</span>}
       </div>{loopsWithTurnbacks.map(({service:s})=><p key={s.id} className="l3-turnbacks">{loopsWithTurnbacks.length>1&&'DID '+s.mission+' · '}{s.from} {s.westPoints.includes('P09')?'pocket':'turnback'} {s.westPoints.join(' → ')} · {s.to} turnback {s.eastPoints.join(' → ')}</p>)}</div>
       <div className="l3-export-wrap" ref={dropdown}>
@@ -255,5 +281,6 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,result,onPointCl
       {independentPreview?<ActionButton size="sm" variant="ghost" onClick={onReturn}>Return to Service Pattern</ActionButton>:
         <ActionButton size="sm" variant="ghost" onClick={()=>onPreview(previewOffer.service)}>Preview DID {previewOffer.mission}</ActionButton>}
     </div>}
+    {trainMenu&&<StrandedTrainMenu menu={trainMenu} onClose={closeTrainMenu} onAdd={onAddStrandedTrain} onRemove={onRemoveStrandedTrain}/>}
   </section>;
 }
