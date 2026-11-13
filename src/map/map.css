@@ -49,10 +49,12 @@
 .l3-point[role=button] {cursor:pointer}
 .l3-interstation-hit {cursor:context-menu;outline:none}
 .l3-interstation-hit:focus-visible {stroke:var(--ring);stroke-opacity:.2}
-.l3-stranded-train[role=button] {cursor:grab;outline:none;touch-action:none}
-.l3-stranded-train[data-dragging=true] {cursor:grabbing}
-.l3-stranded-train:focus-visible .l3-stranded-train-hit {stroke:var(--ring);stroke-width:1.5}
+.l3-stranded-train-control[role=button] {cursor:grab;outline:none;touch-action:none}
+.l3-stranded-train[data-dragging=true] .l3-stranded-train-control {cursor:grabbing}
+.l3-stranded-train-control:focus-visible .l3-stranded-train-hit {stroke:var(--ring);stroke-width:1.5}
 .l3-stranded-train-label text {pointer-events:none}
+.l3-stranded-train-label[role=button] {cursor:pointer;outline:none;touch-action:manipulation}
+.l3-stranded-train-label[role=button]:hover > rect,.l3-stranded-train-label[role=button]:focus-visible > rect {stroke:var(--ring);stroke-width:1.5}
 .l3-stranded-train-pulse {animation:l3-stranded-train-glow 1.8s ease-in-out infinite;pointer-events:none}
 @keyframes l3-stranded-train-glow {0%,100% {opacity:.68} 50% {opacity:.9616}}
 @media(prefers-reduced-motion:reduce) {.l3-stranded-train-pulse {animation:none;opacity:.88}}

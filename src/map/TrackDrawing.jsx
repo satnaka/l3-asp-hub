@@ -188,11 +188,7 @@ export function TrackDrawing({scene,colors:c,onPointClick,onStationClick,onInter
           event.preventDefault();event.stopPropagation();onStrandedTrainContextMenu?.(event,marker);
         };
         return <g key={marker.id} data-stranded-train={marker.id} className="l3-stranded-train"
-          role={onStrandedTrainContextMenu?'button':'img'} tabIndex={onStrandedTrainContextMenu?0:undefined}
-          aria-label={description+(onStrandedTrainContextMenu?' · Open Train Menu':'')}
-          aria-description={strandedTrainInteraction?'Drag along this track or use the Left and Right arrow keys. Right-click to edit the Train ID or remove.':undefined}
-          aria-keyshortcuts={strandedTrainInteraction?'ArrowLeft ArrowRight':undefined}
-          aria-haspopup={onStrandedTrainContextMenu?'dialog':undefined}
+          role={onStrandedTrainContextMenu?'group':'img'} aria-label={description}
           onPointerDown={strandedTrainInteraction?event=>strandedTrainInteraction.onPointerDown(event,marker):onStrandedTrainContextMenu?event=>event.stopPropagation():undefined}
           onPointerMove={strandedTrainInteraction?.onPointerMove}
           onPointerUp={strandedTrainInteraction?.onPointerUp}
@@ -205,12 +201,30 @@ export function TrackDrawing({scene,colors:c,onPointClick,onStationClick,onInter
               event.preventDefault();event.stopPropagation();if(!event.repeat)onStrandedTrainContextMenu(event,marker);
             }
           }:undefined}>
+          <g className="l3-stranded-train-control" role={onStrandedTrainContextMenu?'button':undefined}
+            tabIndex={onStrandedTrainContextMenu?0:undefined}
+            aria-label={onStrandedTrainContextMenu?description+' · Open Train Menu':undefined}
+            aria-description={strandedTrainInteraction?'Drag along this track or use the Left and Right arrow keys. Click the ID box to edit, or right-click the train for more actions.':undefined}
+            aria-keyshortcuts={strandedTrainInteraction?'ArrowLeft ArrowRight':undefined}
+            aria-haspopup={onStrandedTrainContextMenu?'dialog':undefined}>
           <title>{description+(strandedTrainInteraction?' · Drag to Adjust Position':'')}</title>
           {onStrandedTrainContextMenu&&<rect className="l3-stranded-train-hit" x={marker.x-18} y={marker.y-13} width="36" height="26" rx="6" fill="transparent"/>}
           <g className={studio?'l3-stranded-train-pulse':undefined} opacity={.68+.32*pulseStrength}>
             <Train pose={marker.pose} color={c.fail} variant={description}/>
           </g>
-          {trainId&&<g className="l3-stranded-train-label" data-stranded-train-label={marker.id}>
+          </g>
+          {trainId&&<g className="l3-stranded-train-label" data-stranded-train-label={marker.id}
+            role={onStrandedTrainContextMenu?'button':undefined} tabIndex={onStrandedTrainContextMenu?0:undefined}
+            aria-label={onStrandedTrainContextMenu?'Edit Train ID '+trainId:undefined}
+            aria-haspopup={onStrandedTrainContextMenu?'dialog':undefined}
+            onPointerDown={onStrandedTrainContextMenu?event=>event.stopPropagation():undefined}
+            onPointerMove={onStrandedTrainContextMenu?event=>event.stopPropagation():undefined}
+            onPointerUp={onStrandedTrainContextMenu?event=>event.stopPropagation():undefined}
+            onClick={onStrandedTrainContextMenu?openMenu:undefined}
+            onKeyDown={onStrandedTrainContextMenu?event=>{
+              event.stopPropagation();
+              if(['Enter',' '].includes(event.key)){event.preventDefault();if(!event.repeat)openMenu(event);}
+            }:undefined}>
             <rect x={labelX} y={labelY} width={labelWidth} height={labelHeight} rx="5" fill={c.badge} stroke={c.edge} strokeWidth=".8"/>
             <text x={labelX+7} y={labelY+12.5} textLength={labelWidth-14} lengthAdjust="spacingAndGlyphs" fontFamily={mono.fontFamily} fontSize="10" fontWeight="600" fill={c.ink}>{trainId}</text>
           </g>}

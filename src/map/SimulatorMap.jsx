@@ -81,9 +81,9 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,result,onPointCl
     if(readOnly)return;
     event.preventDefault();event.stopPropagation();pan.current=null;
     const target=event.currentTarget,svg=target.ownerSVGElement;
-    trainMenuTarget.current=target;
+    trainMenuTarget.current=marker?target.closest('.l3-stranded-train')?.querySelector('.l3-stranded-train-control')||target:target;
     const matrix=svg?.getScreenCTM();if(!matrix)return;
-    const keyboard=event.type==='keydown';
+    const keyboard=event.type==='keydown'||event.type==='click'&&event.detail===0;
     const center=new DOMPoint(marker?item.x:(item.x1+item.x2)/2,item.y).matrixTransform(matrix);
     const client=keyboard?center:new DOMPoint(event.clientX,event.clientY);
     const local=client.matrixTransform(matrix.inverse());

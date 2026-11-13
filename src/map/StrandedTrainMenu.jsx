@@ -19,7 +19,6 @@ export function StrandedTrainMenu({menu,placement={allowed:true},onClose,onAdd,o
     const element=ref.current,rect=element.getBoundingClientRect();
     setPosition({left:Math.max(8,Math.min(menu.x,window.innerWidth-rect.width-8)),
       top:Math.max(8,Math.min(menu.y,window.innerHeight-rect.height-8))});
-    element.querySelector('input')?.focus({preventScroll:true});
     const outside=event=>{if(!element.contains(event.target))onClose(false);};
     const dismiss=()=>onClose(false);
     document.addEventListener('pointerdown',outside);
@@ -33,6 +32,12 @@ export function StrandedTrainMenu({menu,placement={allowed:true},onClose,onAdd,o
       window.removeEventListener('blur',dismiss);
     };
   },[menu,onClose]);
+  useLayoutEffect(()=>{
+    if(!position)return;
+    const input=ref.current?.querySelector('input');
+    input?.focus({preventScroll:true});
+    if(marker)input?.select();
+  },[position,marker]);
   return createPortal(<motion.div ref={ref} className="l3-train-context" role="dialog" aria-label="Stranded Train" aria-describedby={!placement.allowed?descriptionId:undefined}
     style={{...position,visibility:position?'visible':'hidden'}}
     initial={reduceMotion?false:{opacity:0,y:3}} animate={{opacity:1,y:0}}

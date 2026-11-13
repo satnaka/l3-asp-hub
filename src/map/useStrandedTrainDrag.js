@@ -42,7 +42,7 @@ export function useStrandedTrainDrag({scene,scroll,readOnly,onMove}) {
     if(readOnly||event.button!==0||!event.isPrimary)return;
     const node=event.currentTarget,svg=node.ownerSVGElement,matrix=svg?.getScreenCTM();
     if(!matrix)return;
-    event.preventDefault();finish();node.focus({preventScroll:true});
+    event.preventDefault();finish();node.querySelector('.l3-stranded-train-control')?.focus({preventScroll:true});
     const local=new DOMPoint(event.clientX,event.clientY).matrixTransform(matrix.inverse());
     const current={node,svg,scene,marker,pointerId:event.pointerId,offset:local.x-marker.x,
       startX:event.clientX,clientX:event.clientX,clientY:event.clientY,moved:false,frame:0,lastTime:null};
