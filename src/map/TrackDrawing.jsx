@@ -1,5 +1,6 @@
 import React from 'react';
 import './status.css';
+import {StrandedTrainLabel} from './StrandedTrainLabel.jsx';
 import { D1_POCKET_END_X } from '../domain/routes.js';
 import { pointById, stationX } from '../domain/network.js';
 import { getEditableTrackBlocks } from '../domain/engine.js';
@@ -27,7 +28,7 @@ function chevrons(route, avoid, color) {
   return list;
 }
 
-export function TrackDrawing({scene,colors:c,onPointClick,onStationClick,onInterstationContextMenu,onStrandedTrainContextMenu,strandedTrainInteraction,showPoints=true,exportLabel,studio=false,pulseStrength=0}) {
+export function TrackDrawing({scene,colors:c,onPointClick,onStationClick,onInterstationContextMenu,onStrandedTrainContextMenu,onUpdateStrandedTrainId,strandedTrainInteraction,showPoints=true,exportLabel,studio=false,pulseStrength=0}) {
   const {x,scenario}=scene;
   const compactLabel=studio&&scene.condensed;
   const stationWidth=compactLabel?32:42;
@@ -213,21 +214,9 @@ export function TrackDrawing({scene,colors:c,onPointClick,onStationClick,onInter
             <Train pose={marker.pose} color={c.fail} variant={description}/>
           </g>
           </g>
-          {trainId&&<g className="l3-stranded-train-label" data-stranded-train-label={marker.id}
-            role={onStrandedTrainContextMenu?'button':undefined} tabIndex={onStrandedTrainContextMenu?0:undefined}
-            aria-label={onStrandedTrainContextMenu?'Edit Train ID '+trainId:undefined}
-            aria-haspopup={onStrandedTrainContextMenu?'dialog':undefined}
-            onPointerDown={onStrandedTrainContextMenu?event=>event.stopPropagation():undefined}
-            onPointerMove={onStrandedTrainContextMenu?event=>event.stopPropagation():undefined}
-            onPointerUp={onStrandedTrainContextMenu?event=>event.stopPropagation():undefined}
-            onClick={onStrandedTrainContextMenu?openMenu:undefined}
-            onKeyDown={onStrandedTrainContextMenu?event=>{
-              event.stopPropagation();
-              if(['Enter',' '].includes(event.key)){event.preventDefault();if(!event.repeat)openMenu(event);}
-            }:undefined}>
-            <rect x={labelX} y={labelY} width={labelWidth} height={labelHeight} rx="5" fill={c.badge} stroke={c.edge} strokeWidth=".8"/>
-            <text x={labelX+7} y={labelY+12.5} textLength={labelWidth-14} lengthAdjust="spacingAndGlyphs" fontFamily={mono.fontFamily} fontSize="10" fontWeight="600" fill={c.ink}>{trainId}</text>
-          </g>}
+          {trainId&&<StrandedTrainLabel marker={marker} trainId={trainId} x={labelX} y={labelY}
+            width={labelWidth} height={labelHeight} canvasWidth={scene.width} colors={c} fontFamily={mono.fontFamily}
+            onSave={onUpdateStrandedTrainId}/>}
         </g>;
       })}
     </g>

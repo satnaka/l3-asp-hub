@@ -229,6 +229,7 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,result,onPointCl
           <div className="l3-artboard" style={{width}}>
             <Base scene={scene} colors={c} studio onPointClick={readOnly?undefined:onPointClick||onPoint} onStationClick={readOnly?undefined:onStationClick}
               onInterstationContextMenu={readOnly?undefined:openSegmentMenu} onStrandedTrainContextMenu={readOnly?undefined:openMarkerMenu}
+              onUpdateStrandedTrainId={readOnly?undefined:onUpdateStrandedTrainId}
               strandedTrainInteraction={readOnly?undefined:trainDrag}/>
             <Playback scene={scene} colors={c} playing={playing&&moving} speed={speed} slider={slider} clock={clock} resetKey={signature}/>
           </div>
