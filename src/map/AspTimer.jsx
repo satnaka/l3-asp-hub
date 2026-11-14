@@ -1,5 +1,5 @@
-import React, { useEffect, useState } from 'react';
-import { Pause, Play, RotateCcw, Square, Timer } from 'lucide-react';
+import React, { useEffect, useRef, useState } from 'react';
+import { Pause, Play, RotateCcw, Square } from 'lucide-react';
 import { ActionButton } from '../components/ProUI';
 
 const storageKey = 'line3-asp-duration-v1';
@@ -59,6 +59,7 @@ function Timestamp({label, value}) {
 export function AspTimer({ scenarioKey }) {
   const [timer, setTimer] = useState(() => restore(scenarioKey));
   const [now, setNow] = useState(Date.now);
+  const actionRef = useRef(null);
   const running = timer.startedAt !== null;
   const hasRun = running || timer.endedAt !== null || timer.elapsedMs > 0;
   const action = running ? 'Pause' : hasRun && !timer.stopped ? 'Resume' : 'Start';
@@ -93,6 +94,7 @@ export function AspTimer({ scenarioKey }) {
     const time = Date.now();
     setNow(time);
     setTimer({ ...timer, elapsedMs: elapsedAt(timer, time), startedAt: null, endedAt: time, stopped });
+    if (stopped) actionRef.current?.focus();
   }
 
   function start() {
@@ -107,27 +109,29 @@ export function AspTimer({ scenarioKey }) {
 
   return (
     <div className="l3-asp-timer" role="group" aria-label="ASP Timer" data-running={running}>
-      <div className="l3-riyadh-clock" aria-live="off">
-        <span>Riyadh Time (KSA)</span><time dateTime={new Date(now).toISOString()}>{riyadhTime.format(now)}</time>
-      </div>
-      <div className="l3-timer-controls">
-        <span className="l3-timer-label"><Timer size={14} aria-hidden="true" />ASP Duration</span>
+      <div className="l3-timer-strip">
+        <div className="l3-riyadh-clock" aria-label="Riyadh Time (KSA)" aria-live="off">
+          <span>KSA</span><time dateTime={new Date(now).toISOString()}>{riyadhTime.format(now)}</time>
+        </div>
+        <span className="l3-timer-divider" aria-hidden="true" />
         <span className="l3-timer-readout" role="timer" aria-label="Elapsed ASP Duration" aria-live="off">
           {formatDuration(Math.floor(elapsedAt(timer, now) / 1000))}
         </span>
-        <ActionButton type="button" size="icon" variant="secondary" className="l3-timer-action"
-          aria-label={action + ' ASP Timer'} onClick={running ? () => finish(false) : start}>
-          {running ? <Pause size={14} aria-hidden="true" /> : <Play size={14} aria-hidden="true" />}
-        </ActionButton>
-        {hasRun && !timer.stopped && <ActionButton type="button" size="icon" variant="ghost"
-          className="l3-timer-stop" aria-label="Stop ASP Timer" onClick={() => finish(true)}>
-          <Square size={13} aria-hidden="true" />
-        </ActionButton>}
-        <ActionButton type="button" size="icon" variant="ghost" className="l3-timer-reset"
-          disabled={!hasRun} aria-label="Reset ASP Timer"
-          onClick={() => setTimer(idle)}>
-          <RotateCcw size={13} aria-hidden="true" />
-        </ActionButton>
+        <div className="l3-timer-controls">
+          <ActionButton ref={actionRef} type="button" size="icon" variant="secondary" className="l3-timer-action"
+            aria-label={action + ' ASP Timer'} onClick={running ? () => finish(false) : start}>
+            {running ? <Pause size={14} aria-hidden="true" /> : <Play size={14} aria-hidden="true" />}
+          </ActionButton>
+          {hasRun && !timer.stopped && <ActionButton type="button" size="icon" variant="ghost"
+            className="l3-timer-stop" aria-label="Stop ASP Timer" onClick={() => finish(true)}>
+            <Square size={13} aria-hidden="true" />
+          </ActionButton>}
+          {timer.stopped && hasRun && <ActionButton type="button" size="icon" variant="ghost" className="l3-timer-reset"
+            aria-label="Reset ASP Timer"
+            onClick={() => { setTimer(idle); actionRef.current?.focus(); }}>
+            <RotateCcw size={13} aria-hidden="true" />
+          </ActionButton>}
+        </div>
       </div>
       {!running && hasRun && <dl className="l3-timer-range" aria-label="Session Times in Riyadh">
         <Timestamp label="Started" value={timer.firstStartedAt}/>

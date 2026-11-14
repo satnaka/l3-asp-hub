@@ -97,7 +97,7 @@ body { font-family:var(--font-sans); }
 .l3-asp-timer {
   --timer-running-border:#c72943;
   display:flex; flex:none; flex-direction:column; align-items:center; max-width:100%;
-  gap:6px; padding:6px 10px; border:1px solid var(--border); border-radius:14px;
+  gap:0; padding:5px 8px; border:1px solid var(--border); border-radius:12px;
   background:var(--card); color:var(--foreground);
 }
 :root[data-theme=dark] .l3-asp-timer { --timer-running-border:#ff647d; }
@@ -109,16 +109,15 @@ body { font-family:var(--font-sans); }
 @media (prefers-reduced-motion:no-preference) {
   .l3-asp-timer[data-running=true] { animation:asp-timer-border-pulse 2s ease-in-out infinite; }
 }
-.l3-riyadh-clock, .l3-timer-controls {
-  display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:6px;
-}
-.l3-riyadh-clock { font-size:11px; font-weight:500; color:var(--muted-foreground); }
-.l3-riyadh-clock time { color:var(--foreground); font-size:14px; font-weight:600; font-variant-numeric:tabular-nums; }
-.l3-timer-label { display:inline-flex; align-items:center; gap:5px; font-size:11px; font-weight:500; color:var(--muted-foreground); }
-.l3-asp-timer[data-running=true] .l3-timer-label svg { color:var(--primary); }
-.l3-timer-readout { margin-inline:4px; font:600 18px/1.2 var(--font-sans); font-variant-numeric:tabular-nums; }
+.l3-timer-strip { display:flex; align-items:center; gap:10px; white-space:nowrap; }
+.l3-riyadh-clock { display:flex; align-items:center; gap:5px; font-size:11px; font-weight:500; color:var(--muted-foreground); }
+.l3-riyadh-clock span { font-size:9px; letter-spacing:.04em; }
+.l3-riyadh-clock time { font-variant-numeric:tabular-nums; }
+.l3-timer-divider { width:1px; height:15px; background:var(--border); }
+.l3-timer-controls { display:grid; grid-template-columns:repeat(2,28px); align-items:center; gap:4px; }
+.l3-timer-readout { font:600 18px/1.2 var(--font-sans); font-variant-numeric:tabular-nums; }
 .l3-asp-timer :is(.l3-timer-action,.l3-timer-stop,.l3-timer-reset) {
-  width:30px; height:30px; min-height:30px; padding:0; border-radius:8px;
+  width:28px; min-width:28px; height:28px; min-height:28px; padding:0; border-radius:7px;
 }
 .l3-asp-timer .l3-timer-action { background:var(--control-success); color:var(--primary-foreground); border-color:transparent; }
 .l3-asp-timer[data-running=true] .l3-timer-action { background:var(--control-warning); }
@@ -126,16 +125,16 @@ body { font-family:var(--font-sans); }
 .l3-asp-timer .l3-timer-stop { color:var(--control-danger); background:color-mix(in srgb,var(--control-danger) 15%,var(--card)); }
 .l3-asp-timer .l3-timer-reset:not(:disabled) { color:var(--primary); }
 .l3-timer-range {
-  display:flex; flex-wrap:wrap; align-self:stretch; justify-content:center;
-  gap:4px 16px; margin:0; padding:5px 0 1px; text-align:center;
-  border-top:1px solid var(--border); font-size:11px;
+  display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-self:stretch; contain:inline-size;
+  gap:4px 12px; margin:5px 0 0; padding:5px 0 1px; text-align:center;
+  border-top:1px solid var(--border); font-size:10px; line-height:1.5;
 }
 .l3-timer-range dt { color:var(--muted-foreground); }
 .l3-timer-range dd { margin:0; font-variant-numeric:tabular-nums; }
-@media (min-width:1024px) and (max-height:820px) {
-  .l3-asp-timer { gap:4px; padding-block:5px; }
-  .l3-timer-range { gap:4px 12px; font-size:10px; }
-  .l3-timer-range > div { display:flex; align-items:center; gap:5px; }
+@container (max-width:360px) {
+  .l3-timer-strip { gap:6px; }
+  .l3-riyadh-clock { font-size:10px; gap:4px; }
+  .l3-timer-readout { font-size:16px; }
 }
 @media (prefers-contrast:more) {
   :root, :root[data-theme=dark] { --border:color-mix(in srgb,var(--foreground) 50%,var(--card)); }
