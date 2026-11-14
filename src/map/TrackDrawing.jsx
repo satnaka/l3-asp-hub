@@ -28,7 +28,7 @@ function chevrons(route, avoid, color) {
   return list;
 }
 
-export function TrackDrawing({scene,colors:c,onPointClick,onStationClick,onInterstationContextMenu,onStrandedTrainContextMenu,onUpdateStrandedTrainId,strandedTrainInteraction,showPoints=true,exportLabel,studio=false,pulseStrength=0}) {
+export function TrackDrawing({scene,colors:c,onPointClick,onStationClick,onInterstationContextMenu,onStrandedTrainContextMenu,onUpdateStrandedTrainId,strandedTrainInteraction,showPoints=true,exportLabel,studio=false,pulseStrength=0,focusedRoute=null}) {
   const {x,scenario}=scene;
   const compactLabel=studio&&scene.condensed;
   const stationWidth=compactLabel?32:42;
@@ -91,7 +91,9 @@ export function TrackDrawing({scene,colors:c,onPointClick,onStationClick,onInter
         </g>)}
 
       </g>}
-      {scene.routes.map(r=><g key={r.service.id} {...layers} data-mission-glance={r.service.glance?r.service.mission:undefined}>
+      {scene.routes.map(r=><g key={r.service.id} {...layers} data-service-route={r.service.id}
+        opacity={focusedRoute&&r.service.id!==focusedRoute&&!r.service.glance ? .2 : 1}
+        data-mission-glance={r.service.glance?r.service.mission:undefined}>
         {r.path?<><path className={r.service.glance?'l3-glance-route':undefined} d={svgPath(r.path.points)} stroke={c[r.color]} strokeWidth={r.service.glance?3.6:4.8} strokeDasharray={r.service.glance?'9 7':undefined} strokeLinejoin="round" strokeLinecap="round" fill="none"/>{!r.service.glance&&chevrons(r,avoid,c[r.color])}</>:
           (r.service.spans||[]).map((s,i)=><line key={i} x1={x(s.start)} x2={x(s.end)} y1={railY(s.track)} y2={railY(s.track)} stroke={c[r.color]} strokeWidth="4" strokeDasharray="5 7"/>)}
       </g>)}
@@ -223,8 +225,8 @@ export function TrackDrawing({scene,colors:c,onPointClick,onStationClick,onInter
   </svg>;
 }
 
-export function Train({pose,color,variant}) {
-  return <g transform={'translate('+pose.x+' '+pose.y+') rotate('+pose.angle+')'} aria-label={variant} pointerEvents="none">
+export function Train({pose,color,variant,opacity=1,routeId}) {
+  return <g transform={'translate('+pose.x+' '+pose.y+') rotate('+pose.angle+')'} opacity={opacity} data-service-train={routeId} aria-label={variant} pointerEvents="none">
     <rect x="-12.5" y="-5.6" width="25" height="11.2" rx="4.4" fill={color} stroke="#fff" strokeWidth="1.4"/>
     <path d="M-9 -3.8H8" stroke="#fff" strokeOpacity=".62" strokeWidth="1" strokeLinecap="round"/>
     <path d="M-9 3.7H8" stroke="#102938" strokeOpacity=".32" strokeWidth="1" strokeLinecap="round"/>
@@ -233,8 +235,8 @@ export function Train({pose,color,variant}) {
   </g>;
 }
 
-export function MovingTrains({scene,colors,phase}) {
+export function MovingTrains({scene,colors,phase,focusedRoute=null}) {
   return <svg className="l3-moving" viewBox={'0 0 '+scene.width+' '+HEIGHT} xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-    {scene.routes.filter(r=>r.path&&!r.service.glance).map(r=><Train key={r.service.id} pose={routePose(r,phase)} color={trainColor(r,colors)} variant={r.service.trainMovementNote?'DID '+r.service.mission+' Train Movement · '+r.service.label:r.service.label}/>)}
+    {scene.routes.filter(r=>r.path&&!r.service.glance).map(r=><Train key={r.service.id} pose={routePose(r,phase)} color={trainColor(r,colors)} routeId={r.service.id} opacity={focusedRoute&&r.service.id!==focusedRoute ? .2 : 1} variant={r.service.trainMovementNote?'DID '+r.service.mission+' Train Movement · '+r.service.label:r.service.label}/>)}
   </svg>;
 }

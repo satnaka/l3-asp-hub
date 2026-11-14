@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {canvasViewport} from '../map/viewport.js';
+import {canvasViewport,viewportAnchor,viewportPosition} from '../map/viewport.js';
 import {HEIGHT,buildScene} from '../map/geometry.js';
 import {evaluate} from './engine.js';
 
@@ -24,4 +24,41 @@ test('hidden mobile panes do not replace the last useful canvas measurement',()=
   assert.equal(canvasViewport(0,0),null);
   assert.equal(canvasViewport(500,0),null);
   assert.equal(canvasViewport(NaN,300),null);
+});
+
+test('a user viewport stays on the same infrastructure through faults and protection previews',()=>{
+  const original=buildScene({},evaluate({}),'compact',900,true);
+  const slot={clientWidth:500,clientHeight:200};
+  const width=original.width*1.8;
+  const before={scene:original,width,...slot,left:original.x(950)*1.8-250,top:80};
+  const anchor=viewportAnchor(before);
+  const scenarios=[{failedPoints:['P06']},{ra:[7],tp:[8]}];
+  const changed=scenarios.map(scenario=>buildScene(scenario,evaluate(scenario),'compact',900,true));
+  changed.push(buildScene({},evaluate({}),'compact',900,true,{type:'ra',id:8}));
+  for(const scene of changed){
+    const next={scene,width:scene.width*1.8,...slot};
+    const position=viewportPosition(anchor,next);
+    const restored=viewportAnchor({...next,...position});
+    assert.ok(Math.abs(restored.location-anchor.location)<1e-6);
+    assert.ok(Math.abs(restored.y-anchor.y)<1e-6);
+  }
+});
+
+test('zooming a fitted diagram keeps its central infrastructure in view',()=>{
+  const scene=buildScene({},evaluate({}),'full');
+  const slot={clientWidth:900,clientHeight:400};
+  const fitted={scene,width:800,...slot,left:0,top:0};
+  const anchor=viewportAnchor(fitted);
+  const zoomed={scene,width:1600,...slot};
+  const position=viewportPosition(anchor,zoomed);
+  const restored=viewportAnchor({...zoomed,...position});
+  assert.ok(Math.abs(restored.location-anchor.location)<1e-6);
+  assert.ok(Math.abs(restored.y-anchor.y)<1e-6);
+});
+
+test('restoring a viewport clamps to the drawing bounds',()=>{
+  const scene=buildScene({},evaluate({}),'full');
+  const slot={scene,width:600,clientWidth:800,clientHeight:400};
+  assert.deepEqual(viewportPosition({location:0,y:0},slot),{left:0,top:0});
+  assert.deepEqual(viewportPosition({location:1900,y:HEIGHT},slot),{left:0,top:0});
 });

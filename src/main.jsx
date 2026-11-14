@@ -20,6 +20,8 @@ import {buildScene,strandedTrainPlacement} from './map/geometry';
 import {movementPreview} from './map/movementPreview';
 import {managedMovementEntries,editScenarioMovement} from './domain/movementEditing';
 import {useSharedScenarios} from './useSharedScenarios';
+import {useScenarioHistory} from './useScenarioHistory';
+import {scenarioHistoryShortcut} from './domain/scenarioHistory';
 import {getSharedScenario,createSharedScenario,duplicateSharedScenario,updateSharedScenario,deleteSharedScenario,sharedRevisionNumber} from './domain/sharedScenarios';
 import {resetAspTimer} from './map/AspTimer';
 import {Controls} from './ScenarioControls';
@@ -97,7 +99,8 @@ function Shell(){
  const auth=useAuth();
  const [loginOpen,setLoginOpen]=useState(false),[accountOpen,setAccountOpen]=useState(false);
  const pendingLogin=useRef(null);
- const [page,setPage]=useState(defaultPage),[scenario,setScenario]=useState(initialScenario);
+ const [page,setPage]=useState(defaultPage);
+ const scenarioHistory=useScenarioHistory(initialScenario,validScenario),{scenario}=scenarioHistory;
  const [appearance,setAppearance]=useState(()=>{const value=read('appearance','dark');return ['dark','light','system'].includes(value)?value:'dark';});
  const [systemDark,setSystemDark]=useState(()=>matchMedia('(prefers-color-scheme: dark)').matches);
  const theme=appearance==='system'?(systemDark?'dark':'light'):appearance;
@@ -151,13 +154,30 @@ function Shell(){
  useEffect(()=>{function updatePage(){setPage(defaultPage());setDrawer(null);setModal(null);}window.addEventListener('hashchange',updatePage);return()=>window.removeEventListener('hashchange',updatePage);},[]);
  useEffect(()=>{write('current',scenario);},[scenario]);useEffect(()=>{document.documentElement.dataset.theme=theme;document.documentElement.classList.toggle('dark',theme==='dark');document.documentElement.style.colorScheme=theme;write('appearance',appearance);document.querySelector('meta[name=theme-color]')?.setAttribute('content',theme==='dark'?'#000000':'#fff');},[theme,appearance]);
  const result=useMemo(()=>evaluate(scenario),[scenario]);
- const applyScenario=v=>{clearPresetLink();setPreview(null);setGlanceMission(null);setAreaPreview(null);setScenario(prev=>validScenario(typeof v==='function'?v(prev):v));};
- const set=v=>{
+ const clearScenarioPreview=()=>{clearPresetLink();setPreview(null);setGlanceMission(null);setAreaPreview(null);};
+ const applyScenario=(v,mode='edit')=>{clearScenarioPreview();scenarioHistory[mode](v);};
+ const allowScenarioEdit=()=>{
    if(operation.current){notify('Please wait for the unpublished library update.');return false;}
    if(readOnly){notify('View Mode · Open Unpublished Scenarios and Choose Edit.');return false;}
    if(guestPreview){setActiveSavedId(null);setActiveRevision(null);setEditMode(true);notify('Working Copy · The Saved Scenario Is Unchanged.');}
-   applyScenario(v);return true;
+   return true;
  };
+ const set=v=>{if(!allowScenarioEdit())return false;applyScenario(v);return true;};
+ const canUndo=!readOnly&&!saving&&!importing&&scenarioHistory.canUndo;
+ const canRedo=!readOnly&&!saving&&!importing&&scenarioHistory.canRedo;
+ const undoScenario=()=>{if(!canUndo||!allowScenarioEdit())return;clearScenarioPreview();scenarioHistory.undo();};
+ const redoScenario=()=>{if(!canRedo||!allowScenarioEdit())return;clearScenarioPreview();scenarioHistory.redo();};
+ useEffect(()=>{
+   const onKeyDown=event=>{
+     if(page!=='simulator')return;
+     const dialogOpen=Boolean(modal||drawer||loginOpen||accountOpen||document.querySelector('dialog[open],[role="dialog"][aria-modal="true"],[role="alertdialog"][aria-modal="true"]'));
+     const action=scenarioHistoryShortcut(event,{dialogOpen});
+     if(action==='undo'&&canUndo){event.preventDefault();undoScenario();}
+     if(action==='redo'&&canRedo){event.preventDefault();redoScenario();}
+   };
+   window.addEventListener('keydown',onKeyDown);
+   return()=>window.removeEventListener('keydown',onKeyDown);
+ },[page,modal,drawer,loginOpen,accountOpen,canUndo,canRedo,undoScenario,redoScenario]);
  const missionGlance=useMemo(()=>glanceMission?evaluateMovement({kind:'mission',mission:glanceMission},scenario,result):null,[glanceMission,scenario,result]);
  const scenarioKey=scenarioSignature(scenario);
  const preset=PRESETS.find(p=>scenarioSignature(p.scenario)===scenarioKey);
@@ -190,7 +210,7 @@ function Shell(){
  const draftTitle=sourcePlan?'ASP '+String(sourcePlan.id).padStart(2,'0')+' Copy':'New Scenario';
  function go(id,options={}){setMobilePane('canvas');setCatalog({key:Date.now(),q:options.q||'',detail:options.detail||null});setPage(id);setModal(null);setDrawer(null);if(location.hash!=='#'+id)location.hash=id;window.scrollTo({top:0});}
  function switchWorkspace(next,id=null,revision=scenarioRecordRevision(saved.find(item=>item.id===id))){
-   resetAspTimer();setTimerSession(i=>i+1);applyScenario(next);setActiveSavedId(id);setEditMode(!id);
+   resetAspTimer();setTimerSession(i=>i+1);applyScenario(next,'reset');setActiveSavedId(id);setEditMode(!id);
    setDraftBaseline(scenarioSnapshot(validScenario(next)));setActiveRevision(revision);go('simulator');
  }
  function requestSwitch(action){if(operation.current){notify('Please wait for the unpublished library update.');return;}if(dirty){pendingSwitch.current=action;setModal('unsaved');}else action();}
@@ -267,7 +287,7 @@ function Shell(){
        :await createSharedScenario({...data,id:intent?.createId??crypto.randomUUID()});
      const entry=library.accept(returned);
      if(intent?.kind!=='metadata'){
-       applyScenario(entry.scenario);setActiveSavedId(entry.id);setDraftBaseline(scenarioSnapshot(entry.scenario));
+       applyScenario(entry.scenario,'replace');setActiveSavedId(entry.id);setDraftBaseline(scenarioSnapshot(entry.scenario));
        setActiveRevision(scenarioRecordRevision(entry));setEditMode(false);setDrawer(null);
      }else if(entry.id===activeSavedId&&activeRevision===intent.revision)setActiveRevision(scenarioRecordRevision(entry));
      setModal(null);notify(intent?.id?'Scenario updated':'Saved to Unpublished Scenarios');
@@ -351,7 +371,7 @@ function Shell(){
      user={auth.user} onlineUsers={auth.onlineUsers} authLoading={auth.loading} onAccount={()=>{if(auth.user){setAccountOpen(true);auth.refreshUsers();}else{pendingLogin.current=null;setLoginOpen(true);}}}/>
    {page==='simulator'?<>
      <nav className="mobile-panes" aria-label="Studio panels">{[['canvas','Canvas',MonitorPlay],['library','Scenarios',Layers3],['inspector','Configure',SlidersHorizontal]].map(([id,label,Icon])=><ActionButton variant="ghost" size="sm" key={id} aria-pressed={mobilePane===id} onClick={()=>setMobilePane(id)}><Icon size={13}/>{label}</ActionButton>)}</nav>
-     <StudioPanels mobilePane={mobilePane} onNew={fresh} onManage={()=>go('saved')} onPlans={()=>go('plans')}
+     <StudioPanels scenario={scenario} mobilePane={mobilePane} onNew={fresh} onManage={()=>go('saved')} onPlans={()=>go('plans')}
        library={<SceneLibrary presets={libraryPresets} activeId={activeSaved?null:preset?.id} activeSaved={activeSaved} canSave={!!auth.user} draftTitle={draftTitle} sourcePlan={sourcePlan?.id} dirty={dirty} savedCount={saved.length} libraryLoading={library.loading} libraryError={library.error}
          onSelect={loadPreset} onNew={fresh} onSaveCopy={()=>saveDialog(true)} onManage={()=>go('saved')} onPlans={()=>go('plans')}
          onDeletePreset={entry=>requestDelete('preset',entry)}
@@ -362,7 +382,8 @@ function Shell(){
          scenario={scenario} update={set} resultTitle={result.title} onPreviewPoint={previewPoint} onPreviewArea={previewArea} onShowCanvas={()=>setMobilePane('canvas')}/>}
      >
        <main className="artboard-slot" id="content" tabIndex={-1} ref={canvasRef}><h1 className="sr-only">Line 3 Service Simulator</h1>
-         <SimulatorMap scenarioKey={scenarioKey} timerSession={timerSession} scenario={scenario} result={displayed} missionGlance={missionGlance} areaPreview={areaPreview} scenarioName={displayed.title} onPointClick={togglePoint} onStationClick={toggleStation} theme={theme}
+         <SimulatorMap scenarioKey={scenarioKey} timerSession={timerSession} workspaceSession={timerSession} scenario={scenario} result={displayed} missionGlance={missionGlance} areaPreview={areaPreview} scenarioName={displayed.title} onPointClick={togglePoint} onStationClick={toggleStation} theme={theme}
+           canUndo={canUndo} canRedo={canRedo} onUndo={undoScenario} onRedo={redoScenario}
            onAddStrandedTrain={addStrandedTrain} onRemoveStrandedTrain={removeStrandedTrain} onMoveStrandedTrain={moveStrandedTrain} onUpdateStrandedTrainId={updateStrandedTrainId}
            readOnly={readOnly||saving||importing} viewMode={viewMode} showEditAction={!!auth.user} onEditScenario={()=>beginEdit()} onSaveScenario={saveFromDiagram} scenarioSaved={viewMode}
            independentPreview={alt} previewOffer={previewOffer} onPreview={previewMission} onReturn={()=>setPreview(null)}/>

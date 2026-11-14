@@ -1,6 +1,7 @@
 import { Children, cloneElement, useEffect, useId, useRef, useState } from 'react';
 import { ArrowLeftRight, BookOpen, ChevronLeft, ChevronRight, FilePenLine, FilePlus2, GitBranch, PanelLeftClose, PanelLeftOpen, PanelRightOpen, PanelsLeftBottom, Route, Shield, Building2, Zap } from 'lucide-react';
 import { ActionButton } from './ProUI';
+import { getEditableTrackBlocks } from '../domain/engine.js';
 import './StudioPanels.css';
 
 const RAIL = 48;
@@ -27,7 +28,7 @@ function initialExpandedWidths() {
 }
 
 /** Keep dragging in CSS rather than re-rendering the animated diagram per pixel. */
-export function StudioPanels({ library, inspector, children, mobilePane, onNew, onManage, onPlans }) {
+export function StudioPanels({ library, inspector, children, mobilePane, onNew, onManage, onPlans, scenario = {} }) {
   const [layout, setLayout] = useState({ left: RAIL, right: RAIL });
   const [desktop, setDesktop] = useState(() => window.matchMedia('(min-width: 1024px)').matches);
   const [requestedTab, setRequestedTab] = useState(null);
@@ -42,6 +43,18 @@ export function StudioPanels({ library, inspector, children, mobilePane, onNew, 
   const id = useId();
   const bothCollapsed = layout.left === RAIL && layout.right === RAIL;
   const canvas = Children.only(children);
+  const conditionCounts = {
+    failedPoints: scenario.failedPoints?.length || 0,
+    ra: scenario.ra?.length || 0,
+    tp: scenario.tp?.length || 0,
+    blockedTracks: new Set(getEditableTrackBlocks(scenario).map(block => block.station)).size,
+  };
+  const conditionLabels = {
+    failedPoints: count => `${count} Failed ${count === 1 ? 'Point' : 'Points'}`,
+    ra: count => `${count} RA ${count === 1 ? 'Key' : 'Keys'} Activated`,
+    tp: count => `${count} TP ${count === 1 ? 'Key' : 'Keys'} Activated`,
+    blockedTracks: count => `${count} Unique ${count === 1 ? 'Station' : 'Stations'} Blocked`,
+  };
 
   function paint(next) {
     current.current = next;
@@ -229,7 +242,14 @@ export function StudioPanels({ library, inspector, children, mobilePane, onNew, 
       <nav className="studio-icon-rail" aria-label="Scenario Controls">
         <ActionButton variant="ghost" size="icon" className="studio-pane-icon" aria-label="Expand Tune the Scenario" aria-expanded={false} aria-controls={id + '-right'} onClick={() => toggle('right')}><PanelRightOpen size={17} aria-hidden/></ActionButton>
         <span className="studio-rail-divider" />
-        {railTabs.map(({ key, label, Icon, tone }) => <ActionButton key={key} variant="ghost" size="icon" className="studio-pane-icon" data-tone={tone} aria-label={'Open ' + label} onClick={() => openInspector(key)}><Icon size={17} aria-hidden/></ActionButton>)}
+        {railTabs.map(({ key, label, Icon, tone }) => {
+          const count = conditionCounts[key];
+          const accessibleLabel = 'Open ' + label + (count ? ', ' + conditionLabels[key](count) : '');
+          return <ActionButton key={key} variant="ghost" size="icon" className="studio-pane-icon" data-tone={tone} aria-label={accessibleLabel} title={accessibleLabel} onClick={() => openInspector(key)}>
+            <Icon size={17} aria-hidden/>
+            {count > 0 && <span className="studio-rail-count" aria-hidden="true">{count}</span>}
+          </ActionButton>;
+        })}
         <span className="studio-rail-divider" />
         <ActionButton variant="ghost" size="icon" className="studio-pane-icon" data-tone="violet" aria-label="Add Shuttle Train" aria-haspopup="dialog" disabled={inspector.props.readOnly} onClick={event => openMovement('shuttle', event)}><ArrowLeftRight size={17} aria-hidden/></ActionButton>
         <ActionButton variant="ghost" size="icon" className="studio-pane-icon" aria-label="Mission ID" aria-haspopup="dialog" disabled={inspector.props.readOnly} onClick={event => openMovement('mission', event)}><Route size={17} aria-hidden/></ActionButton>
