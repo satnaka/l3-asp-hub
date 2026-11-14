@@ -42,8 +42,8 @@
 @keyframes l3-glance-flow { to {stroke-dashoffset:-32} }
 .l3-protection-pulse { animation:l3-protection-glow 2.8s ease-in-out infinite; }
 @keyframes l3-protection-glow { 0%,100% {opacity:.48} 50% {opacity:1} }
-.l3-glance-caption { display:inline-flex; align-items:center; gap:6px; font-size:11px; line-height:1.3; margin-right:auto; }
-.l3-glance-caption i { width:16px; border-top:2px dashed currentColor; flex:none; }
+.l3-glance-caption { display:block; flex:1 1 auto; min-width:0; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-size:11px; line-height:1.3; margin-right:auto; }
+.l3-glance-caption i { display:inline-block; width:16px; margin-right:6px; border-top:2px dashed currentColor; vertical-align:middle; }
 @media(prefers-reduced-motion:reduce) {
   .l3-glance-route,.l3-protection-pulse { animation:none; }
   .l3-protection-pulse { opacity:.8; }

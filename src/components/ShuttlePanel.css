@@ -23,6 +23,21 @@
 .si-shuttle-panel [data-movement-drag-handle]:focus-visible { outline:2px solid var(--ring); outline-offset:-3px; }
 .si-shuttle-panel[data-dragging] [data-movement-drag-handle] { cursor:grabbing; }
 .si-shuttle-panel .si-popup-grip { flex:none; margin-left:auto; color:var(--muted-foreground); opacity:.55; }
+.si-shuttle-panel[data-resized] { max-height:calc(100dvh - 16px); }
+.si-shuttle-panel[data-resizing] { user-select:none; }
+.si-popup-resize { position:absolute; z-index:3; touch-action:none; }
+.si-popup-resize-n, .si-popup-resize-s { left:14px; right:14px; height:7px; cursor:ns-resize; }
+.si-popup-resize-e, .si-popup-resize-w { top:14px; bottom:14px; width:7px; cursor:ew-resize; }
+.si-popup-resize-n { top:0; } .si-popup-resize-s { bottom:0; }
+.si-popup-resize-e { right:0; } .si-popup-resize-w { left:0; }
+.si-popup-resize-nw, .si-popup-resize-ne, .si-popup-resize-sw, .si-popup-resize-se { width:14px; height:14px; }
+.si-popup-resize-nw { left:0; top:0; cursor:nwse-resize; }
+.si-popup-resize-ne { right:0; top:0; cursor:nesw-resize; }
+.si-popup-resize-sw { left:0; bottom:0; cursor:nesw-resize; }
+.si-popup-resize-se { right:0; bottom:0; cursor:nwse-resize; }
+.si-shuttle-panel .si-popup-resize-corner { display:grid; place-items:center; width:20px; height:20px; padding:0; border:0; border-radius:5px; background:transparent; color:var(--muted-foreground); }
+.si-shuttle-panel .si-popup-resize-corner:hover, .si-shuttle-panel .si-popup-resize-corner:focus-visible { color:var(--primary); background:var(--accent-soft); outline-offset:-3px; }
+.si-shuttle-panel .si-movement-form { padding-bottom:20px; }
 .si-movement-panel-mission { height:min(500px,calc(100dvh - 96px)); font-size:12px; }
 .si-movement-panel-mission .si-mission-head { justify-content:space-between; }
 .si-movement-panel-mission .si-mission-head > button { order:1; }
@@ -32,6 +47,7 @@
 .si-movement-panel-mission .si-mission-option { padding:8px; }
 .si-movement-panel-mission .si-mission-glance-info { max-height:90px; }
 .si-movement-panel-mission .si-mobile-preview { display:none; }
+.si-movement-panel-mission .si-mission-submit { padding-bottom:18px; }
 @media (max-width:1023px) {
   .si-shuttle-panel { max-height:min(65dvh,390px); border-radius:18px; }
   .si-shuttle-panel-head { padding:10px 12px; }

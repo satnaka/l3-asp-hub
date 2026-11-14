@@ -39,6 +39,7 @@ export function MissionBrowser({titleId,movements,onAdd,onClose,onPreview,glance
       <div><h2 id={titleId}>{replacing?'Replace Mission ID':'Mission ID'}</h2><p>{replacing?'Choose one mission to replace '+replacing.title+'.':'Select multiple missions to add together.'}</p></div>
         {floating && <GripHorizontal className="si-popup-grip" size={16} aria-hidden/>}
     </header>
+    <div className="si-mission-body">
     <div className="si-mission-search">
       <div className="si-station-fields">
         <label className="form-field">From Station
@@ -86,6 +87,7 @@ export function MissionBrowser({titleId,movements,onAdd,onClose,onPreview,glance
         record.notes&&<details><summary>Mission Notes</summary><p>{record.notes}</p></details>}
       {glance.service&&<ActionButton variant="ghost" size="sm" className="si-mobile-preview" onClick={onShowCanvas}><Eye size={13}/>View Route</ActionButton>}
     </div>}
+    </div>
     <footer className="si-mission-submit"><ActionButton type="submit" disabled={!pending.length}><Plus size={14}/>{replacing?'Replace Mission':pending.length?'Add '+pending.length+(pending.length===1?' Mission':' Missions'):'Add Missions'}</ActionButton></footer>
   </form>;
 }
