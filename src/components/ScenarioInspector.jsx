@@ -89,7 +89,7 @@ function useChoiceCapacity(space, tabKey, count) {
 
 export function ScenarioInspector({ scenario, update, resultTitle, onShowCanvas, onPreviewPoint, onPreviewArea,
   movements = [], onAddMovement, onAddMovements, onRemoveMovement, onUpdateMovement, includeSuggested, onIncludeSuggestedChange,
-  missionGlance, onPreviewMission, readOnly = false, requestedTab, panelCollapsed = false }) {
+  missionGlance, onPreviewMission, readOnly = false, requestedTab, requestedMovement, onMovementRequestHandled, panelCollapsed = false }) {
   const [missionOpen,setMissionOpen]=useState(false);
   const reduceMotion = useReducedMotion();
   const fade = { duration: reduceMotion ? 0 : 0.16, ease: EASE_OUT };
@@ -112,6 +112,13 @@ export function ScenarioInspector({ scenario, update, resultTitle, onShowCanvas,
     setMissionReplacement(null);
     onPreviewMission?.(null);
   }, [requestedTab]);
+  useEffect(() => {
+    if (!requestedMovement) return;
+    setMissionReplacement(null);
+    onPreviewMission?.(null);
+    setMissionOpen(requestedMovement.key === 'mission' && !readOnly);
+    if (requestedMovement.key !== 'shuttle') onMovementRequestHandled?.();
+  }, [requestedMovement]);
   useEffect(() => {
     if (!panelCollapsed) return;
     setMissionOpen(false);
@@ -261,6 +268,7 @@ export function ScenarioInspector({ scenario, update, resultTitle, onShowCanvas,
         </div>
       </motion.div>
       <MovementControls movements={movements} onAddMovements={onAddMovements} onRemoveMovement={onRemoveMovement} onUpdateMovement={onUpdateMovement}
+        requestedShuttle={requestedMovement?.key === 'shuttle' ? requestedMovement : null} onShuttleRequestHandled={onMovementRequestHandled}
         readOnly={readOnly||panelCollapsed} onBrowseMissions={item=>{if(!readOnly){setMissionReplacement(item || null);setMissionOpen(true);}}}
         includeSuggested={includeSuggested} onIncludeSuggestedChange={onIncludeSuggestedChange} onShowCanvas={onShowCanvas}/>
       <div className="si-mobile-result">

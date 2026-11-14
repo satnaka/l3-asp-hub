@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { ArrowLeftRight, ChevronRight, Pencil, Route, X } from 'lucide-react';
 import { Dialog } from '../Dialog';
@@ -48,7 +48,7 @@ function ShuttleForm({onAdd, onCancel, initial}) {
   </form>;
 }
 
-export function MovementControls({movements, onAddMovements, onRemoveMovement, onUpdateMovement, includeSuggested, onIncludeSuggestedChange, onShowCanvas, onBrowseMissions, readOnly = false}) {
+export function MovementControls({movements, onAddMovements, onRemoveMovement, onUpdateMovement, includeSuggested, onIncludeSuggestedChange, onShowCanvas, onBrowseMissions, requestedShuttle, onShuttleRequestHandled, readOnly = false}) {
   const reduceMotion = useReducedMotion();
   const [mode, setMode] = useState(null);
   const [editing, setEditing] = useState(null);
@@ -64,6 +64,12 @@ export function MovementControls({movements, onAddMovements, onRemoveMovement, o
     setMode('shuttle');
     if (window.matchMedia('(max-width:1023px)').matches) onShowCanvas();
   }
+
+  useEffect(() => {
+    if (!requestedShuttle) return;
+    openShuttle();
+    onShuttleRequestHandled?.();
+  }, [requestedShuttle]);
 
   function add(specs) {
     if (readOnly) return;

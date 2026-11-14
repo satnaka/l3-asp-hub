@@ -25,6 +25,7 @@
   .studio-resizable .studio-pane-icon { width:34px; height:34px; min-width:0; padding:0; border-radius:10px; color:var(--primary); }
   .studio-resizable .studio-pane-icon[data-tone=danger] { color:var(--control-danger); }
   .studio-resizable .studio-pane-icon[data-tone=warning] { color:var(--control-warning); }
+  .studio-resizable .studio-pane-icon[data-tone=violet] { color:var(--control-violet); }
   .studio-resizable .studio-rail-divider { flex:none; width:20px; height:1px; background:var(--border); margin:1px 0 3px; }
   .studio-resizable .studio-pane-collapse {
     display:inline-flex; position:absolute; z-index:4; top:10px; right:12px;

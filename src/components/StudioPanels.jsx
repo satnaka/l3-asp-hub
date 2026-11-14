@@ -1,5 +1,5 @@
 import { Children, cloneElement, useEffect, useId, useRef, useState } from 'react';
-import { BookOpen, ChevronLeft, ChevronRight, FilePenLine, FilePlus2, GitBranch, PanelLeftClose, PanelLeftOpen, PanelRightOpen, PanelsLeftBottom, Shield, Building2, Zap } from 'lucide-react';
+import { ArrowLeftRight, BookOpen, ChevronLeft, ChevronRight, FilePenLine, FilePlus2, GitBranch, PanelLeftClose, PanelLeftOpen, PanelRightOpen, PanelsLeftBottom, Route, Shield, Building2, Zap } from 'lucide-react';
 import { ActionButton } from './ProUI';
 import './StudioPanels.css';
 
@@ -13,14 +13,14 @@ const railTabs = [
   { key: 'blockedTracks', label: 'Stations', Icon: Building2, tone: 'primary' },
 ];
 
-function initialLayout() {
+function initialExpandedWidths() {
   const short = window.matchMedia('(max-height: 820px)').matches;
   const defaults = { left: short ? 220 : 230, right: short ? 320 : 330 };
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE));
     for (const side of ['left', 'right']) {
       const width = saved?.[side];
-      if (width === RAIL || (Number.isFinite(width) && width >= LIMITS[side].min && width <= LIMITS[side].max)) defaults[side] = width;
+      if (Number.isFinite(width) && width >= LIMITS[side].min && width <= LIMITS[side].max) defaults[side] = width;
     }
   } catch { /* Local preferences are optional. */ }
   return defaults;
@@ -28,12 +28,14 @@ function initialLayout() {
 
 /** Keep dragging in CSS rather than re-rendering the animated diagram per pixel. */
 export function StudioPanels({ library, inspector, children, mobilePane, onNew, onManage, onPlans }) {
-  const [layout, setLayout] = useState(initialLayout);
+  const [layout, setLayout] = useState({ left: RAIL, right: RAIL });
   const [desktop, setDesktop] = useState(() => window.matchMedia('(min-width: 1024px)').matches);
   const [requestedTab, setRequestedTab] = useState(null);
+  const [requestedMovement, setRequestedMovement] = useState(null);
   const host = useRef(null);
   const current = useRef(layout);
-  const expanded = useRef({ left: layout.left > RAIL ? layout.left : 230, right: layout.right > RAIL ? layout.right : 330 });
+  const expanded = useRef(null);
+  if (expanded.current === null) expanded.current = initialExpandedWidths();
   const drag = useRef(null);
   const frame = useRef(null);
   const id = useId();
@@ -54,7 +56,8 @@ export function StudioPanels({ library, inspector, children, mobilePane, onNew, 
     paint(next);
     for (const side of ['left', 'right']) if (next[side] > RAIL) expanded.current[side] = next[side];
     setLayout(next);
-    try { localStorage.setItem(STORAGE, JSON.stringify(next)); } catch { /* Private browsing can disable storage. */ }
+    // Remember expanded widths, but always start a new visit with icon rails.
+    try { localStorage.setItem(STORAGE, JSON.stringify(expanded.current)); } catch { /* Private browsing can disable storage. */ }
   }
 
   function fittedWidth(side, width, otherWidth = current.current[side === 'left' ? 'right' : 'left']) {
@@ -137,6 +140,12 @@ export function StudioPanels({ library, inspector, children, mobilePane, onNew, 
     setRequestedTab({ key, nonce: Date.now() });
   }
 
+  function openMovement(key) {
+    if (inspector.props.readOnly) return;
+    if (current.current.right === RAIL) commit({ ...current.current, right: fittedWidth('right', expanded.current.right) });
+    setRequestedMovement({ key });
+  }
+
   useEffect(() => {
     const media = window.matchMedia('(min-width: 1024px)');
     const change = () => setDesktop(media.matches);
@@ -190,11 +199,14 @@ export function StudioPanels({ library, inspector, children, mobilePane, onNew, 
       </ActionButton>
     </div>
     <div className="inspector-slot studio-side-pane studio-right-pane" id={id + '-right'}>
-      <div className="studio-pane-content">{cloneElement(inspector, { requestedTab, panelCollapsed: desktop && layout.right === RAIL })}</div>
+      <div className="studio-pane-content">{cloneElement(inspector, { requestedTab, requestedMovement, onMovementRequestHandled: () => setRequestedMovement(null), panelCollapsed: desktop && layout.right === RAIL })}</div>
       <nav className="studio-icon-rail" aria-label="Scenario Controls">
         <ActionButton variant="ghost" size="icon" className="studio-pane-icon" aria-label="Expand Tune the Scenario" aria-expanded={false} aria-controls={id + '-right'} onClick={() => toggle('right')}><PanelRightOpen size={17} aria-hidden/></ActionButton>
         <span className="studio-rail-divider" />
         {railTabs.map(({ key, label, Icon, tone }) => <ActionButton key={key} variant="ghost" size="icon" className="studio-pane-icon" data-tone={tone} aria-label={'Open ' + label} onClick={() => openInspector(key)}><Icon size={17} aria-hidden/></ActionButton>)}
+        <span className="studio-rail-divider" />
+        <ActionButton variant="ghost" size="icon" className="studio-pane-icon" data-tone="violet" aria-label="Add Shuttle Train" disabled={inspector.props.readOnly} onClick={() => openMovement('shuttle')}><ArrowLeftRight size={17} aria-hidden/></ActionButton>
+        <ActionButton variant="ghost" size="icon" className="studio-pane-icon" aria-label="Mission ID" disabled={inspector.props.readOnly} onClick={() => openMovement('mission')}><Route size={17} aria-hidden/></ActionButton>
       </nav>
       <ActionButton variant="ghost" size="icon" className="studio-pane-collapse" aria-label="Collapse Tune the Scenario" aria-expanded={true} aria-controls={id + '-right'} onClick={() => toggle('right')}><ChevronRight size={15} aria-hidden/></ActionButton>
       {separator('right')}
