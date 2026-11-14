@@ -48,7 +48,7 @@ function ShuttleForm({onAdd, onCancel, initial}) {
   </form>;
 }
 
-export function MovementControls({movements, onAddMovements, onRemoveMovement, onUpdateMovement, includeSuggested, onIncludeSuggestedChange, onShowCanvas, onBrowseMissions, requestedShuttle, onShuttleRequestHandled, readOnly = false}) {
+export function MovementControls({movements, onAddMovements, onRemoveMovement, onUpdateMovement, includeSuggested, onIncludeSuggestedChange, onShowCanvas, onBrowseMissions, requestedMovement, onMovementRequestHandled, movementTrigger, panelCollapsed, requestedTab, missionOpen, readOnly = false}) {
   const reduceMotion = useReducedMotion();
   const [mode, setMode] = useState(null);
   const [editing, setEditing] = useState(null);
@@ -66,10 +66,19 @@ export function MovementControls({movements, onAddMovements, onRemoveMovement, o
   }
 
   useEffect(() => {
-    if (!requestedShuttle) return;
-    openShuttle();
-    onShuttleRequestHandled?.();
-  }, [requestedShuttle]);
+    close();
+  }, [panelCollapsed, requestedTab, close]);
+
+  useEffect(() => {
+    if (missionOpen) close();
+  }, [missionOpen, close]);
+
+  useEffect(() => {
+    if (!requestedMovement) return;
+    if (requestedMovement.key === 'shuttle') openShuttle();
+    else close();
+    onMovementRequestHandled?.();
+  }, [requestedMovement]);
 
   function add(specs) {
     if (readOnly) return;
@@ -106,7 +115,7 @@ export function MovementControls({movements, onAddMovements, onRemoveMovement, o
     {movements.some(item=>!item.suggested) && <Checkbox className="si-include [&>button]:size-3.5 [&>span>span]:text-[11px] [&>span>span]:leading-4"
       checked={includeSuggested} disabled={readOnly} label="Include Suggested Trains"
       onCheckedChange={checked => {if(!readOnly)onIncludeSuggestedChange(checked);}}/>}
-    <ShuttlePanel open={mode==='shuttle'&&!readOnly} triggerRef={shuttleTrigger} onClose={close} title={editing?'Edit Shuttle Train':'Add Shuttle Train'}>
+    <ShuttlePanel open={mode==='shuttle'&&!readOnly} triggerRef={panelCollapsed ? movementTrigger : shuttleTrigger} onClose={close} title={editing?'Edit Shuttle Train':'Add Shuttle Train'}>
       <ShuttleForm key={editing?.key || 'new'} initial={editing?.spec} onAdd={add} onCancel={close}/>
     </ShuttlePanel>
     {mode === 'selected' && <Dialog title="Train Movements" eyebrow="Movement Preview" close={close}>

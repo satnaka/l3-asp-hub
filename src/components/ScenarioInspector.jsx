@@ -1,10 +1,11 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { Check, ChevronLeft, ChevronRight, GitBranch, Building2, Shield, Zap } from 'lucide-react';
 import { titleCase } from '../titleCase.js';
 import { ActionButton, Tip } from './ProUI';
 import { MovementControls } from './MovementControls';
 import { MissionBrowser } from './MissionBrowser';
+import { MovementPanel } from './ShuttlePanel';
 import { EASE_OUT } from './beui/lib/ease';
 import { AREAS, POINTS, STATIONS, stationX } from '../domain/network';
 import { getEditableTrackBlocks, toggleTrackBlock } from '../domain/engine.js';
@@ -89,7 +90,7 @@ function useChoiceCapacity(space, tabKey, count) {
 
 export function ScenarioInspector({ scenario, update, resultTitle, onShowCanvas, onPreviewPoint, onPreviewArea,
   movements = [], onAddMovement, onAddMovements, onRemoveMovement, onUpdateMovement, includeSuggested, onIncludeSuggestedChange,
-  missionGlance, onPreviewMission, readOnly = false, requestedTab, requestedMovement, onMovementRequestHandled, panelCollapsed = false }) {
+  missionGlance, onPreviewMission, readOnly = false, requestedTab, requestedMovement, movementTrigger, onMovementRequestHandled, panelCollapsed = false }) {
   const [missionOpen,setMissionOpen]=useState(false);
   const reduceMotion = useReducedMotion();
   const fade = { duration: reduceMotion ? 0 : 0.16, ease: EASE_OUT };
@@ -117,10 +118,8 @@ export function ScenarioInspector({ scenario, update, resultTitle, onShowCanvas,
     setMissionReplacement(null);
     onPreviewMission?.(null);
     setMissionOpen(requestedMovement.key === 'mission' && !readOnly);
-    if (requestedMovement.key !== 'shuttle') onMovementRequestHandled?.();
   }, [requestedMovement]);
   useEffect(() => {
-    if (!panelCollapsed) return;
     setMissionOpen(false);
     setMissionReplacement(null);
     onPreviewMission?.(null);
@@ -183,10 +182,14 @@ export function ScenarioInspector({ scenario, update, resultTitle, onShowCanvas,
     changeTab(target);
     tabButtons.current[target]?.focus();
   }
-  function closeMissions(){
+  const closeMissions = useCallback(() => {
     setMissionOpen(false);setMissionReplacement(null);onPreviewMission(null);
-    requestAnimationFrame(()=>inspector.current?.querySelector('[data-open-missions]')?.focus());
-  }
+    if (!panelCollapsed) requestAnimationFrame(()=>inspector.current?.querySelector('[data-open-missions]')?.focus({preventScroll:true}));
+  }, [onPreviewMission, panelCollapsed]);
+
+  const missionBrowser = showMissions && <MissionBrowser titleId={baseId+'-mission-title'} movements={movements} replacing={missionReplacement}
+    floating={panelCollapsed} onPreview={onPreviewMission} glance={missionGlance} onClose={closeMissions} onShowCanvas={onShowCanvas}
+    onAdd={specs=>{if(readOnly)return;if(missionReplacement)onUpdateMovement(missionReplacement.key,specs[0]);else onAddMovements(specs);closeMissions();if(window.matchMedia('(max-width:1023px)').matches)onShowCanvas();}}/>;
 
   return (
     <aside ref={inspector} className="scenario-inspector stage-panel" aria-labelledby={baseId + (showMissions?'-mission-title':'-title')}>
@@ -268,17 +271,18 @@ export function ScenarioInspector({ scenario, update, resultTitle, onShowCanvas,
         </div>
       </motion.div>
       <MovementControls movements={movements} onAddMovements={onAddMovements} onRemoveMovement={onRemoveMovement} onUpdateMovement={onUpdateMovement}
-        requestedShuttle={requestedMovement?.key === 'shuttle' ? requestedMovement : null} onShuttleRequestHandled={onMovementRequestHandled}
-        readOnly={readOnly||panelCollapsed} onBrowseMissions={item=>{if(!readOnly){setMissionReplacement(item || null);setMissionOpen(true);}}}
+        requestedMovement={requestedMovement} onMovementRequestHandled={onMovementRequestHandled} movementTrigger={movementTrigger}
+        panelCollapsed={panelCollapsed} requestedTab={requestedTab} missionOpen={missionOpen}
+        readOnly={readOnly} onBrowseMissions={item=>{if(!readOnly){setMissionReplacement(item || null);setMissionOpen(true);}}}
         includeSuggested={includeSuggested} onIncludeSuggestedChange={onIncludeSuggestedChange} onShowCanvas={onShowCanvas}/>
       <div className="si-mobile-result">
         <span aria-live="polite">{titleCase(resultTitle)}</span>
         <ActionButton size="sm" onClick={onShowCanvas}>View Result on Canvas</ActionButton>
       </div>
       </div>
-      {showMissions&&<MissionBrowser titleId={baseId+'-mission-title'} movements={movements} replacing={missionReplacement}
-        onPreview={onPreviewMission} glance={missionGlance} onClose={closeMissions} onShowCanvas={onShowCanvas}
-        onAdd={specs=>{if(readOnly)return;if(missionReplacement)onUpdateMovement(missionReplacement.key,specs[0]);else onAddMovements(specs);closeMissions();if(window.matchMedia('(max-width:1023px)').matches)onShowCanvas();}}/>}
+      {panelCollapsed ? <MovementPanel open={showMissions} variant="mission" triggerRef={movementTrigger} onClose={closeMissions} titleId={baseId+'-mission-title'}>
+        {missionBrowser}
+      </MovementPanel> : missionBrowser}
     </aside>
   );
 }

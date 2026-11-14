@@ -16,7 +16,9 @@
     transition:grid-template-columns 180ms ease;
   }
   .studio-resizable[data-resizing=true] { transition:none; cursor:col-resize; user-select:none; }
-  .studio-resizable[data-resizing=true] .studio-pane-content { pointer-events:none; }
+  .studio-resizable[data-resizing=true] .studio-pane-content { pointer-events:none; overflow:hidden; }
+  .studio-resizable[data-resizing=true][data-resize-side=left] .scene-library { min-width:190px; }
+  .studio-resizable[data-resizing=true][data-resize-side=right] .scenario-inspector { min-width:280px; }
   .studio-resizable .studio-side-pane { display:flex; flex-direction:column; }
   .studio-resizable .studio-icon-rail {
     flex:1; flex-direction:column; align-items:center; gap:7px; padding:10px 5px;

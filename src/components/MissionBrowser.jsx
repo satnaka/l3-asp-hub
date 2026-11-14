@@ -1,6 +1,6 @@
 import {useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {motion, useReducedMotion} from 'motion/react';
-import {ArrowLeft, Eye, Plus, X} from 'lucide-react';
+import {ArrowLeft, Eye, GripHorizontal, Plus, X} from 'lucide-react';
 import {MISSIONS} from '../domain/catalog';
 import {missionClarifications, missionDescription} from '../domain/missionClarifications';
 import {searchMissions} from '../domain/missionSearch';
@@ -9,7 +9,7 @@ import {ActionButton} from './ProUI';
 import {Checkbox} from './beui/motion/checkbox';
 import {EASE_OUT} from './beui/lib/ease';
 
-export function MissionBrowser({titleId,movements,onAdd,onClose,onPreview,glance,onShowCanvas,replacing=null}) {
+export function MissionBrowser({titleId,movements,onAdd,onClose,onPreview,glance,onShowCanvas,replacing=null,floating=false}) {
   const reduceMotion=useReducedMotion();
   const entryMotion={initial:reduceMotion?false:{opacity:0},animate:{opacity:1},transition:{duration:reduceMotion?0:0.14,ease:EASE_OUT}};
   const [query,setQuery]=useState('');
@@ -32,9 +32,12 @@ export function MissionBrowser({titleId,movements,onAdd,onClose,onPreview,glance
   return <form className="si-mission-browser" aria-label="Mission ID Browser" onKeyDown={event=>{
     if(event.key==='Escape'){event.preventDefault();onClose();}
   }} onSubmit={event=>{event.preventDefault();if(pending.length)onAdd(pending.map(mission=>({kind:'mission',mission})));}}>
-    <header className="si-head si-mission-head">
-      <ActionButton variant="ghost" size="icon" aria-label="Close Mission Browser" onClick={onClose}><ArrowLeft size={16}/></ActionButton>
+      <header className="si-head si-mission-head" data-movement-drag-handle={floating || undefined} tabIndex={floating ? 0 : undefined}
+        role={floating ? 'group' : undefined} aria-label={floating ? 'Move Mission ID Popup' : undefined}
+        aria-description={floating ? 'Drag to move, or use the arrow keys.' : undefined}>
+      <ActionButton variant="ghost" size="icon" aria-label="Close Mission Browser" onClick={onClose}>{floating?<X size={16}/>:<ArrowLeft size={16}/>}</ActionButton>
       <div><h2 id={titleId}>{replacing?'Replace Mission ID':'Mission ID'}</h2><p>{replacing?'Choose one mission to replace '+replacing.title+'.':'Select multiple missions to add together.'}</p></div>
+        {floating && <GripHorizontal className="si-popup-grip" size={16} aria-hidden/>}
     </header>
     <div className="si-mission-search">
       <div className="si-station-fields">

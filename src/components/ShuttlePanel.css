@@ -19,8 +19,21 @@
 .si-shuttle-panel .form-actions button { min-width:0; min-height:34px; padding:7px 9px; gap:5px; font-size:11px; }
 .si-shuttle-panel .form-actions button[type=submit] { background:var(--control-violet); color:var(--primary-foreground); }
 .si-shuttle-panel button:focus-visible { outline:2px solid var(--ring); outline-offset:2px; }
+.si-shuttle-panel [data-movement-drag-handle] { cursor:grab; touch-action:none; user-select:none; }
+.si-shuttle-panel [data-movement-drag-handle]:focus-visible { outline:2px solid var(--ring); outline-offset:-3px; }
+.si-shuttle-panel[data-dragging] [data-movement-drag-handle] { cursor:grabbing; }
+.si-shuttle-panel .si-popup-grip { flex:none; margin-left:auto; color:var(--muted-foreground); opacity:.55; }
+.si-movement-panel-mission { height:min(500px,calc(100dvh - 96px)); font-size:12px; }
+.si-movement-panel-mission .si-mission-head { justify-content:space-between; }
+.si-movement-panel-mission .si-mission-head > button { order:1; }
+.si-movement-panel-mission .si-mission-head h2 { margin:0; font-size:15px; font-weight:600; }
+.si-movement-panel-mission .si-mission-search { gap:7px; padding:10px 12px; }
+.si-movement-panel-mission .si-mission-search .form-field { margin:0; gap:5px; font-size:11px; }
+.si-movement-panel-mission .si-mission-option { padding:8px; }
+.si-movement-panel-mission .si-mission-glance-info { max-height:90px; }
+.si-movement-panel-mission .si-mobile-preview { display:none; }
 @media (max-width:1023px) {
-  .si-shuttle-panel { inset-inline:8px!important; bottom:max(8px,env(safe-area-inset-bottom))!important; width:auto!important; max-width:none; max-height:min(65dvh,390px); border-radius:18px; }
+  .si-shuttle-panel { max-height:min(65dvh,390px); border-radius:18px; }
   .si-shuttle-panel-head { padding:10px 12px; }
   .si-shuttle-panel-body > p { margin:9px 12px 0; }
   .si-shuttle-panel .si-movement-form { padding:10px 12px 12px; gap:8px; }

@@ -32,6 +32,7 @@ export function StudioPanels({ library, inspector, children, mobilePane, onNew, 
   const [desktop, setDesktop] = useState(() => window.matchMedia('(min-width: 1024px)').matches);
   const [requestedTab, setRequestedTab] = useState(null);
   const [requestedMovement, setRequestedMovement] = useState(null);
+  const movementTrigger = useRef(null);
   const host = useRef(null);
   const current = useRef(layout);
   const expanded = useRef(null);
@@ -83,43 +84,68 @@ export function StudioPanels({ library, inspector, children, mobilePane, onNew, 
   }
 
   function startDrag(event, side) {
-    if (event.button !== 0) return;
+    if (event.button !== 0 || drag.current) return;
     event.preventDefault();
     const element = host.current;
     const scale = element.getBoundingClientRect().width / element.offsetWidth || 1;
-    drag.current = { side, pointer: event.pointerId, x: event.clientX, width: current.current[side], scale };
+    const widths = Object.fromEntries(['left', 'right'].map(name => {
+      const width = element.querySelector('.studio-' + name + '-pane').getBoundingClientRect().width / scale;
+      return [name, width < RAIL + 0.5 ? RAIL : width];
+    }));
+    const otherSide = side === 'left' ? 'right' : 'left';
+    const otherTarget = current.current[otherSide];
+    const otherWidth = Math.max(widths[otherSide], otherTarget);
+    const gap = parseFloat(getComputedStyle(element).columnGap) || 0;
+    const max = Math.max(LIMITS[side].min, Math.min(LIMITS[side].max, element.clientWidth - otherWidth - gap * 2 - 320));
+    drag.current = { side, otherSide, otherTarget, pointer: event.pointerId, x: event.clientX, width: widths[side], scale, max, pending: widths };
     element.dataset.resizing = 'true';
+    element.dataset.resizeSide = side;
+    // Freeze an in-progress expand/collapse animation at its rendered size.
+    paint(widths);
     event.currentTarget.setPointerCapture(event.pointerId);
+  }
+
+  function dragLayout(clientX) {
+    const { side, x, width, scale, max } = drag.current;
+    const delta = (clientX - x) / scale * (side === 'left' ? 1 : -1);
+    return { ...current.current, [side]: Math.max(RAIL, Math.min(width + delta, max)) };
   }
 
   function moveDrag(event) {
     if (!drag.current || drag.current.pointer !== event.pointerId) return;
-    const { side, x, width, scale } = drag.current;
-    const delta = (event.clientX - x) / scale * (side === 'left' ? 1 : -1);
-    const next = { ...current.current, [side]: fittedWidth(side, width + delta) };
+    drag.current.pending = dragLayout(event.clientX);
+    if (frame.current !== null) return;
+    frame.current = requestAnimationFrame(() => {
+      frame.current = null;
+      if (drag.current) paint(drag.current.pending);
+    });
+  }
+
+  function finishDrag(next) {
+    const { side, otherSide, otherTarget, max } = drag.current;
     if (frame.current !== null) cancelAnimationFrame(frame.current);
-    frame.current = requestAnimationFrame(() => { frame.current = null; paint(next); });
+    frame.current = null;
+    paint(next);
+    const width = next[side] < (RAIL + LIMITS[side].min) / 2
+      ? RAIL : Math.round(Math.max(LIMITS[side].min, Math.min(next[side], max)));
+    // Apply the last pointer position before restoring the gentle snap transition.
+    const element = host.current;
+    void element.offsetWidth;
+    drag.current = null;
+    element.dataset.resizing = 'false';
+    delete element.dataset.resizeSide;
+    commit({ ...next, [side]: width, [otherSide]: otherTarget });
   }
 
   function endDrag(event) {
     if (!drag.current || drag.current.pointer !== event.pointerId) return;
-    if (frame.current !== null) cancelAnimationFrame(frame.current);
-    frame.current = null;
-    const { side, x, width, scale } = drag.current;
-    const delta = (event.clientX - x) / scale * (side === 'left' ? 1 : -1);
-    drag.current = null;
-    host.current.dataset.resizing = 'false';
-    commit({ ...current.current, [side]: fittedWidth(side, width + delta) });
+    finishDrag(dragLayout(event.clientX));
     if (event.currentTarget.hasPointerCapture(event.pointerId)) event.currentTarget.releasePointerCapture(event.pointerId);
   }
 
   function cancelDrag() {
     if (!drag.current) return;
-    if (frame.current !== null) cancelAnimationFrame(frame.current);
-    frame.current = null;
-    drag.current = null;
-    host.current.dataset.resizing = 'false';
-    commit(current.current);
+    finishDrag(drag.current.pending);
   }
 
   function resizeKey(event, side) {
@@ -140,9 +166,9 @@ export function StudioPanels({ library, inspector, children, mobilePane, onNew, 
     setRequestedTab({ key, nonce: Date.now() });
   }
 
-  function openMovement(key) {
+  function openMovement(key, event) {
     if (inspector.props.readOnly) return;
-    if (current.current.right === RAIL) commit({ ...current.current, right: fittedWidth('right', expanded.current.right) });
+    movementTrigger.current = event.currentTarget;
     setRequestedMovement({ key });
   }
 
@@ -199,14 +225,14 @@ export function StudioPanels({ library, inspector, children, mobilePane, onNew, 
       </ActionButton>
     </div>
     <div className="inspector-slot studio-side-pane studio-right-pane" id={id + '-right'}>
-      <div className="studio-pane-content">{cloneElement(inspector, { requestedTab, requestedMovement, onMovementRequestHandled: () => setRequestedMovement(null), panelCollapsed: desktop && layout.right === RAIL })}</div>
+      <div className="studio-pane-content">{cloneElement(inspector, { requestedTab, requestedMovement, movementTrigger, onMovementRequestHandled: () => setRequestedMovement(null), panelCollapsed: desktop && layout.right === RAIL })}</div>
       <nav className="studio-icon-rail" aria-label="Scenario Controls">
         <ActionButton variant="ghost" size="icon" className="studio-pane-icon" aria-label="Expand Tune the Scenario" aria-expanded={false} aria-controls={id + '-right'} onClick={() => toggle('right')}><PanelRightOpen size={17} aria-hidden/></ActionButton>
         <span className="studio-rail-divider" />
         {railTabs.map(({ key, label, Icon, tone }) => <ActionButton key={key} variant="ghost" size="icon" className="studio-pane-icon" data-tone={tone} aria-label={'Open ' + label} onClick={() => openInspector(key)}><Icon size={17} aria-hidden/></ActionButton>)}
         <span className="studio-rail-divider" />
-        <ActionButton variant="ghost" size="icon" className="studio-pane-icon" data-tone="violet" aria-label="Add Shuttle Train" disabled={inspector.props.readOnly} onClick={() => openMovement('shuttle')}><ArrowLeftRight size={17} aria-hidden/></ActionButton>
-        <ActionButton variant="ghost" size="icon" className="studio-pane-icon" aria-label="Mission ID" disabled={inspector.props.readOnly} onClick={() => openMovement('mission')}><Route size={17} aria-hidden/></ActionButton>
+        <ActionButton variant="ghost" size="icon" className="studio-pane-icon" data-tone="violet" aria-label="Add Shuttle Train" aria-haspopup="dialog" disabled={inspector.props.readOnly} onClick={event => openMovement('shuttle', event)}><ArrowLeftRight size={17} aria-hidden/></ActionButton>
+        <ActionButton variant="ghost" size="icon" className="studio-pane-icon" aria-label="Mission ID" aria-haspopup="dialog" disabled={inspector.props.readOnly} onClick={event => openMovement('mission', event)}><Route size={17} aria-hidden/></ActionButton>
       </nav>
       <ActionButton variant="ghost" size="icon" className="studio-pane-collapse" aria-label="Collapse Tune the Scenario" aria-expanded={true} aria-controls={id + '-right'} onClick={() => toggle('right')}><ChevronRight size={15} aria-hidden/></ActionButton>
       {separator('right')}
