@@ -111,7 +111,7 @@ export function AspTimer({ scenarioKey }) {
     <div className="l3-asp-timer" role="group" aria-label="ASP Timer" data-running={running}>
       <div className="l3-timer-strip">
         <div className="l3-riyadh-clock" aria-label="Riyadh Time (KSA)" aria-live="off">
-          <span>KSA</span><time dateTime={new Date(now).toISOString()}>{riyadhTime.format(now)}</time>
+          <time dateTime={new Date(now).toISOString()}>{riyadhTime.format(now)}</time>
         </div>
         <span className="l3-timer-divider" aria-hidden="true" />
         <span className="l3-timer-readout" role="timer" aria-label="Elapsed ASP Duration" aria-live="off">
