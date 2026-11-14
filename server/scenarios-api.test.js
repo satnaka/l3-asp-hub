@@ -52,7 +52,7 @@ test('stranded markers persist for other viewers, can be individually removed, a
   const first = {id:'stranded-first',from:'3A1',to:'3A2',track:1,position:0.23};
   const second = {id:'stranded-second',from:'3F1',to:'3F2',track:2,position:0.71};
   const original = {...scenario(),plan:4,strandedTrains:[first,second]};
-  const created = await send(db,'POST','',draft({scenario:original}),{anonymous:true});
+  const created = await send(db,'POST','',draft({scenario:original}));
   assert.equal(created.status,201);
   const {id} = created.data.entry;
   const viewed = await send(db,'GET','/' + id,undefined,{anonymous:true});
@@ -77,7 +77,7 @@ test('adjusting a stranded marker preserves its identity and other markers throu
   const first = {id:'dragged-train',from:'3A1',to:'3A2',track:1,position:0.23};
   const second = {id:'untouched-train',from:'3F1',to:'3F2',track:2,position:0.71};
   const original = {...scenario(),strandedTrains:[first,second]};
-  const created = await send(db,'POST','',draft({scenario:original}),{anonymous:true});
+  const created = await send(db,'POST','',draft({scenario:original}));
   assert.equal(created.status,201);
   const {id} = created.data.entry;
   const repositioned = {...first,from:'3A2',to:'3B1',position:0.64375};
@@ -242,27 +242,130 @@ test('CORS permits public reads from approved origins but writes require same-or
   const invalid = await send(db,'POST','',draft(),{headers:{Origin:'https://unrelated.example'}});
   assert.equal(invalid.status,403); assert.equal(invalid.headers.get('access-control-allow-origin'),null);
   assert.equal((await send(db,'POST','',draft(),{headers:{Origin:mirror}})).status,403);
-  assert.equal((await send(db,'POST','',draft(),{anonymous:true})).status,201);
+  assert.equal((await send(db,'POST','',draft(),{anonymous:true})).status,401);
   assert.equal((await send(db,'GET','',undefined,{anonymous:true})).status,200);
   const alias = 'https://deploy.l3-asp-hub.pages.dev';
   const request = new Request(alias + '/api/scenarios',{headers:{Origin:alias}});
   assert.equal((await handleScenarioRequest(request,{SCENARIOS_DB:db})).status,200);
 });
 
-test('anonymous clients can publish independent copies but cannot rename, replace or delete saved records',async t => {
-  const db = context(t), created = await send(db,'POST','',draft());
+test('anonymous clients can read but cannot create, import, duplicate, rename, replace or delete saved records',async t => {
+  const db = context(t), plansBefore = JSON.stringify(PLANS), created = await send(db,'POST','',draft());
   const id = created.data.entry.id;
+  const before = db.sqlite.prepare('SELECT * FROM shared_scenarios').all();
   for (const [method,path,body] of [
+    ['POST','',draft({name:'Anonymous Copy'})],
+    ['POST','',draft({imported:true})],
+    ['POST','',draft({id})],
+    ['POST','',draft({id,name:'Replacement Attempt'})],
+    ['POST','/' + id + '/duplicate',{id:'anonymous-duplicate'}],
     ['PUT','/' + id,{...draft({name:'Unauthorized'}),revision:1}],['DELETE','/' + id,{revision:1}],
   ]) {
     const result = await send(db,method,path,body,{anonymous:true});
     assert.equal(result.status,401); assert.equal(result.data.code,'login_required');
   }
-  assert.equal((await send(db,'POST','',draft({name:'Anonymous Copy'}),{anonymous:true})).status,201);
-  assert.equal((await send(db,'POST','',draft({imported:true}),{anonymous:true})).status,201);
-  assert.equal((await send(db,'POST','',draft({id}),{anonymous:true})).status,200);
-  assert.equal((await send(db,'POST','',draft({id,name:'Replacement Attempt'}),{anonymous:true})).status,409);
   assert.deepEqual((await send(db,'GET','/' + id,undefined,{anonymous:true})).data,created.data);
+  assert.deepEqual((await send(db,'GET','',undefined,{anonymous:true})).data.items,[created.data.entry]);
+  assert.deepEqual(db.sqlite.prepare('SELECT * FROM shared_scenarios').all(),before);
+  assert.equal(db.sqlite.prepare('SELECT count(*) AS n FROM shared_scenario_versions').get().n,1);
+  assert.equal(PLANS.length,23); assert.equal(JSON.stringify(PLANS),plansBefore);
+});
+
+test('every scenario write requires a current enabled editor session',async t => {
+  for (const [label,options,invalidate] of [
+    ['signed out',{anonymous:true},()=>{}],
+    ['invalid cookie',{headers:{Cookie:'__Host-l3_asp_session=invalid'}},()=>{}],
+    ['expired session',{},db=>db.sqlite.prepare('UPDATE auth_sessions SET expires_at=0').run()],
+    ['disabled account',{},db=>db.sqlite.prepare("UPDATE auth_users SET disabled=1 WHERE id='test-editor'").run()],
+  ]) {
+    const db = context(t), created = await send(db,'POST','',draft());
+    const id = created.data.entry.id;
+    const before = db.sqlite.prepare('SELECT * FROM shared_scenarios').all();
+    invalidate(db);
+    for (const [method,path,body] of [
+      ['POST','',draft({id:'denied-save'})],
+      ['POST','',draft({id:'denied-import',imported:true})],
+      ['POST','/' + id + '/duplicate',{id:'denied-copy'}],
+      ['PUT','/' + id,{...draft({name:'Denied Update'}),revision:1}],
+      ['DELETE','/' + id,{revision:1}],
+    ]) {
+      const denied = await send(db,method,path,body,options);
+      assert.equal(denied.status,401,label); assert.equal(denied.data.code,'login_required',label);
+    }
+    assert.deepEqual(db.sqlite.prepare('SELECT * FROM shared_scenarios').all(),before,label);
+    assert.equal(db.sqlite.prepare('SELECT count(*) AS n FROM shared_scenario_versions').get().n,1,label);
+  }
+});
+
+test('an editor duplicates the latest source into an independent record and retries without extra copies',async t => {
+  const db = context(t), plansBefore = JSON.stringify(PLANS);
+  const created = await send(db,'POST','',draft({id:'duplicate-source'}));
+  const latest = await send(db,'PUT','/duplicate-source',{...draft({name:'Latest Scenario',description:'Latest Notes',
+    scenario:{...scenario(),ra:[3],strandedTrains:[{id:'marker-1',trainId:'T07',from:'3C2',to:'3D3',track:2,position:.43}]}}),revision:1});
+  assert.equal(latest.status,200);
+  const first = await send(db,'POST','/duplicate-source/duplicate',{id:'retained-copy'});
+  assert.equal(first.status,201);
+  const copy = first.data.entry;
+  assert.equal(copy.id,'retained-copy'); assert.notEqual(copy.id,created.data.entry.id);
+  assert.equal(copy.name,'Latest Scenario Copy'); assert.equal(copy.description,latest.data.entry.description);
+  assert.deepEqual(copy.scenario,latest.data.entry.scenario);
+  assert.equal(copy.revision,1); assert.equal(copy.createdAt,copy.updatedAt);
+  const retry = await send(db,'POST','/duplicate-source/duplicate',{id:'retained-copy'});
+  assert.equal(retry.status,200); assert.deepEqual(retry.data,first.data);
+  assert.equal(db.sqlite.prepare('SELECT count(*) AS n FROM shared_scenarios').get().n,2);
+  assert.equal(db.sqlite.prepare("SELECT count(*) AS n FROM shared_scenario_versions WHERE scenario_id='retained-copy'").get().n,1);
+  assert.equal((await send(db,'PUT','/retained-copy',{name:'Changed Copy',description:'',scenario:scenario(),revision:1})).status,200);
+  assert.deepEqual((await send(db,'GET','/duplicate-source')).data,latest.data);
+  const automaticId = await send(db,'POST','/duplicate-source/duplicate',{});
+  assert.equal(automaticId.status,201);
+  assert.notEqual(automaticId.data.entry.id,copy.id);
+  assert.equal(JSON.stringify(PLANS),plansBefore);
+});
+
+test('duplicate requests reject missing or deleted sources and never overwrite a target',async t => {
+  const db = context(t);
+  assert.equal((await send(db,'POST','/missing-source/duplicate',{id:'new-copy'})).status,404);
+  const created = await send(db,'POST','',draft({id:'deleted-source'}));
+  await send(db,'DELETE','/deleted-source',{revision:1});
+  assert.equal((await send(db,'POST','/deleted-source/duplicate',{id:'new-copy'})).status,404);
+  assert.deepEqual((await send(db,'GET')).data.items,[]);
+  const source = await send(db,'POST','',draft({id:'live-source'}));
+  assert.equal((await send(db,'POST','/live-source/duplicate',{id:'live-source'})).status,409);
+  assert.deepEqual((await send(db,'GET','/live-source')).data,source.data);
+  assert.equal((await send(db,'POST','/live-source/duplicate',{id:created.data.entry.id})).status,409);
+});
+
+test('duplicating a maximum-length name keeps the Copy suffix and cannot target the source ID',async t => {
+  const db = context(t), name = 'A'.repeat(90);
+  const created = await send(db,'POST','',draft({id:'long-name-source',name}));
+  assert.equal(created.status,201);
+  const rejected = await send(db,'POST','/long-name-source/duplicate',{id:'long-name-source'});
+  assert.equal(rejected.status,409);
+  assert.deepEqual((await send(db,'GET','/long-name-source')).data,created.data);
+  assert.equal(db.sqlite.prepare('SELECT count(*) AS n FROM shared_scenario_versions').get().n,1);
+  const duplicated = await send(db,'POST','/long-name-source/duplicate',{id:'long-name-copy'});
+  assert.equal(duplicated.status,201);
+  assert.equal(duplicated.data.entry.name,'A'.repeat(85) + ' Copy');
+  assert.equal(duplicated.data.entry.name.length,90);
+  assert.notEqual(duplicated.data.entry.id,created.data.entry.id);
+  assert.deepEqual(duplicated.data.entry.scenario,created.data.entry.scenario);
+  const retried = await send(db,'POST','/long-name-source/duplicate',{id:'long-name-copy'});
+  assert.equal(retried.status,200); assert.deepEqual(retried.data,duplicated.data);
+});
+
+test('duplicate requests reject cross-origin writes and client-supplied source content',async t => {
+  const db = context(t), created = await send(db,'POST','',draft({id:'protected-source'}));
+  const path = '/protected-source/duplicate';
+  for (const origin of ['https://unrelated.example','https://riyadh-line3-asp-studio.thrivingrobin.chatgpt.site']) {
+    assert.equal((await send(db,'POST',path,{id:'new-copy'},{headers:{Origin:origin}})).status,403);
+  }
+  for (const body of [{id:'bad/id'},{id:'new-copy',name:'Injected'},
+    {id:'new-copy',scenario:scenario()},{id:'new-copy',description:'Injected'},
+    {id:'new-copy',createdAt:1},{id:'new-copy',revision:1}]) {
+    assert.equal((await send(db,'POST',path,body)).status,400);
+  }
+  assert.equal(db.sqlite.prepare('SELECT count(*) AS n FROM shared_scenarios').get().n,1);
+  assert.deepEqual((await send(db,'GET','/protected-source')).data,created.data);
 });
 
 test('documented plans remain exactly unchanged through CRUD and cannot be overwritten',async t => {

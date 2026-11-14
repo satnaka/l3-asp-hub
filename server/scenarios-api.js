@@ -8,7 +8,7 @@ const knownOrigins = new Set([
   'http://localhost:5193', 'http://127.0.0.1:5193',
 ]);
 const rowColumns = 'id, name, description, scenario_json, created_at, updated_at, revision';
-const notFound = () => new ApiError(404, 'not_found', 'This scenario is no longer in the shared library.');
+const notFound = () => new ApiError(404, 'not_found', 'This scenario is no longer in the unpublished library.');
 const conflict = () => new ApiError(409, 'revision_conflict', 'This scenario changed or was deleted by another user. Reopen it or save your changes as a copy.');
 
 function record(row) {
@@ -69,7 +69,7 @@ async function listScenarios(db, url) {
 async function createScenario(db, body) {
   allowedKeys(body, ['id', 'name', 'description', 'scenario', 'imported', 'createdAt', 'updatedAt'], 'Request');
   if (body.imported !== undefined && typeof body.imported !== 'boolean') throw new ApiError(400, 'invalid_input', 'Imported must be true or false.');
-  if (body.imported !== true && ('createdAt' in body || 'updatedAt' in body)) throw new ApiError(400, 'invalid_input', 'Save dates are assigned by the shared library.');
+  if (body.imported !== true && ('createdAt' in body || 'updatedAt' in body)) throw new ApiError(400, 'invalid_input', 'Save dates are assigned by the unpublished library.');
   const data = fields(body); const now = Date.now();
   const id = body.id === undefined ? crypto.randomUUID() : validateId(body.id);
   const createdAt = body.imported === true ? validateTimestamp(body.createdAt ?? null, 'creation date') : now;
@@ -105,6 +105,16 @@ async function updateScenario(db, id, body) {
   if (!row) throw conflict();
   return {entry:record(row)};
 }
+async function duplicateScenario(db, sourceId, body) {
+  allowedKeys(body, ['id'], 'Request');
+  const targetId = body.id === undefined ? undefined : validateId(body.id);
+  if (targetId === sourceId) throw conflict();
+  const source = await db.prepare(`SELECT ${rowColumns} FROM shared_scenarios WHERE id=? AND deleted_at IS NULL`).bind(sourceId).first();
+  if (!source) throw notFound();
+  // Copy the current server record, never caller-supplied scenario content.
+  return createScenario(db, {id:targetId, name:source.name.slice(0,85).trimEnd() + ' Copy',
+    description:source.description, scenario:JSON.parse(source.scenario_json)});
+}
 async function deleteScenario(db, id, body) {
   allowedKeys(body, ['revision'], 'Request');
   const revision = validateRevision(body.revision); const now = Date.now();
@@ -118,10 +128,11 @@ export async function handleScenarioRequest(request, env) {
   const url = new URL(request.url); const suppliedOrigin = request.headers.get('Origin');
   const allowedOrigin = suppliedOrigin && (suppliedOrigin === url.origin || knownOrigins.has(suppliedOrigin)) ? suppliedOrigin : null;
   try {
-    if (suppliedOrigin && !allowedOrigin) throw new ApiError(403, 'origin_not_allowed', 'This website cannot change the shared library.');
-    const match = /^\/api\/scenarios(?:\/([A-Za-z0-9_-]+))?\/?$/.exec(url.pathname);
+    if (suppliedOrigin && !allowedOrigin) throw new ApiError(403, 'origin_not_allowed', 'This website cannot change the unpublished library.');
+    const match = /^\/api\/scenarios(?:\/([A-Za-z0-9_-]+)(?:\/(duplicate))?)?\/?$/.exec(url.pathname);
     if (!match) throw notFound();
     const id = match[1] ? validateId(match[1]) : null;
+    const action = match[2];
     if (request.method === 'OPTIONS') {
       const result = response(null, 204, allowedOrigin);
       result.headers.set('Access-Control-Allow-Methods', suppliedOrigin === url.origin ? 'GET, POST, PUT, DELETE, OPTIONS' : 'GET, OPTIONS');
@@ -130,8 +141,8 @@ export async function handleScenarioRequest(request, env) {
       return result;
     }
     const db = env?.SCENARIOS_DB;
-    if (!db) throw new ApiError(503, 'library_unavailable', 'The shared library is temporarily unavailable. Your draft is still on this device.');
-    if (request.method === 'GET') {
+    if (!db) throw new ApiError(503, 'library_unavailable', 'The unpublished library is temporarily unavailable. Your draft is still on this device.');
+    if (request.method === 'GET' && !action) {
       if (!id) return response(await listScenarios(db, url), 200, allowedOrigin);
       const row = await db.prepare(`SELECT ${rowColumns} FROM shared_scenarios WHERE id=? AND deleted_at IS NULL`).bind(id).first();
       if (!row) throw notFound();
@@ -139,21 +150,25 @@ export async function handleScenarioRequest(request, env) {
     }
     if (['POST','PUT','DELETE'].includes(request.method)) {
       requireSameOrigin(request);
-      // Visitors may publish a new independent copy. Replacing or deleting an
-      // existing shared record always requires an authenticated editor.
-      if (request.method !== 'POST') await requireAuth(request,env);
+      // Visitors may explore a working copy, but every persistent write needs
+      // an authenticated editor, including new saves, imports and duplicates.
+      await requireAuth(request,env);
+    }
+    if (request.method === 'POST' && action === 'duplicate') {
+      const {entry, created} = await duplicateScenario(db, id, await jsonBody(request));
+      return response({entry}, created ? 201 : 200, allowedOrigin);
     }
     if (request.method === 'POST' && !id) {
       const {entry, created} = await createScenario(db, await jsonBody(request));
       return response({entry}, created ? 201 : 200, allowedOrigin);
     }
-    if (request.method === 'PUT' && id) return response(await updateScenario(db, id, await jsonBody(request)), 200, allowedOrigin);
-    if (request.method === 'DELETE' && id) return response(await deleteScenario(db, id, await jsonBody(request)), 200, allowedOrigin);
+    if (request.method === 'PUT' && id && !action) return response(await updateScenario(db, id, await jsonBody(request)), 200, allowedOrigin);
+    if (request.method === 'DELETE' && id && !action) return response(await deleteScenario(db, id, await jsonBody(request)), 200, allowedOrigin);
     throw new ApiError(405, 'method_not_allowed', 'This action is not supported.');
   } catch (error) {
     if (error instanceof ApiError) return response({error:error.message, code:error.code}, error.status, allowedOrigin);
     // Log only an event and pathname, never scenario names, notes or payloads.
     console.error(JSON.stringify({event:'scenario_api_error', method:request.method, path:url.pathname}));
-    return response({error:'Could not reach the shared library. Your changes have not been discarded.', code:'library_unavailable'}, 503, allowedOrigin);
+    return response({error:'Could not reach the unpublished library. Your changes have not been discarded.', code:'library_unavailable'}, 503, allowedOrigin);
   }
 }

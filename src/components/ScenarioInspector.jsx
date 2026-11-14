@@ -1,6 +1,6 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
-import { Check, ChevronLeft, ChevronRight, GitBranch, TrainTrack, Shield, Zap } from 'lucide-react';
+import { Check, ChevronLeft, ChevronRight, GitBranch, Building2, Shield, Zap } from 'lucide-react';
 import { titleCase } from '../titleCase.js';
 import { ActionButton, Tip } from './ProUI';
 import { MovementControls } from './MovementControls';
@@ -14,7 +14,7 @@ const tabs = [
   { key: 'failedPoints', label: 'Points', icon: GitBranch, heading: 'Point Failures', description: 'Select a point to model its failure.' },
   { key: 'ra', label: 'RA', icon: Shield, heading: 'Running Authorization', description: 'Activate a key to block automatic movement.' },
   { key: 'tp', label: 'TP', icon: Zap, heading: 'Traction Power', description: 'Select the areas with traction power isolated.' },
-  { key: 'blockedTracks', label: 'Tracks', icon: TrainTrack, heading: 'Station Track Blockages', description: 'Select a station track to block it, or select both.' },
+  { key: 'blockedTracks', label: 'Stations', icon: Building2, heading: 'Station Track Blockages', description: 'Select a station track to block it, or select both.' },
 ];
 const filters = ['All', 'West', 'Centre', 'East', 'Active'];
 const trackKey = ({ station, track }) => station + ':' + track;
@@ -187,7 +187,7 @@ export function ScenarioInspector({ scenario, update, resultTitle, onShowCanvas,
       <header className="si-head">
         <div className="si-header-line">
           <h2 id={baseId + '-title'}>Tune the Scenario</h2>
-          <p>{readOnly?'View Mode · Open Shared Scenarios to Edit.':'Choose the conditions that shape the service.'}</p>
+          <p>{readOnly?'View Mode · Open Unpublished Scenarios to Edit.':'Choose the conditions that shape the service.'}</p>
         </div>
         <div className="si-tabs" role="tablist" aria-label="Scenario Condition">
           {tabs.map((group, index) => (

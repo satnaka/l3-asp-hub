@@ -57,9 +57,9 @@ export function ScenarioManager({ items, activeId, dirty, readOnly=false, onCrea
   return <div className="scenario-manager">
     <header className="scenario-manager-head">
       <div>
-        <div className="scenario-manager-kicker"><FolderOpen size={14} aria-hidden />Scenario Manager</div>
-        <h1>Shared Scenarios</h1>
-        <p>Create and share working scenarios. The 23 documented ASP plans remain read-only.</p>
+        <div className="scenario-manager-kicker"><FilePenLine size={14} aria-hidden />Scenario Manager</div>
+        <h1>Unpublished Scenarios</h1>
+        <p>{canEdit?'Create and share working scenarios.':'Explore working scenarios. Sign in to save, duplicate, or edit.'} The 23 documented ASP plans remain read-only.</p>
       </div>
       <div className="scenario-manager-head-actions">
         <ActionButton variant="outline" onClick={onPlans}><BookOpen size={15} aria-hidden />ASP Plan Library <span className="scenario-manager-count">23</span><ArrowUpRight size={14} aria-hidden /></ActionButton>
@@ -67,22 +67,22 @@ export function ScenarioManager({ items, activeId, dirty, readOnly=false, onCrea
       </div>
     </header>
 
-    <div className="scenario-manager-scope"><span><Cloud size={13} aria-hidden />Saved Online · Public Viewing · Sign In to Edit</span><span><Clock3 size={13} aria-hidden />All Times: Riyadh (KSA)</span></div>
+    <div className="scenario-manager-scope"><span><Cloud size={13} aria-hidden />Saved Online · Public Viewing · Sign In to Save or Edit</span><span><Clock3 size={13} aria-hidden />All Times: Riyadh (KSA)</span></div>
 
     <div className={'scenario-manager-sync'+(error?' is-error':'')}>
       <div role="status" aria-live="polite">
         {loading?<LoaderCircle className="scenario-sync-spinner" size={15} aria-hidden/>:error?<CloudOff size={15} aria-hidden/>:<Cloud size={15} aria-hidden/>}
-        <span>{loading?'Syncing Shared Library…':error||'Shared Library Is Up to Date'}</span>
+        <span>{loading?'Syncing Unpublished Library…':error||'Unpublished Library Is Up to Date'}</span>
       </div>
       <ActionButton variant="ghost" size="sm" onClick={onRefresh} disabled={loading||busy||importing||!onRefresh}><RefreshCw size={13} aria-hidden/>{error?'Retry':'Refresh'}</ActionButton>
     </div>
 
-    {localCount>0&&<motion.section {...entryMotion} className="scenario-manager-import" aria-label="Local Scenarios">
+    {canEdit&&localCount>0&&<motion.section {...entryMotion} className="scenario-manager-import" aria-label="Local Scenarios">
       <UploadCloud size={20} aria-hidden/>
-      <div><h2>Local Scenarios</h2><p>{localCount} {localCount===1?'scenario is':'scenarios are'} saved only on this browser. Publish copies to make them available to everyone.</p></div>
+      <div><h2>Local Scenarios</h2><p>{localCount} {localCount===1?'scenario is':'scenarios are'} saved only on this browser. Save copies online to make them available to everyone.</p></div>
       <ActionButton variant="outline" onClick={onImportLocal} disabled={loading||busy||importing||!!error||!onImportLocal}>
         {importing?<LoaderCircle className="scenario-sync-spinner" size={14} aria-hidden/>:<UploadCloud size={14} aria-hidden/>}
-        {importing?'Publishing…':'Publish Local Scenarios'}
+        {importing?'Saving…':'Save Local Scenarios'}
       </ActionButton>
     </motion.section>}
 
@@ -98,10 +98,10 @@ export function ScenarioManager({ items, activeId, dirty, readOnly=false, onCrea
       { id: 'protection', label: 'With RA or TP', value: withProtection },
     ]} />}
 
-    <section className="scenario-manager-collection" aria-label="Shared Scenario Library" aria-busy={loading}>
+    <section className="scenario-manager-collection" aria-label="Unpublished Scenario Library" aria-busy={loading}>
       <div className="scenario-manager-toolbar">
-        <SearchInput aria-label="Search Shared Scenarios" type="search" value={query} onChange={setQuery} leftIcon={<Search size={15} aria-hidden />} placeholder="Search name, point, station, or mission…" className="scenario-manager-search" />
-        <label className="scenario-manager-sort">Sort By<select value={sort} onChange={event => setSort(event.target.value)} aria-label="Sort Shared Scenarios"><option value="edited">Last Edited</option><option value="created">Newest Created</option><option value="name">Name A–Z</option></select></label>
+        <SearchInput aria-label="Search Unpublished Scenarios" type="search" value={query} onChange={setQuery} leftIcon={<Search size={15} aria-hidden />} placeholder="Search name, point, station, or mission…" className="scenario-manager-search" />
+        <label className="scenario-manager-sort">Sort By<select value={sort} onChange={event => setSort(event.target.value)} aria-label="Sort Unpublished Scenarios"><option value="edited">Last Edited</option><option value="created">Newest Created</option><option value="name">Name A–Z</option></select></label>
       </div>
       <div className="scenario-manager-results" role="status">{visible.length} {visible.length === 1 ? 'Scenario' : 'Scenarios'}{query.trim() ? ` Matching “${query.trim()}”` : ''}</div>
       {visible.length ? <ul className="scenario-manager-list">
@@ -121,20 +121,20 @@ export function ScenarioManager({ items, activeId, dirty, readOnly=false, onCrea
               <div className="scenario-manager-record-actions" role="group" aria-label={'Actions for ' + entry.name}>
                 <ActionButton className="scenario-manager-edit" variant="outline" aria-label={'Open ' + entry.name} disabled={loading||busy||importing} onClick={() => onLoad(entry)}><FolderOpen size={14} aria-hidden />Open</ActionButton>
                 {canEdit&&<ActionButton variant="outline" aria-label={'Edit ' + entry.name} disabled={loading||busy||importing||!!error} onClick={()=>onEdit(entry)}><FilePenLine size={14} aria-hidden/>Edit</ActionButton>}
-                <ActionButton variant="ghost" aria-label={'Rename ' + entry.name} disabled={loading||busy||importing||!!error} onClick={() => onRename(entry)}><Pencil size={14} aria-hidden />Rename</ActionButton>
-                <ActionButton variant="ghost" aria-label={'Duplicate ' + entry.name} disabled={loading||busy||importing||!!error} onClick={() => onDuplicate(entry)}><Copy size={14} aria-hidden />Duplicate</ActionButton>
-                <ActionButton variant="ghost" size="icon" className="scenario-manager-delete" aria-label={'Delete ' + entry.name} disabled={loading||busy||importing||!!error} onClick={() => onDelete(entry)}><Trash2 size={15} aria-hidden /></ActionButton>
+                {canEdit&&<ActionButton variant="ghost" aria-label={'Rename ' + entry.name} disabled={loading||busy||importing||!!error} onClick={() => onRename(entry)}><Pencil size={14} aria-hidden />Rename</ActionButton>}
+                {canEdit&&<ActionButton variant="ghost" aria-label={'Duplicate ' + entry.name} disabled={loading||busy||importing||!!error} onClick={() => onDuplicate(entry)}><Copy size={14} aria-hidden />Duplicate</ActionButton>}
+                {canEdit&&<ActionButton variant="ghost" size="icon" className="scenario-manager-delete" aria-label={'Delete ' + entry.name} disabled={loading||busy||importing||!!error} onClick={() => onDelete(entry)}><Trash2 size={15} aria-hidden /></ActionButton>}
               </div>
             </article>
           </motion.li>;
         })}
       </ul> : loading||error?<motion.div key={loading?'loading':'error'} {...entryMotion} className="scenario-manager-empty">
         <span>{loading?<LoaderCircle className="scenario-sync-spinner" size={26} aria-hidden/>:<CloudOff size={28} aria-hidden/>}</span>
-        <h2>{loading?'Loading Shared Scenarios':'Shared Library Unavailable'}</h2>
-        <p>{loading?'Retrieving the scenarios saved by your team.':'Your working diagram is preserved. Retry the connection to load shared scenarios.'}</p>
+        <h2>{loading?'Loading Unpublished Scenarios':'Unpublished Library Unavailable'}</h2>
+        <p>{loading?'Retrieving the scenarios saved by your team.':'Your working diagram is preserved. Retry the connection to load unpublished scenarios.'}</p>
       </motion.div>:<motion.div key="empty" {...entryMotion} className="scenario-manager-empty">
-        <span>{items.length ? <Search size={26} aria-hidden /> : <FolderOpen size={28} aria-hidden />}</span>
-        <h2>{items.length ? 'No Matching Scenarios' : 'Your Shared Scenario Library'}</h2>
+        <span>{items.length ? <Search size={26} aria-hidden /> : <FilePenLine size={28} aria-hidden />}</span>
+        <h2>{items.length ? 'No Matching Scenarios' : 'Your Unpublished Scenario Library'}</h2>
         <p>{items.length ? 'Try another name, point, station, or mission ID.' : 'Start with New Scenario or an editable copy from the ASP Plan Library. Saved scenarios appear here for everyone using the dashboard.'}</p>
         {items.length ? <ActionButton variant="outline" onClick={() => setQuery('')}>Clear Search</ActionButton> : <ActionButton className="scenario-manager-primary" onClick={onCreate}><Plus size={15} aria-hidden />Create Your First Scenario</ActionButton>}
       </motion.div>}

@@ -1,5 +1,5 @@
 import { Children, cloneElement, useEffect, useId, useRef, useState } from 'react';
-import { BookOpen, ChevronLeft, ChevronRight, Cloud, FilePlus2, GitBranch, PanelLeftClose, PanelLeftOpen, PanelRightOpen, PanelsLeftBottom, Shield, TrainTrack, Zap } from 'lucide-react';
+import { BookOpen, ChevronLeft, ChevronRight, FilePenLine, FilePlus2, GitBranch, PanelLeftClose, PanelLeftOpen, PanelRightOpen, PanelsLeftBottom, Shield, Building2, Zap } from 'lucide-react';
 import { ActionButton } from './ProUI';
 import './StudioPanels.css';
 
@@ -10,7 +10,7 @@ const railTabs = [
   { key: 'failedPoints', label: 'Points', Icon: GitBranch, tone: 'danger' },
   { key: 'ra', label: 'RA', Icon: Shield, tone: 'danger' },
   { key: 'tp', label: 'TP', Icon: Zap, tone: 'warning' },
-  { key: 'blockedTracks', label: 'Tracks', Icon: TrainTrack, tone: 'primary' },
+  { key: 'blockedTracks', label: 'Stations', Icon: Building2, tone: 'primary' },
 ];
 
 function initialLayout() {
@@ -177,7 +177,7 @@ export function StudioPanels({ library, inspector, children, mobilePane, onNew, 
         <ActionButton variant="ghost" size="icon" className="studio-pane-icon" aria-label="Expand Workspace" aria-expanded={false} aria-controls={id + '-left'} onClick={() => toggle('left')}><PanelLeftOpen size={17} aria-hidden/></ActionButton>
         <span className="studio-rail-divider" />
         <ActionButton variant="ghost" size="icon" className="studio-pane-icon" aria-label="New Scenario" onClick={onNew}><FilePlus2 size={17} aria-hidden/></ActionButton>
-        <ActionButton variant="ghost" size="icon" className="studio-pane-icon" aria-label="Shared Scenarios" onClick={onManage}><Cloud size={17} aria-hidden/></ActionButton>
+        <ActionButton variant="ghost" size="icon" className="studio-pane-icon" aria-label="Unpublished Scenarios" onClick={onManage}><FilePenLine size={17} aria-hidden/></ActionButton>
         <ActionButton variant="ghost" size="icon" className="studio-pane-icon" aria-label="ASP Plan Library" onClick={onPlans}><BookOpen size={17} aria-hidden/></ActionButton>
       </nav>
       <ActionButton variant="ghost" size="icon" className="studio-pane-collapse" aria-label="Collapse Workspace" aria-expanded={true} aria-controls={id + '-left'} onClick={() => toggle('left')}><ChevronLeft size={15} aria-hidden/></ActionButton>

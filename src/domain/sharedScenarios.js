@@ -11,9 +11,9 @@ async function request(path = '', options = {}) {
     });
     let body;
     try { body = await response.json(); }
-    catch { throw new Error('The shared library is unavailable. Your draft is still on this device.'); }
+    catch { throw new Error('The unpublished library is unavailable. Your draft is still on this device.'); }
     if (!response.ok) {
-      const error = new Error(body.error || 'The shared library request failed.');
+      const error = new Error(body.error || 'The unpublished library request failed.');
       error.status = response.status;
       if (response.status === 401) window.dispatchEvent(new Event('asp-session-expired'));
       throw error;
@@ -21,7 +21,7 @@ async function request(path = '', options = {}) {
     return body;
   } catch (error) {
     if (error.name === 'AbortError' || error instanceof TypeError) {
-      throw new Error('Could not connect to the shared library. Your draft is still on this device.');
+      throw new Error('Could not connect to the unpublished library. Your draft is still on this device.');
     }
     throw error;
   } finally { clearTimeout(timeout); }
@@ -32,10 +32,10 @@ export async function listSharedScenarios() {
   let cursor = null;
   do {
     const page = await request(cursor ? '?cursor=' + encodeURIComponent(cursor) : '');
-    if (!Array.isArray(page.items)) throw new Error('The shared library returned an invalid response.');
+    if (!Array.isArray(page.items)) throw new Error('The unpublished library returned an invalid response.');
     items.push(...page.items);
     cursor = page.nextCursor;
-    if (cursor && cursors.has(cursor)) throw new Error('The shared library could not finish loading. Try again.');
+    if (cursor && cursors.has(cursor)) throw new Error('The unpublished library could not finish loading. Try again.');
     cursors.add(cursor);
   } while (cursor);
   return items;
@@ -43,6 +43,7 @@ export async function listSharedScenarios() {
 
 export async function getSharedScenario(id) { return (await request('/' + encodeURIComponent(id))).entry; }
 export async function createSharedScenario(record) { return (await request('', {method:'POST', body:JSON.stringify(record)})).entry; }
+export async function duplicateSharedScenario(sourceId, id) { return (await request('/' + encodeURIComponent(sourceId) + '/duplicate', {method:'POST', body:JSON.stringify({id})})).entry; }
 export async function updateSharedScenario(id, record) { return (await request('/' + encodeURIComponent(id), {method:'PUT', body:JSON.stringify(record)})).entry; }
 export function deleteSharedScenario(id, revision) { return request('/' + encodeURIComponent(id), {method:'DELETE', body:JSON.stringify({revision})}); }
 export const sharedRevisionNumber = revision => typeof revision === 'string' && /^shared:\d+$/.test(revision) ? Number(revision.slice(7)) : null;

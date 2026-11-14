@@ -246,11 +246,11 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,result,onPointCl
             <IconButton label="Zoom In" disabled={zoom>=2.5} onClick={()=>clampZoom(zoom+.25)}><Plus size={13}/></IconButton>
             <IconButton label="Fit Diagram" onClick={()=>{setZoom(fittedWidth/naturalWidth);scroll.current.scrollTo(0,0);}}><Focus size={14}/></IconButton>
           </div>
-          <div className="l3-scenario-actions" role="group" aria-label="Diagram Scenario Actions">
-            <span className="l3-scenario-mode" role="status">{viewMode&&<LockKeyhole size={11} aria-hidden/>}{viewMode?'View Mode':showEditAction?'Edit Mode':'Working Copy'}</span>
-            {!viewMode&&showEditAction&&<IconButton label="Edit Scenario" aria-pressed={!readOnly} onClick={()=>{setExpanded(false);onEditScenario?.();}}><Pencil size={15} aria-hidden/></IconButton>}
+          {showEditAction&&<div className="l3-scenario-actions" role="group" aria-label="Diagram Scenario Actions">
+            <span className="l3-scenario-mode" role="status">{viewMode&&<LockKeyhole size={11} aria-hidden/>}{viewMode?'View Mode':'Edit Mode'}</span>
+            {!viewMode&&<IconButton label="Edit Scenario" aria-pressed={!readOnly} onClick={()=>{setExpanded(false);onEditScenario?.();}}><Pencil size={15} aria-hidden/></IconButton>}
             {!viewMode&&<IconButton label="Save Scenario" disabled={readOnly||scenarioSaved} onClick={()=>{setExpanded(false);onSaveScenario?.();}}><Save size={15} aria-hidden/></IconButton>}
-          </div>
+          </div>}
           <p className="l3-dashboard-title">RIYADH METRO LINE 3 ALTERNATIVE SERVICE PLAN</p>
         </div>
       </div>

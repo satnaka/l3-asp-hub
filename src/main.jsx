@@ -2,7 +2,7 @@ import React,{useCallback,useEffect,useMemo,useRef,useState} from 'react';
 import {createRoot} from 'react-dom/client';
 import {MotionConfig} from 'motion/react';
 import {EASE_OUT} from './components/beui/lib/ease';
-import {Activity,ArrowLeft,Bookmark,BookOpen,CircleDot,Layers3,MonitorPlay,Route,Save,ShieldCheck,SlidersHorizontal,Trash2} from 'lucide-react';
+import {Activity,ArrowLeft,FilePenLine,BookOpen,CircleDot,Layers3,MonitorPlay,Route,Save,ShieldCheck,SlidersHorizontal,Trash2} from 'lucide-react';
 import {ActionButton,ScenarioMetrics,TipProvider} from './components/ProUI';
 import {StudioHeader} from './components/StudioHeader';
 import {LoginPanel,AccountPanel} from './components/AccountAccess';
@@ -20,7 +20,7 @@ import {buildScene,strandedTrainPlacement} from './map/geometry';
 import {movementPreview} from './map/movementPreview';
 import {managedMovementEntries,editScenarioMovement} from './domain/movementEditing';
 import {useSharedScenarios} from './useSharedScenarios';
-import {getSharedScenario,createSharedScenario,updateSharedScenario,deleteSharedScenario,sharedRevisionNumber} from './domain/sharedScenarios';
+import {getSharedScenario,createSharedScenario,duplicateSharedScenario,updateSharedScenario,deleteSharedScenario,sharedRevisionNumber} from './domain/sharedScenarios';
 import {resetAspTimer} from './map/AspTimer';
 import {Controls} from './ScenarioControls';
 import {ResultPanel} from './Results';
@@ -34,7 +34,7 @@ import './studio.css';
 import './workspace.css';
 import './beui-theme.css';
 import './interaction-motion.css';
-const pages=[['simulator','Service Simulator',Activity],['saved','Shared Scenarios',Bookmark],['plans','ASP Plan Library',BookOpen],['missions','Mission Register',Route],['areas','Protection Areas',ShieldCheck]];
+const pages=[['simulator','Service Simulator',Activity],['saved','Unpublished Scenarios',FilePenLine],['plans','ASP Plan Library',BookOpen],['missions','Mission Register',Route],['areas','Protection Areas',ShieldCheck]];
 const read=(k,fallback)=>{try{return JSON.parse(localStorage.getItem('line3-studio:'+k))??fallback;}catch{return fallback;}};
 const write=(k,v)=>{try{localStorage.setItem('line3-studio:'+k,JSON.stringify(v));return true;}catch{return false;}};
 function validScenario(raw) {
@@ -153,8 +153,8 @@ function Shell(){
  const result=useMemo(()=>evaluate(scenario),[scenario]);
  const applyScenario=v=>{clearPresetLink();setPreview(null);setGlanceMission(null);setAreaPreview(null);setScenario(prev=>validScenario(typeof v==='function'?v(prev):v));};
  const set=v=>{
-   if(operation.current){notify('Please wait for the shared library update.');return false;}
-   if(readOnly){notify('View Mode · Open Shared Scenarios and Choose Edit.');return false;}
+   if(operation.current){notify('Please wait for the unpublished library update.');return false;}
+   if(readOnly){notify('View Mode · Open Unpublished Scenarios and Choose Edit.');return false;}
    if(guestPreview){setActiveSavedId(null);setActiveRevision(null);setEditMode(true);notify('Working Copy · The Saved Scenario Is Unchanged.');}
    applyScenario(v);return true;
  };
@@ -193,7 +193,7 @@ function Shell(){
    resetAspTimer();setTimerSession(i=>i+1);applyScenario(next);setActiveSavedId(id);setEditMode(!id);
    setDraftBaseline(scenarioSnapshot(validScenario(next)));setActiveRevision(revision);go('simulator');
  }
- function requestSwitch(action){if(operation.current){notify('Please wait for the shared library update.');return;}if(dirty){pendingSwitch.current=action;setModal('unsaved');}else action();}
+ function requestSwitch(action){if(operation.current){notify('Please wait for the unpublished library update.');return;}if(dirty){pendingSwitch.current=action;setModal('unsaved');}else action();}
  function loadPreset(id){const p=PRESETS.find(x=>x.id===id);if(p)requestSwitch(()=>switchWorkspace(p.scenario));}
  function loadSaved(entry,editing=false){
    if(editing&&!requireLogin(()=>loadSaved(entry,true)))return;
@@ -238,13 +238,14 @@ function Shell(){
  function openPlan(id){go('plans',{detail:PLANS.find(p=>p.id===id)});}
  function loadPlan(id){requestSwitch(()=>{switchWorkspace(createScenarioFromPlan(id));notify('Created an editable copy of ASP '+String(id).padStart(2,'0'));});}
  function saveDialog(copy=false,after=null){
-   if(activeSavedId&&!copy&&!requireLogin(()=>saveDialog(copy,after)))return;
+   if(!requireLogin(()=>saveDialog(copy,after)))return;
    setName((activeSaved?.name||(sourcePlan?draftTitle:titleCase(preset?.label||selectedPlan?.title||'New Scenario')))+(copy?' Copy':''));
    setDescription(activeSaved?.description||'');setSaveIntent({kind:'current',id:copy?null:activeSaved?.id,revision:copy?null:activeRevision,createId:crypto.randomUUID(),after});setModal('save');
  }
  function renameScenario(entry){if(!requireLogin(()=>renameScenario(entry)))return;setName(entry.name);setDescription(entry.description||'');setSaveIntent({kind:'metadata',id:entry.id,revision:scenarioRecordRevision(entry)});setModal('save');}
  function beginEdit(tab='failedPoints'){if(operation.current)return;if(activeSavedId&&!requireLogin(()=>beginEdit(tab)))return;setEditMode(true);setModal(null);setDrawer(tab);}
  function saveFromDiagram(){
+   if(!requireLogin(saveFromDiagram))return;
    if(readOnly||operation.current)return;
    if(activeSavedId&&!activeSaved){saveDialog(true);notify('Save a new copy to preserve this working scenario.');return;}
    if(!activeSaved){saveDialog();return;}
@@ -255,7 +256,7 @@ function Shell(){
    e?.preventDefault();
    if(operation.current)return;
    const {name:saveName=name,description:saveDescription=description,intent=saveIntent}=details||{};
-   if(intent?.id&&!requireLogin(()=>save(null,details)))return;
+   if(!requireLogin(()=>save(null,details)))return;
    if(!saveName.trim())return;
    operation.current=true;setSaving(true);let after;
    try{
@@ -269,7 +270,7 @@ function Shell(){
        applyScenario(entry.scenario);setActiveSavedId(entry.id);setDraftBaseline(scenarioSnapshot(entry.scenario));
        setActiveRevision(scenarioRecordRevision(entry));setEditMode(false);setDrawer(null);
      }else if(entry.id===activeSavedId&&activeRevision===intent.revision)setActiveRevision(scenarioRecordRevision(entry));
-     setModal(null);notify(intent?.id?'Shared scenario updated':'Saved to Shared Scenarios');
+     setModal(null);notify(intent?.id?'Scenario updated':'Saved to Unpublished Scenarios');
      after=intent?.after;pendingSwitch.current=null;
    }catch(error){notify(error.message||'Could not save this scenario. Your draft is still on this device.','error');library.refresh();}
    finally{operation.current=false;setSaving(false);}
@@ -277,15 +278,15 @@ function Shell(){
  }
  async function duplicateScenario(entry){
    if(operation.current)return;
+   if(!requireLogin(()=>duplicateScenario(entry)))return;
+   const key='duplicate:'+entry.id+':'+entry.revision;
    operation.current=true;setSaving(true);
    try{
-     const current=await getSharedScenario(entry.id);
-     const data={name:(current.name+' Copy').slice(0,90),description:current.description,scenario:current.scenario};
-     const key=JSON.stringify(data),id=pendingCreates.current.get(key)||crypto.randomUUID();
+     const id=pendingCreates.current.get(key)||crypto.randomUUID();
      pendingCreates.current.set(key,id);
-     library.accept(await createSharedScenario({...data,id}));pendingCreates.current.delete(key);
-     notify('Scenario copy saved to Shared Scenarios');
-   }catch(error){notify(error.message,'error');}
+     library.accept(await duplicateSharedScenario(entry.id,id));pendingCreates.current.delete(key);
+     notify('Scenario copy saved to Unpublished Scenarios');
+   }catch(error){if(error.status===409)pendingCreates.current.delete(key);notify(error.message,'error');}
    finally{operation.current=false;setSaving(false);}
  }
  function requestDelete(kind,entry){if(operation.current)return;if(kind==='saved'&&!requireLogin(()=>requestDelete(kind,entry)))return;setDeleteTarget({kind,id:entry.id,revision:kind==='saved'?scenarioRecordRevision(entry):null,name:entry.name||titleCase(entry.label)});setModal('delete');}
@@ -303,31 +304,32 @@ function Shell(){
        if(!write('hiddenPresets',next))throw new Error('Browser storage is unavailable');
        setHiddenPresets(next);
      }
-     setModal(null);setDeleteTarget(null);notify(deleteTarget.kind==='saved'?'Scenario removed from the shared library':'Quick scenario hidden on this browser');
+     setModal(null);setDeleteTarget(null);notify(deleteTarget.kind==='saved'?'Scenario removed from the unpublished library':'Quick scenario hidden on this browser');
    }catch(error){notify(error.message,'error');library.refresh();}
    finally{operation.current=false;setSaving(false);}
  }
  async function importLocalScenarios(){
    if(operation.current||!localPending.length)return;
+   if(!requireLogin(importLocalScenarios))return;
    operation.current=true;setImporting(true);let done=0;
    const mapping={...publishedLocal};
    try{
      for(const entry of localPending){
        const id=mapping[entry.id]?.sharedId||crypto.randomUUID();
        mapping[entry.id]={sharedId:id,done:false};
-       if(!write('publishedLocal',mapping))throw new Error('Could not prepare local scenario publishing. Your local copies are unchanged.');
+       if(!write('publishedLocal',mapping))throw new Error('Could not prepare local scenario saving. Your local copies are unchanged.');
        setPublishedLocal({...mapping});
        const shared=await createSharedScenario({...entry,id,imported:true});
        library.accept(shared);mapping[entry.id]={sharedId:shared.id,done:true};
        write('publishedLocal',mapping);setPublishedLocal({...mapping});done++;
      }
-     notify(done+' local scenarios published to Shared Scenarios');
-   }catch(error){notify((done?done+' published. ':'')+error.message,'error');}
+     notify(done+' local scenarios saved to Unpublished Scenarios');
+   }catch(error){notify((done?done+' saved. ':'')+error.message,'error');}
    finally{operation.current=false;setImporting(false);library.refresh();}
  }
  function restorePresets(){if(write('hiddenPresets',[])){setHiddenPresets([]);notify('Built-in scenarios restored');}else notify('Browser storage is unavailable','error');}
  const assessmentAction={id:'assessment',label:'Service Assessment',icon:BookOpen,group:'Workspace',onSelect:()=>setModal('assessment')};
- const actions=[...(page==='simulator'?[assessmentAction]:[]),...pages.map(([id,label,icon])=>({id,label,icon,group:'Workspace',onSelect:()=>go(id)})),...libraryPresets.map(p=>({id:'preset-'+p.id,label:titleCase(p.label),icon:SlidersHorizontal,group:'Load Scenario',onSelect:()=>loadPreset(p.id)})),...saved.map(entry=>({id:'saved-'+entry.id,label:entry.name,icon:Bookmark,group:'Shared Scenarios',onSelect:()=>loadSaved(entry)})),...POINTS.map(p=>({id:'point-'+p.id,label:p.id+' · '+p.station,description:'Toggle point failure',group:'Points',icon:CircleDot,onSelect:()=>{go('simulator');togglePoint(p.id);}})),...PLANS.map(p=>({id:'plan-'+p.id,label:'ASP '+String(p.id).padStart(2,'0')+' · '+titleCase(p.title),group:'Plans',keywords:[p.failure],icon:BookOpen,onSelect:()=>openPlan(p.id)})),...MISSIONS.map(m=>({id:'mission-'+m.id,label:'DID '+m.id,description:m.description,group:'Missions',icon:Route,onSelect:()=>go('missions',{detail:m})}))];
+ const actions=[...(page==='simulator'?[assessmentAction]:[]),...pages.map(([id,label,icon])=>({id,label,icon,group:'Workspace',onSelect:()=>go(id)})),...libraryPresets.map(p=>({id:'preset-'+p.id,label:titleCase(p.label),icon:SlidersHorizontal,group:'Load Scenario',onSelect:()=>loadPreset(p.id)})),...saved.map(entry=>({id:'saved-'+entry.id,label:entry.name,icon:FilePenLine,group:'Unpublished Scenarios',onSelect:()=>loadSaved(entry)})),...POINTS.map(p=>({id:'point-'+p.id,label:p.id+' · '+p.station,description:'Toggle point failure',group:'Points',icon:CircleDot,onSelect:()=>{go('simulator');togglePoint(p.id);}})),...PLANS.map(p=>({id:'plan-'+p.id,label:'ASP '+String(p.id).padStart(2,'0')+' · '+titleCase(p.title),group:'Plans',keywords:[p.failure],icon:BookOpen,onSelect:()=>openPlan(p.id)})),...MISSIONS.map(m=>({id:'mission-'+m.id,label:'DID '+m.id,description:m.description,group:'Missions',icon:Route,onSelect:()=>go('missions',{detail:m})}))];
  const proposal=result.shuttleProposal;
  const proposalPreview=Boolean(preview&&proposal?.status==='candidate'&&proposal.service?.id===preview);
  const alt=proposalPreview?proposal:result.options.find(o=>preview&&o.status==='candidate'&&o.service?.id===preview);
@@ -350,7 +352,7 @@ function Shell(){
    {page==='simulator'?<>
      <nav className="mobile-panes" aria-label="Studio panels">{[['canvas','Canvas',MonitorPlay],['library','Scenarios',Layers3],['inspector','Configure',SlidersHorizontal]].map(([id,label,Icon])=><ActionButton variant="ghost" size="sm" key={id} aria-pressed={mobilePane===id} onClick={()=>setMobilePane(id)}><Icon size={13}/>{label}</ActionButton>)}</nav>
      <StudioPanels mobilePane={mobilePane} onNew={fresh} onManage={()=>go('saved')} onPlans={()=>go('plans')}
-       library={<SceneLibrary presets={libraryPresets} activeId={activeSaved?null:preset?.id} activeSaved={activeSaved} draftTitle={draftTitle} sourcePlan={sourcePlan?.id} dirty={dirty} savedCount={saved.length} libraryLoading={library.loading} libraryError={library.error}
+       library={<SceneLibrary presets={libraryPresets} activeId={activeSaved?null:preset?.id} activeSaved={activeSaved} canSave={!!auth.user} draftTitle={draftTitle} sourcePlan={sourcePlan?.id} dirty={dirty} savedCount={saved.length} libraryLoading={library.loading} libraryError={library.error}
          onSelect={loadPreset} onNew={fresh} onSaveCopy={()=>saveDialog(true)} onManage={()=>go('saved')} onPlans={()=>go('plans')}
          onDeletePreset={entry=>requestDelete('preset',entry)}
          hiddenPresetCount={hiddenPresets.length} onRestorePresets={restorePresets}/>}
@@ -370,11 +372,11 @@ function Shell(){
  </div>
  {modal==='assessment'&&<Dialog title="Service assessment" eyebrow={scenarioName} close={()=>setModal(null)} wide><ResultPanel result={result} onPreview={previewMission} edit={beginEdit} openPlan={openPlan} compareD1={()=>loadPlan(8)}/></Dialog>}
  {drawer&&!readOnly&&!saving&&!importing&&<Controls scenario={scenario} update={set} initial={drawer} close={()=>setDrawer(null)}/>}
- {modal==='delete'&&deleteTarget&&<Dialog title="Delete Scenario?" close={()=>setModal(null)}><div className="dialog-body"><p>{deleteTarget.kind==='saved'?'Remove “'+deleteTarget.name+'” from Shared Scenarios for everyone?':'Hide “'+deleteTarget.name+'” on this browser?'}</p><p className="subcopy">{deleteTarget.kind==='preset'?'You can restore built-in scenarios from the library.':'The current diagram will stay open.'}</p><div className="form-actions"><ActionButton variant="outline" onClick={()=>setModal(null)}>Cancel</ActionButton><ActionButton variant="outline" className="scenario-delete-confirm" disabled={saving} onClick={deleteScenario}><Trash2 size={15} aria-hidden/>Delete Scenario</ActionButton></div></div></Dialog>}
- {modal==='unsaved'&&<Dialog title="Unsaved Changes" eyebrow="SHARED SCENARIOS" close={()=>{pendingSwitch.current=null;setModal(null);}}><div className="dialog-body"><p>Save your changes to {activeSaved?'“'+activeSaved.name+'”':'this scenario'} before opening another scenario?</p><div className="form-actions scenario-switch-actions"><ActionButton variant="ghost" onClick={()=>{pendingSwitch.current=null;setModal(null);}}>Cancel</ActionButton><ActionButton variant="outline" onClick={()=>{const next=pendingSwitch.current;pendingSwitch.current=null;setModal(null);next?.();}}>Discard Changes</ActionButton><ActionButton onClick={()=>saveDialog(false,pendingSwitch.current)}>Save and Continue</ActionButton></div></div></Dialog>}
- {modal==='save'&&<Dialog title={saveIntent?.kind==='metadata'?'Edit Scenario Details':saveIntent?.id?'Save Changes':'Save Scenario'} eyebrow="SHARED SCENARIOS" close={()=>{pendingSwitch.current=null;setModal(null);}}><form onSubmit={save} className="dialog-body"><label className="form-field">Scenario Name<input autoFocus required maxLength={90} value={name} onChange={e=>setName(e.target.value)} placeholder="Name this scenario"/></label><label className="form-field scenario-description-field">Notes <span className="subcopy">Optional</span><textarea maxLength={600} rows={3} value={description} onChange={e=>setDescription(e.target.value)} placeholder="Add context for your team or your next session"/></label>{saveIntent?.kind!=='metadata'&&<ScenarioMetrics className="save-metrics" title="Configuration" metrics={[{id:'points',label:'Failed Points',value:scenario.failedPoints.length,displayValue:[...scenario.failedPoints].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})).join(', ')||'None'},{id:'ra',label:'RA Keys',value:scenario.ra.length,displayValue:[...scenario.ra].sort((a,b)=>a-b).map(id=>'RA'+id).join(', ')||'None'},{id:'tp',label:'TP Keys',value:scenario.tp.length,displayValue:[...scenario.tp].sort((a,b)=>a-b).map(id=>'TP'+id).join(', ')||'None'}]}/>}<p className="subcopy">Saved online for everyone to view. Signed-in editors can update, rename, or delete this scenario.</p><div className="form-actions"><ActionButton variant="ghost" type="button" onClick={()=>{pendingSwitch.current=null;setModal(null);}}>Cancel</ActionButton><ActionButton type="submit" disabled={!name.trim()||saving}><Save size={15}/>{saving?'Saving…':saveIntent?.id?'Save Changes':'Save'}</ActionButton></div></form></Dialog>}
- {modal==='guide'&&<Dialog title="Workspace Guide" eyebrow="LINE 3 STUDIO" close={()=>setModal(null)}><div className="dialog-body fields"><Guide n="1" title="Choose the disruption" copy="Click a point on the diagram, or use the inspector to select failures, RA and TP Keys, and station track blockages."/><Guide n="2" title="Inspect the movement" copy="Switch between compact and full line. Use workspace search to open Service Assessment for the suggested service, excluded missions and source evidence."/><Guide n="3" title="Keep or share the scenario" copy="Save a scenario to the shared library. Choose Download GIF, then Compact GIF or Full-Line GIF to save a looping animation. You can export while the simulator is paused."/><a className="plain-button" href="https://www.figma.com/design/dJa68U9xtT9cvDHYftLB9N/ASP-Plan-01?node-id=107-588" target="_blank" rel="noreferrer">Open the Animated Figma Design</a><p className="notice">Possession limits, stopping clearances and mission availability require operational confirmation.</p></div></Dialog>}
- {auth.canSignIn?<LoginPanel open={loginOpen} onClose={()=>{pendingLogin.current=null;setLoginOpen(false);}} onLogin={signIn}/>:loginOpen&&<Dialog title="Sign In" close={()=>setLoginOpen(false)}><div className="dialog-body"><p>Open the dashboard to sign in and manage shared scenarios.</p><a className="plain-button" href={secureDashboard} target="_blank" rel="noreferrer">Open Dashboard</a></div></Dialog>}
+ {modal==='delete'&&deleteTarget&&<Dialog title="Delete Scenario?" close={()=>setModal(null)}><div className="dialog-body"><p>{deleteTarget.kind==='saved'?'Remove “'+deleteTarget.name+'” from Unpublished Scenarios for everyone?':'Hide “'+deleteTarget.name+'” on this browser?'}</p><p className="subcopy">{deleteTarget.kind==='preset'?'You can restore built-in scenarios from the library.':'The current diagram will stay open.'}</p><div className="form-actions"><ActionButton variant="outline" onClick={()=>setModal(null)}>Cancel</ActionButton><ActionButton variant="outline" className="scenario-delete-confirm" disabled={saving} onClick={deleteScenario}><Trash2 size={15} aria-hidden/>Delete Scenario</ActionButton></div></div></Dialog>}
+ {modal==='unsaved'&&<Dialog title="Unsaved Changes" eyebrow="UNPUBLISHED SCENARIOS" close={()=>{pendingSwitch.current=null;setModal(null);}}><div className="dialog-body"><p>{auth.user?'Save your changes before opening another scenario?':'Discard your simulator changes before opening another scenario?'}</p><div className="form-actions scenario-switch-actions"><ActionButton variant="ghost" onClick={()=>{pendingSwitch.current=null;setModal(null);}}>Cancel</ActionButton><ActionButton variant="outline" onClick={()=>{const next=pendingSwitch.current;pendingSwitch.current=null;setModal(null);next?.();}}>Discard Changes</ActionButton><ActionButton onClick={()=>saveDialog(false,pendingSwitch.current)}>{auth.user?'Save and Continue':'Sign In to Save'}</ActionButton></div></div></Dialog>}
+ {modal==='save'&&auth.user&&<Dialog title={saveIntent?.kind==='metadata'?'Edit Scenario Details':saveIntent?.id?'Save Changes':'Save Scenario'} eyebrow="UNPUBLISHED SCENARIOS" close={()=>{pendingSwitch.current=null;setModal(null);}}><form onSubmit={save} className="dialog-body"><label className="form-field">Scenario Name<input autoFocus required maxLength={90} value={name} onChange={e=>setName(e.target.value)} placeholder="Name this scenario"/></label><label className="form-field scenario-description-field">Notes <span className="subcopy">Optional</span><textarea maxLength={600} rows={3} value={description} onChange={e=>setDescription(e.target.value)} placeholder="Add context for your team or your next session"/></label>{saveIntent?.kind!=='metadata'&&<ScenarioMetrics className="save-metrics" title="Configuration" metrics={[{id:'points',label:'Failed Points',value:scenario.failedPoints.length,displayValue:[...scenario.failedPoints].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})).join(', ')||'None'},{id:'ra',label:'RA Keys',value:scenario.ra.length,displayValue:[...scenario.ra].sort((a,b)=>a-b).map(id=>'RA'+id).join(', ')||'None'},{id:'tp',label:'TP Keys',value:scenario.tp.length,displayValue:[...scenario.tp].sort((a,b)=>a-b).map(id=>'TP'+id).join(', ')||'None'}]}/>}<p className="subcopy">Saved online for everyone to view. Signed-in editors can update, rename, or delete this scenario.</p><div className="form-actions"><ActionButton variant="ghost" type="button" onClick={()=>{pendingSwitch.current=null;setModal(null);}}>Cancel</ActionButton><ActionButton type="submit" disabled={!name.trim()||saving}><Save size={15}/>{saving?'Saving…':saveIntent?.id?'Save Changes':'Save'}</ActionButton></div></form></Dialog>}
+ {modal==='guide'&&<Dialog title="Workspace Guide" eyebrow="LINE 3 STUDIO" close={()=>setModal(null)}><div className="dialog-body fields"><Guide n="1" title="Choose the disruption" copy="Click a point on the diagram, or use the inspector to select failures, RA and TP Keys, and station track blockages."/><Guide n="2" title="Inspect the movement" copy="Switch between compact and full line. Use workspace search to open Service Assessment for the suggested service, excluded missions and source evidence."/><Guide n="3" title="Keep or share the scenario" copy="Sign in to save a scenario to Unpublished Scenarios. Choose Download GIF, then Compact GIF or Full-Line GIF to save a looping animation. You can export while the simulator is paused."/><a className="plain-button" href="https://www.figma.com/design/dJa68U9xtT9cvDHYftLB9N/ASP-Plan-01?node-id=107-588" target="_blank" rel="noreferrer">Open the Animated Figma Design</a><p className="notice">Possession limits, stopping clearances and mission availability require operational confirmation.</p></div></Dialog>}
+ {auth.canSignIn?<LoginPanel open={loginOpen} onClose={()=>{pendingLogin.current=null;setLoginOpen(false);}} onLogin={signIn}/>:loginOpen&&<Dialog title="Sign In" close={()=>setLoginOpen(false)}><div className="dialog-body"><p>Open the dashboard to sign in and manage unpublished scenarios.</p><a className="plain-button" href={secureDashboard} target="_blank" rel="noreferrer">Open Dashboard</a></div></Dialog>}
  <AccountPanel open={accountOpen&&!!auth.user} onClose={()=>setAccountOpen(false)} user={auth.user} onlineUsers={auth.onlineUsers}
    users={auth.users} loading={auth.usersLoading} error={auth.usersError} onRefresh={auth.refreshUsers}
    onCreate={auth.createUser} onUpdate={auth.updateUser} onDelete={auth.deleteUser} onLogout={signOut}/>

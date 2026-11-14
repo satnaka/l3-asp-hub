@@ -30,7 +30,7 @@ export function LoginPanel({open,onClose,onLogin}) {
     catch(failure){setError(failure?.message||'Unable to sign in. Please try again.');}
     finally{submitting.current=false;setBusy(false);}
   }
-  return <AccessModal open={open} onClose={onClose} title="Sign In" description="Manage shared scenarios with your account." busy={busy}>
+  return <AccessModal open={open} onClose={onClose} title="Sign In" description="Save, duplicate, and edit unpublished scenarios with your account." busy={busy}>
     <form className="account-access-body account-form" onSubmit={submit}>
       <div className="account-signin-symbol" aria-hidden><LockKeyhole size={23}/></div>
       <SearchInput label="Username" name="username" value={username} onChange={setUsername} autoComplete="username" autoCapitalize="none" spellCheck={false} required maxLength={32} disabled={busy} autoFocus className="account-input"/>
@@ -86,11 +86,11 @@ export function AccountPanel({open,onClose,user,onlineUsers=[],users=[],loading=
           {mode.kind==='profile'&&<Checkbox className="account-disabled-toggle" label="Account Enabled" checked={enabled} disabled={busy} onCheckedChange={setEnabled}/>}
           <ActionButton type="submit" size="sm" disabled={busy}><Check size={14}/>{busy?'Saving…':mode.kind==='create'?'Create Editor':'Save Changes'}</ActionButton>
         </motion.form>}
-        {mode?.kind==='delete'&&<div className="account-delete-confirm"><strong>Delete @{mode.user.username}?</strong><p>This removes the editor account and signs them out. Shared scenarios remain saved.</p><div><ActionButton size="sm" variant="ghost" disabled={busy} onClick={()=>edit(null)}>Cancel</ActionButton><ActionButton size="sm" className="account-delete-button" disabled={busy} onClick={()=>run(()=>onDelete(mode.user.id),'Editor Account Deleted.')}><Trash2 size={14}/>{busy?'Deleting…':'Delete Editor'}</ActionButton></div></div>}
+        {mode?.kind==='delete'&&<div className="account-delete-confirm"><strong>Delete @{mode.user.username}?</strong><p>This removes the editor account and signs them out. Unpublished scenarios remain saved.</p><div><ActionButton size="sm" variant="ghost" disabled={busy} onClick={()=>edit(null)}>Cancel</ActionButton><ActionButton size="sm" className="account-delete-button" disabled={busy} onClick={()=>run(()=>onDelete(mode.user.id),'Editor Account Deleted.')}><Trash2 size={14}/>{busy?'Deleting…':'Delete Editor'}</ActionButton></div></div>}
       </section>}
       {(localError||error)&&<div className="account-error" role="alert"><p>{localError||error}</p>{error&&onRefresh&&<ActionButton variant="ghost" size="sm" disabled={busy||loading} onClick={()=>{setLocalError('');onRefresh();}}>Try Again</ActionButton>}</div>}
       {message&&<p className="account-success" role="status"><Check size={14}/>{message}</p>}
-      <footer className="account-footer"><span><ShieldCheck size={14}/>{admin?'Administrator Access':'Shared Scenario Editing'}</span><ActionButton variant="outline" size="sm" disabled={busy} onClick={()=>run(onLogout,'Signed Out.')}><LogOut size={14}/>Sign Out</ActionButton></footer>
+      <footer className="account-footer"><span><ShieldCheck size={14}/>{admin?'Administrator Access':'Unpublished Scenario Editing'}</span><ActionButton variant="outline" size="sm" disabled={busy} onClick={()=>run(onLogout,'Signed Out.')}><LogOut size={14}/>Sign Out</ActionButton></footer>
     </div>
   </AccessModal>;
 }

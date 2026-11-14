@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
-import { BookOpen, Check, Cloud, CloudOff, Copy, FilePlus2, LoaderCircle, RotateCcw, Trash2 } from 'lucide-react';
+import { BookOpen, Check, CloudOff, Copy, FilePenLine, FilePlus2, LoaderCircle, RotateCcw, Trash2 } from 'lucide-react';
 import { PRESETS } from '../domain/engine';
 import { formatScenarioTime } from '../domain/scenarioLibrary';
 import { titleCase } from '../titleCase.js';
@@ -65,7 +65,7 @@ function TerminalThumbnail({ scenario }) {
   );
 }
 
-export function SceneLibrary({ presets=PRESETS, activeId, activeSaved, draftTitle='New Scenario', sourcePlan, dirty, savedCount=0, onSelect, onNew, onSaveCopy, onManage, onPlans,
+export function SceneLibrary({ presets=PRESETS, activeId, activeSaved, draftTitle='New Scenario', sourcePlan, dirty, canSave=false, savedCount=0, onSelect, onNew, onSaveCopy, onManage, onPlans,
   onDeletePreset, hiddenPresetCount=0, onRestorePresets, libraryLoading=false, libraryError='' }) {
   const [category, setCategory] = useState('All');
   const reduceMotion = useReducedMotion();
@@ -78,7 +78,7 @@ export function SceneLibrary({ presets=PRESETS, activeId, activeSaved, draftTitl
       <div className="scene-library-header">
         <div className="scene-library-heading">
           <h2>Workspace</h2>
-          <p>Create and manage your scenarios.</p>
+          <p>{canSave?'Create and manage your scenarios.':'Explore scenarios. Sign in to save.'}</p>
         </div>
         <div className="scene-library-actions" role="group" aria-label="Scenario Actions">
           <ActionButton variant="outline" className="scene-library-action" onClick={onNew}>
@@ -90,12 +90,12 @@ export function SceneLibrary({ presets=PRESETS, activeId, activeSaved, draftTitl
           {sourcePlan&&<small className="scene-copy-source"><Copy size={11} aria-hidden/>Based on ASP {String(sourcePlan).padStart(2,'0')} · Editable Copy</small>}
           <span className={dirty?'scene-unsaved':''}>{dirty?'Unsaved Changes':activeSaved?'All Changes Saved':'Not Saved Yet'}</span>
           {activeSaved&&<small>Last Edited · {formatScenarioTime(activeSaved.updatedAt)}</small>}
-          {activeSaved&&<ActionButton variant="ghost" size="sm" onClick={onSaveCopy}><Copy size={12} aria-hidden/>Save As Copy</ActionButton>}
+          {activeSaved&&canSave&&<ActionButton variant="ghost" size="sm" onClick={onSaveCopy}><Copy size={12} aria-hidden/>Save As Copy</ActionButton>}
         </div>
-        <ActionButton variant="outline" className="scene-manager-link" onClick={onManage}><Cloud size={14} aria-hidden/>Shared Scenarios<span>{libraryLoading?'…':savedCount}</span></ActionButton>
+        <ActionButton variant="outline" className="scene-manager-link" onClick={onManage}><FilePenLine size={14} aria-hidden/><span className="scene-manager-label">Unpublished Scenarios</span><span className="scene-manager-count">{libraryLoading?'…':savedCount}</span></ActionButton>
         {(libraryLoading||libraryError)&&<p className={'scene-library-sync'+(libraryError?' is-error':'')} role="status">
           {libraryLoading?<LoaderCircle size={11} aria-hidden/>:<CloudOff size={11} aria-hidden/>}
-          {libraryLoading?'Syncing Shared Library…':'Shared Library Unavailable'}
+          {libraryLoading?'Syncing Unpublished Library…':'Unpublished Library Unavailable'}
         </p>}
       </div>
       <div className="scene-reference-heading"><h2>Quick Scenarios</h2><p>Built-in starting conditions.</p><ActionButton variant="ghost" size="sm" onClick={onPlans}><BookOpen size={13} aria-hidden/>ASP Plan Library<span>23</span></ActionButton></div>
