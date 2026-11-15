@@ -68,7 +68,7 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
   const [trainMenu,setTrainMenu]=useState(null),trainMenuTarget=useRef(null);
   const {notify,beginExport,updateExport,endExport}=useNotifications();
   const viewportHost=useRef(null),scroll=useRef(null),dropdown=useRef(null),trigger=useRef(null),active=useRef(null),slider=useRef(null),clock=useRef(0),pan=useRef(null);
-  const viewportSnapshot=useRef(null),viewportSession=useRef(workspaceSession),viewportView=useRef(view);
+  const viewportSnapshot=useRef(null),viewportSession=useRef(workspaceSession);
   const id=useId().replace(/:/g,'');
   const closeTrainMenu=useCallback((restore=false)=>{
     if(restore)(trainMenuTarget.current?.isConnected?trainMenuTarget.current:scroll.current)?.focus({preventScroll:true});
@@ -102,7 +102,8 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
   const moving=committedRoutes.some(r=>r.path);
   const hasAnimation=moving||scene.alerts.length>0||scene.areas.length>0;
   // Fit a newly opened scenario in both dimensions. Once users navigate, keep
-  // the drawing scale and infrastructure anchor through edits and previews.
+  // the drawing scale and infrastructure anchor through edits, previews and
+  // Compact / Full Line switches. Only Fit or a new workspace resets the zoom.
   const fittedWidth=Math.min(viewport,viewportHeight*scene.width/HEIGHT);
   const width=Math.max(1,Math.floor(fixedScale===null?fittedWidth:scene.width*fixedScale*zoom));
   function fitDiagram(){
@@ -114,9 +115,8 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
   }
   useLayoutEffect(()=>{
     const el=scroll.current;if(!el)return;
-    const newWorkspace=viewportSession.current!==workspaceSession;
-    const opened=newWorkspace||viewportView.current!==view;
-    viewportSession.current=workspaceSession;viewportView.current=view;
+    const opened=viewportSession.current!==workspaceSession;
+    viewportSession.current=workspaceSession;
     if(opened){
       viewportSnapshot.current=null;setFixedScale(null);setZoom(1);el.scrollTo(0,0);
     }
@@ -158,7 +158,7 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
     return ()=>{document.removeEventListener('pointerdown',click);document.removeEventListener('keydown',key);};
   },[menu,expanded]);
   useEffect(()=>{if(!expanded)return;const before=document.body.style.overflow;document.body.style.overflow='hidden';return()=>{document.body.style.overflow=before;};},[expanded]);
-  function changeView(v){if(v===view)return;fitDiagram();setView(v);onViewChange?.(v);}
+  function changeView(v){if(v===view)return;setView(v);onViewChange?.(v);}
   async function download(v) {
     active.current?.abort();setMenu(false);
     const ctrl=new AbortController();active.current=ctrl;
