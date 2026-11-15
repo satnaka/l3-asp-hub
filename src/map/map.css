@@ -127,9 +127,6 @@
 .l3-pattern li {display:inline-flex;min-width:0}
 .l3-map .l3-route-label {display:inline-flex;align-items:center;gap:5px;min-height:25px;height:auto;padding:4px 7px;border:1px solid transparent;border-radius:7px;background:transparent;box-shadow:none;color:var(--route-color);font-size:10px;font-weight:550;line-height:1.3;white-space:normal;text-align:left}
 .l3-route-label i {flex:none;width:9px;height:3px;border-radius:3px;background:var(--route-color)}
-.l3-map .l3-route-label[aria-pressed=true] {border-color:color-mix(in srgb,var(--route-color) 45%,transparent);background:color-mix(in srgb,var(--route-color) 9%,transparent)}
-.l3-map .l3-route-label:hover {background:color-mix(in srgb,var(--route-color) 9%,transparent)}
-.l3-map .l3-route-label[data-dimmed=true] {opacity:.5}
 .l3-route-details {position:relative;font-size:10px;color:var(--map-muted)}
 .l3-route-details summary {width:fit-content;margin-inline:auto;cursor:pointer;padding:3px 8px;border-radius:5px}
 .l3-route-details summary:focus-visible {outline:2px solid #529fff;outline-offset:2px}

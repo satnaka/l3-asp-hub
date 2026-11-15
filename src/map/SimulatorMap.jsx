@@ -19,7 +19,7 @@ function IconButton({label,children,...props}) {
   return <Tip label={label}><ActionButton variant="ghost" size="icon" aria-label={label} title={label} {...props}>{children}</ActionButton></Tip>;
 }
 
-function Playback({scene,colors,playing,speed,slider,clock,resetKey,focusedRoute}) {
+function Playback({scene,colors,playing,speed,slider,clock,resetKey}) {
   const wrap=useRef(null),live=useRef(null),previousKey=useRef(null);
   const moving=scene.routes.some(r=>r.path&&!r.service.glance);
   const paint=useCallback(()=>{
@@ -52,7 +52,7 @@ function Playback({scene,colors,playing,speed,slider,clock,resetKey,focusedRoute
     document.addEventListener('visibilitychange',resume);resume();
     return ()=>{cancelAnimationFrame(raf);el?.removeEventListener('l3-scrub',scrub);document.removeEventListener('visibilitychange',resume);};
   },[playing,moving,speed,clock,slider,paint]);
-  return <div ref={wrap} className="l3-motion-layer"><MovingTrains scene={scene} colors={colors} phase={clock.current} focusedRoute={focusedRoute}/></div>;
+  return <div ref={wrap} className="l3-motion-layer"><MovingTrains scene={scene} colors={colors} phase={clock.current}/></div>;
 }
 
 export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession=timerSession,result,onPointClick,onPoint,onStationClick,onAddStrandedTrain,onRemoveStrandedTrain,onMoveStrandedTrain,onUpdateStrandedTrainId,theme='light',view:outerView,onViewChange,scenarioName,
@@ -62,7 +62,7 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
   const [localView,setView]=useState('compact'),view=outerView||localView;
   const [playing,setPlaying]=useState(()=>!window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const [speed,setSpeed]=useState(1),[zoom,setZoom]=useState(1);
-  const [fixedScale,setFixedScale]=useState(null),[focusedRoute,setFocusedRoute]=useState(null);
+  const [fixedScale,setFixedScale]=useState(null);
   const [{width:viewport,height:viewportHeight},setViewport]=useState({width:900,height:HEIGHT});
   const [expanded,setExpanded]=useState(false),[menu,setMenu]=useState(false),[exporting,setExporting]=useState(false);
   const [trainMenu,setTrainMenu]=useState(null),trainMenuTarget=useRef(null);
@@ -105,9 +105,6 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
   // the drawing scale and infrastructure anchor through edits and previews.
   const fittedWidth=Math.min(viewport,viewportHeight*scene.width/HEIGHT);
   const width=Math.max(1,Math.floor(fixedScale===null?fittedWidth:scene.width*fixedScale*zoom));
-  const selectedRoute=committedRoutes.find(r=>r.service.id===focusedRoute);
-  const activeFocus=selectedRoute?.service.id||null;
-  useEffect(()=>{if(focusedRoute&&!selectedRoute)setFocusedRoute(null);},[focusedRoute,selectedRoute]);
   function fitDiagram(){
     viewportSnapshot.current=null;setFixedScale(null);setZoom(1);scroll.current?.scrollTo(0,0);
   }
@@ -122,7 +119,6 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
     viewportSession.current=workspaceSession;viewportView.current=view;
     if(opened){
       viewportSnapshot.current=null;setFixedScale(null);setZoom(1);el.scrollTo(0,0);
-      if(newWorkspace)setFocusedRoute(null);
     }
     const next={scene,width,clientWidth:el.clientWidth,clientHeight:el.clientHeight,left:0,top:0};
     const previous=viewportSnapshot.current;
@@ -198,7 +194,7 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
     d1Blockage?'Both Tracks at 3D1 Blocked':!gap&&statusLabel!==heading?statusLabel:'';
   const originKeys=result.aspNumber===8?scene.areas.filter(a=>a.stations.includes('3D2')).map(a=>a.type.toUpperCase()+a.id):[];
   const proposal=result.shuttleProposal;
-  const loopsWithTurnbacks=committedRoutes.filter(({service:s,path})=>path&&s.kind==='loop'&&s.westPoints?.length&&s.eastPoints?.length&&(!activeFocus||s.id===activeFocus));
+  const loopsWithTurnbacks=committedRoutes.filter(({service:s,path})=>path&&s.kind==='loop'&&s.westPoints?.length&&s.eastPoints?.length);
   return <section className={'l3-map'+(expanded?' l3-map-expanded':'')} data-theme={theme}
     data-movement-preview={result.manualPreview || undefined} aria-label="Network Canvas">
     <div className="l3-map-header">
@@ -218,12 +214,10 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
         <div className="l3-stage-heading">
           <h2>{heading}</h2>
           {context&&<p>{context}</p>}
-          {committedRoutes.length>0&&<ul className="l3-pattern" aria-label="Focus a Service Route">{committedRoutes.map(({service:s,color,path})=>{
+          {committedRoutes.length>0&&<ul className="l3-pattern" aria-label="Service Routes">{committedRoutes.map(({service:s,color,path})=>{
             const label=(s.mission?s.mission+(s.kind==='shuttle'?' · T'+s.fromTrack:''):'T'+s.fromTrack+' Shuttle')+' · '+s.from+' ↔ '+s.to;
-            return <li key={s.id}><ActionButton variant="ghost" size="sm" className="l3-route-label" style={{'--route-color':c[color]}}
-              aria-pressed={activeFocus===s.id} aria-label={label+(activeFocus===s.id?' · Show All Routes':' · Focus Route')}
-              title={s.trainMovementNote?'Train Movement · '+label:label} data-dimmed={Boolean(activeFocus&&activeFocus!==s.id)}
-              onClick={()=>setFocusedRoute(activeFocus===s.id?null:s.id)}><i aria-hidden/>{label}{!path&&<span> · Schematic</span>}</ActionButton></li>;
+            return <li key={s.id}><span className="l3-route-label" style={{'--route-color':c[color]}}>
+              <i aria-hidden/>{label}{!path&&<span> · Schematic</span>}</span></li>;
           })}</ul>}
           {loopsWithTurnbacks.length>0&&<details className="l3-route-details">
             <summary>Turnbacks</summary>
@@ -247,11 +241,11 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
           onPointerMove={e=>{if(pan.current){const p=pan.current;scroll.current.scrollLeft=p.left+(p.start-e.clientX)/p.scale;scroll.current.scrollTop=p.top+(p.y-e.clientY)/p.scale;}}}
           onPointerUp={()=>{pan.current=null;}} onPointerCancel={()=>{pan.current=null;}}>
           <div className="l3-artboard" style={{width}}>
-            <Base scene={scene} colors={c} studio focusedRoute={activeFocus} onPointClick={readOnly?undefined:onPointClick||onPoint} onStationClick={readOnly?undefined:onStationClick}
+            <Base scene={scene} colors={c} studio onPointClick={readOnly?undefined:onPointClick||onPoint} onStationClick={readOnly?undefined:onStationClick}
               onInterstationContextMenu={readOnly?undefined:openSegmentMenu} onStrandedTrainContextMenu={readOnly?undefined:openMarkerMenu}
               onUpdateStrandedTrainId={readOnly?undefined:onUpdateStrandedTrainId}
               strandedTrainInteraction={readOnly?undefined:trainDrag}/>
-            <Playback scene={scene} colors={c} playing={playing&&moving} speed={speed} slider={slider} clock={clock} resetKey={signature} focusedRoute={activeFocus}/>
+            <Playback scene={scene} colors={c} playing={playing&&moving} speed={speed} slider={slider} clock={clock} resetKey={signature}/>
           </div>
         </div>
         </div>
