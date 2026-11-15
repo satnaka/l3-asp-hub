@@ -79,8 +79,8 @@ export function evaluateMovement(input, scenario = {}, assessment = evaluate(sce
   const checked = checkSelectedMovement(route, scenario, assessment);
   if (checked.status !== 'candidate') return {...entry, ...checked};
   if (route.kind === 'shuttle') {
-    // The 3D1 PF1/PF2 markers share a symbol with P07/P08 on the diagram.
-    // Reversing there needs clearance even if the turnout lies just beyond the endpoint.
+    // Source coordinates place 3D1 PF1/PF2 within two units of P07/P08.
+    // Display-only platform spacing cannot establish stopping clearance.
     const point = (scenario.failedPoints || []).map(id => pointById[id]).find(p =>
       p?.track === route.fromTrack && [route.from, route.to].includes(p.station) &&
       Math.abs(stationX(p.station, p.track) - p.x) <= 2);

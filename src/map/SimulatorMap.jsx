@@ -101,7 +101,6 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
   const committedRoutes=scene.routes.filter(r=>!r.service.glance);
   const moving=committedRoutes.some(r=>r.path);
   const hasAnimation=moving||scene.alerts.length>0;
-  const unresolved=committedRoutes.filter(r=>!r.path);
   // Fit a newly opened scenario in both dimensions. Once users navigate, keep
   // the drawing scale and infrastructure anchor through edits and previews.
   const fittedWidth=Math.min(viewport,viewportHeight*scene.width/HEIGHT);
@@ -200,7 +199,6 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
   const originKeys=result.aspNumber===8?scene.areas.filter(a=>a.stations.includes('3D2')).map(a=>a.type.toUpperCase()+a.id):[];
   const proposal=result.shuttleProposal;
   const loopsWithTurnbacks=committedRoutes.filter(({service:s,path})=>path&&s.kind==='loop'&&s.westPoints?.length&&s.eastPoints?.length&&(!activeFocus||s.id===activeFocus));
-  const statusMessage=result.movementFeedback||unresolved.map(r=>(r.service.mission?'DID '+r.service.mission:r.service.label)+' · '+(r.animationReason||result.summary)).join(' ')||(!moving?result.summary:'');
   return <section className={'l3-map'+(expanded?' l3-map-expanded':'')} data-theme={theme}
     data-movement-preview={result.manualPreview || undefined} aria-label="Network Canvas">
     <div className="l3-map-header">
@@ -294,7 +292,6 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
         </div>
       </div>
     </div>
-    {statusMessage&&<div className="l3-feedback" aria-live="polite">{statusMessage}</div>}
     {proposal&&<div className="alt-preview">
       <span>{proposal.status==='candidate'?'Track 2 · 3D2 PF2 ↔ 3E3 PF2':('3E3 Track 2 proposal unavailable. '+proposal.reason)}</span>
       {proposal.status==='candidate'&&<ActionButton size="sm" variant="ghost" onClick={()=>onPreview(proposal.service)}>Review 3E3 Proposal</ActionButton>}

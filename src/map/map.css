@@ -6,7 +6,7 @@
 .l3-map[data-theme=dark] {
   --map-paper:#151515;--map-surround:#181818;--map-ink:#f4f4f4;--map-muted:#a4a4a4;--map-border:#292929;--map-soft:#1e1e1e;--map-active:#323232;--map-stage:#171a1d;color-scheme:dark;
 }
-.l3-map-header,.l3-tools,.l3-tabs,.l3-stage-controls,.l3-toolbar,.l3-playback,.l3-zoom,.l3-history,.l3-feedback {
+.l3-map-header,.l3-tools,.l3-tabs,.l3-stage-controls,.l3-toolbar,.l3-playback,.l3-zoom,.l3-history {
   display:flex;align-items:center;
 }
 .l3-map-header {flex-shrink:0;justify-content:space-between;gap:12px;padding:0 16px;min-height:55px}
@@ -32,6 +32,10 @@
   position:relative;flex:1;display:flex;flex-direction:column;align-items:center;min-width:0;min-height:0;
   gap:var(--timer-spacing);padding:var(--timer-spacing) var(--canvas-inset) var(--canvas-inset);
   background:var(--map-surround);overflow:auto;scrollbar-gutter:stable;overflow-anchor:none;
+}
+/* With no footer, keep the surround's background inside the canvas corners. */
+.l3-map > .l3-stage-surround:last-child {
+  border-bottom-left-radius:inherit;border-bottom-right-radius:inherit;
 }
 .l3-stage {
   position:relative;display:grid;grid-template-rows:auto minmax(0,1fr) auto;width:100%;
@@ -96,7 +100,6 @@
 .l3-export-menu button {width:100%;display:flex;align-items:center;justify-content:flex-start;gap:9px;padding:9px;border:0;border-radius:10px;text-align:left;background:transparent;color:inherit;font-size:12px;font-weight:600}
 .l3-export-menu button:hover {background:var(--map-soft)}
 .l3-export-menu em {display:block;font-size:10px;color:var(--map-muted);font-weight:400;font-style:normal}
-.l3-feedback {justify-content:center;gap:7px;flex-shrink:0;padding:6px 12px;border-top:1px solid var(--map-border);font-size:10px;line-height:1.35;text-align:center;color:var(--map-muted)}
 .l3-spin {animation:l3-turn 1s linear infinite}
 @keyframes l3-turn {to{transform:rotate(360deg)}}
 .l3-map.l3-map-expanded {position:fixed;inset:12px;z-index:120;min-height:0;height:auto;box-shadow:0 0 0 18px #111a}

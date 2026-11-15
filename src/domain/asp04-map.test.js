@@ -23,7 +23,8 @@ test('ASP 04 compact and full views show the service gap, two western shuttles a
       const point=id=>pos(pointById[id].x,pointById[id].track);
       const stub=pos(D1_POCKET_END_X,0);
       assert.deepEqual(east.path.points.slice(1,4),[pos(stationX('3K1',1),1),point('P31'),point('P26')]);
-      assert.deepEqual(east.path.points.slice(-8),[pos(displayStationX('3D1',2),2),point('P08'),point('P09'),stub,stub,point('P09'),point('P07'),pos(displayStationX('3D1',1),1)]);
+      const pf1=pos(displayStationX('3D1',1),1),pf2=pos(displayStationX('3D1',2),2);
+      assert.deepEqual(east.path.points.slice(-10),[pf2,pf2,point('P08'),point('P09'),stub,stub,point('P09'),point('P07'),pf1,pf1]);
       assert.deepEqual(east.path.points[0],east.path.points.at(-1));
       assert.ok(scene.routes.every(r=>r.path.points.every(([x])=>x<scene.x(stationX('3B2',1))||x>scene.x(stationX('3D3',1)))));
     }

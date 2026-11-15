@@ -37,13 +37,12 @@ const sets = {
 };
 export const colorsFor = (theme,routes=[]) => withMovementColors(sets[theme] || sets.light,theme,routes);
 
-// The station glyph and turnout glyph share an anchor when their source symbols
-// lie within two drawing units on the same rail (3D1 P07/P08). Screening always
-// uses stationX and the original turnout coordinates from the reference data.
+// Screening always uses stationX and the original turnout coordinates from the
+// reference data. Display anchors also position platform stops in train paths.
 const stationAnchors=new Map();
-for(const p of POINTS){
-  if(p.track&&Math.abs(stationX(p.station,p.track)-p.x)<=2)stationAnchors.set(p.station+'-'+p.track,p.x);
-}
+// Keep D1's platform badges, rail dots and train stops together beyond the
+// pocket points. A badge-only offset made trains appear to reverse at P07/P08.
+for(const track of [1,2])stationAnchors.set('3D1-'+track,pointById.P07.x+26);
 // Presentation alignment requested by the user. Operational checks still use
 // the original station/point coordinates, not these shared diagram anchors.
 for(const station of ['3F1','3J1','3K1'])stationAnchors.set(station+'-2',stationX(station,1));
@@ -51,15 +50,19 @@ export const displayStationX=(station,track)=>stationAnchors.get(station+'-'+tra
 export const stationLabelX=displayStationX;
 
 // Each central station has two independently selectable platform badges.
-// D1's badge offset clears the pocket arms without moving infrastructure.
+// D1's shared display anchor clears the pocket arms without changing source
+// infrastructure coordinates or the operational screening footprint.
 export const isCentralStation=station=>['3D1','3H1','3J2'].includes(station);
 export const stationBadges=station=>isCentralStation(station)
-  ?[2,1].map(track=>({tracks:[track],central:true,x:stationLabelX(station,track),offsetX:station==='3D1'?26:0,y:track===2?130:166}))
+  ?[2,1].map(track=>({tracks:[track],central:true,x:stationLabelX(station,track),offsetX:0,y:track===2?130:166}))
   :[2,1].map(track=>({tracks:[track],x:stationLabelX(station,track),y:track===2?45:249}));
 
 // Add space beside the aligned stations without changing infrastructure order.
 // The same continuous axis positions rails, trains, points and protection areas.
 const clearances=[
+  // Separate the 3B2 reversal from the 3C2 isolation boundary and platforms.
+  // Stretch the continuous axis so trains and protection shading stay aligned.
+  [pointById.P05.x,AREAS.tp.find(area=>area.id===6).start,28],
   [stationX('3F1',1),pointById.P16.x,24],
   [stationX('3J1',1),pointById.P22.x,20],
   [pointById.P24.x,stationX('3K1',1),22],

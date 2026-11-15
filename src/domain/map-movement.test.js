@@ -117,7 +117,11 @@ test('central stations show two platform badges with independent dashboard and G
         assert.ok(badge.y-13>railY(2)&&badge.y+13<railY(1));
         assert.ok(badge.central);
       }
-      if(station==='3D1')assert.ok(scene.x(badges[0].x)+badges[0].offsetX-21>scene.x(pointById.P08.x));
+      if(station==='3D1'){
+        const badge=badges[0],halfWidth=scene.condensed?16:21;
+        const pocketArmAtBadgeTop=scene.x(pointById.P08.x)+(scene.x(pointById.P09.x)-scene.x(pointById.P08.x))*(badge.y-13-railY(2))/(railY(0)-railY(2));
+        assert.ok(scene.x(badge.x)-halfWidth>pocketArmAtBadgeTop+1.4,'D1 badge clears the pocket arm');
+      }
       assert.deepEqual([1,2].filter(track=>scene.outages.has(station+'-'+track)),tracks);
       assert.deepEqual(scene.alerts.filter(a=>a.station===station),badges.filter(b=>tracks.includes(b.tracks[0])).map(b=>
         ({kind:'platform',station,track:b.tracks[0],x:scene.x(b.x)+b.offsetX,y:b.y})));
@@ -145,20 +149,20 @@ test('RA and TP previews retain exact family bounds without activating protectio
   assert.equal(buildScene(scenario,result,'compact',532,true,{type:'ra',id:99}).areaPreview,null);
 });
 
-test('platform display anchors preserve pocket coincidence and the requested station alignment',()=>{
+test('platform display anchors separate D1 stops from the pocket and preserve the requested station alignment',()=>{
   const aligned=[];
   for(const station of STATIONS)for(const track of [1,2]){
     const raw=stationX(station,track),display=displayStationX(station,track);
     if(display!==raw)aligned.push([station,track,raw,display]);
   }
-  assert.deepEqual(aligned,[['3D1',1,594,592],['3D1',2,594,592],
+  assert.deepEqual(aligned,[['3D1',1,594,618],['3D1',2,594,618],
     ['3F1',2,1165,1181],['3J1',2,1632,1649],['3K1',2,1815,1800]]);
   const check={failedPoints:['P07','P08','P09'],blockedTracks:[{station:'3D1',track:1},{station:'3D1',track:2}]};
   for(const mode of ['compact','full']){
     const scene=buildScene(check,evaluate(check),mode,532,true);
     for(const [track,id] of [[1,'P07'],[2,'P08']]){
-      assert.equal(scene.x(displayStationX('3D1',track)),scene.alerts.find(a=>a.id===id).x);
-      assert.equal(scene.alerts.find(a=>a.station==='3D1'&&a.track===track).x,scene.x(displayStationX('3D1',track))+26);
+      assert.ok(scene.x(displayStationX('3D1',track))>scene.alerts.find(a=>a.id===id).x);
+      assert.equal(scene.alerts.find(a=>a.station==='3D1'&&a.track===track).x,scene.x(displayStationX('3D1',track)));
     }
     assert.deepEqual(scene.alerts.find(a=>a.id==='P09'),{kind:'point',id:'P09',x:scene.x(545),y:railY(0)});
   }

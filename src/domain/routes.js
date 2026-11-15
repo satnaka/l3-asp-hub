@@ -1,5 +1,5 @@
 import { MISSIONS } from './catalog.js';
-import { stationX, pointById } from './network.js';
+import { AREAS, stationX, pointById } from './network.js';
 import { missionClarifications } from './missionClarifications.js';
 
 const west={
@@ -73,7 +73,11 @@ const westBuffer={
   J1W:vertex(pointById.P20.x-12,2),
 };
 const eastBuffer={
-  B2:vertex(372,1), E3:vertex(929,1), F1E:vertex(1217,1), J1E:vertex(1689,1), K1R:vertex(1860,2),
+  // The user-confirmed 3B2 loop reverses after P05, before TP6 at 3C2.
+  // Its schematic vertex stays in that interval; this is not a measured
+  // stopping clearance. The former decorative extension crossed into TP6.
+  B2:vertex((pointById.P05.x+AREAS.tp.find(area=>area.id===6).start)/2,1),
+  E3:vertex(929,1), F1E:vertex(1217,1), J1E:vertex(1689,1), K1R:vertex(1860,2),
 };
 
 function westernTurnback(signature) {
@@ -83,7 +87,7 @@ function westernTurnback(signature) {
     const start=station(name,1);
     const [upper,fork,lower]=switches;
     const end=vertex(D1_POCKET_END_X,0);
-    return {depart:[start],arrive:[station(name,2),upper,fork,...dwell(end),fork,lower,start]};
+    return {depart:[start],arrive:[...dwell(station(name,2)),upper,fork,...dwell(end),fork,lower,...dwell(start)]};
   }
   const start=station(name,track);
   // The user-confirmed 3A1 PF2 departures retain the rear-turnback envelope;

@@ -212,11 +212,10 @@ export function checkSelectedMovement(route, input, assessment) {
   if(invalid(s))return {status:'review',reason:'Check the unrecognized scenario inputs before previewing this movement.'};
   if(assessment.status==='suspended')return {status:'blocked',reason:assessment.summary};
   const referenceId=assessment.matches[0]?.plan;
-  const checked=conflict(route,routeRestrictions(s,referenceId));
-  if(checked.status!=='candidate')return checked;
-  const sourceIssue=criticalSourceConflicts[referenceId+':'+route.mission];
-  if(sourceIssue)return {status:'review',reason:sourceIssue};
-  return checked;
+  // An explicit selection uses this mission's traced route and all effective
+  // restrictions. A matched ASP's conflicting service wording remains a hold
+  // in planServices; it does not invalidate an independently selected route.
+  return conflict(route,routeRestrictions(s,referenceId));
 }
 function result() {return {aspNumber:null,aspModified:false,status:'review',title:'Route review required',summary:'Review the selected incident against the source records.',services:[],matches:[],blocked:[],checks:[],sources:[],options:[]};}
 const clear=()=>({...result(),status:'normal',title:'Normal service',summary:'DID 1539 runs the full line using the rear crossovers at both terminals.',services:[loops.get(1539)],sources:['User training · normal loop','Mission list · Sheet1 row 29']});
