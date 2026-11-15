@@ -96,7 +96,6 @@
 .l3-map .l3-download {display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:28px;height:28px;padding:0 8px;border:1px solid var(--map-border);border-radius:7px;background:transparent;box-shadow:none;color:var(--map-ink);font-size:10px;font-weight:550}
 .l3-map .l3-download:hover {background:var(--map-ink);color:var(--map-paper)}
 .l3-export-menu {position:absolute;right:0;bottom:calc(100% + 8px);z-index:10;background:var(--map-paper);color:var(--map-ink);border:1px solid var(--map-border);min-width:215px;border-radius:15px;padding:6px;box-shadow:0 8px 25px #0003}
-.l3-export-menu small {display:block;padding:6px 8px;font-size:10px;color:var(--map-muted)}
 .l3-export-menu button {width:100%;display:flex;align-items:center;justify-content:flex-start;gap:9px;padding:9px;border:0;border-radius:10px;text-align:left;background:transparent;color:inherit;font-size:12px;font-weight:600}
 .l3-export-menu button:hover {background:var(--map-soft)}
 .l3-export-menu em {display:block;font-size:10px;color:var(--map-muted);font-weight:400;font-style:normal}

@@ -100,7 +100,7 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
   const c=useMemo(()=>colorsFor(theme,scene.routes),[theme,scene.routes]);
   const committedRoutes=scene.routes.filter(r=>!r.service.glance);
   const moving=committedRoutes.some(r=>r.path);
-  const hasAnimation=moving||scene.alerts.length>0;
+  const hasAnimation=moving||scene.alerts.length>0||scene.areas.length>0;
   // Fit a newly opened scenario in both dimensions. Once users navigate, keep
   // the drawing scale and infrastructure anchor through edits and previews.
   const fittedWidth=Math.min(viewport,viewportHeight*scene.width/HEIGHT);
@@ -283,7 +283,6 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
         <AnimatePresence>{menu&&<motion.div className="l3-export-menu" id={id+'-export'} aria-label="Download Diagram"
           initial={reduceMotion?false:{opacity:0,y:4}} animate={{opacity:1,y:0}}
           exit={{opacity:0,y:reduceMotion?0:4,pointerEvents:'none'}} transition={{duration:reduceMotion?0:0.14,ease:EASE_OUT}}>
-          <small>Download Looping Animation</small>
           {['compact','full'].map(v=><ActionButton variant="plain" type="button" key={v} onClick={()=>download(v)}><Download size={15}/><span>{v==='full'?'Full-Line GIF':'Compact GIF'}<em>{v==='full'?'Entire mainline':'Selected stations and turnbacks'}</em></span></ActionButton>)}
         </motion.div>}</AnimatePresence>
       </div>

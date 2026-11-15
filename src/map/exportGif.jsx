@@ -4,6 +4,7 @@ import { aspLabel, titleCase } from '../titleCase.js';
 import { TrackDrawing } from './TrackDrawing.jsx';
 import { buildScene, colorsFor, HEIGHT, trainColor, routePose } from './geometry.js';
 import { Gif, makePalette } from './gif.js';
+import { protectionAreaPulseRegions } from './protectionAreas.js';
 
 const wait=()=>new Promise(resolve=>setTimeout(resolve,0));
 function drawCar(ctx,pose,color){
@@ -61,7 +62,7 @@ export async function exportGif({scenario,result,view,theme,onProgress,signal,sh
     return 'Stranded Train'+(trainId?' '+trainId:'')+' '+train.from+'–'+train.to+' T'+train.track;
   })];
   const planning=scene.routes.filter(r=>r.path);
-  if(!planning.length&&!scene.alerts.length)throw new Error('No movement or alerts to animate.');
+  if(!planning.length&&!scene.alerts.length&&!scene.areas.length)throw new Error('No movement or alerts to animate.');
   const detail=(inputs.length?inputs.join(' · ')+'   /   ':'')+(!scene.routes.length?'No route plotted   /   ':'')+'Planning illustration';
   const westernTrain=scene.routes.find(r=>r.service.trainMovementNote)?.service;
   const note=result.proposalPreview?'Track 2 proposal for review only. DID 1606 also uses 3E3 PF2.':
@@ -80,7 +81,7 @@ export async function exportGif({scenario,result,view,theme,onProgress,signal,sh
       return canvas;
     }finally{URL.revokeObjectURL(url);}
   }
-  const base=await raster(0),peak=scene.alerts.length?await raster(.88):null;
+  const base=await raster(0),peak=scene.alerts.length||scene.areas.length?await raster(.88):null;
   const {palette,convert}=makePalette(c);const gif=new Gif(width,height,palette);
   const baseIndices=convert(base.getContext('2d').getImageData(0,0,width,height).data);
   const frames=planning.length?scene.cycleSeconds*20:36;
@@ -95,11 +96,14 @@ export async function exportGif({scenario,result,view,theme,onProgress,signal,sh
   }
   const pixels=r=>convert(ctx.getImageData(0,0,r.w,r.h).data);
   // Train ID labels stay in the static base; only their icons pulse.
-  // Only a small halo changes around each badge or turnout. Cache the
-  // quantized states for those rectangles, never one full image per frame.
-  const pulses=scene.alerts.map(p=>{
+  // Cache badge/turnout halos and the small tiles around each protection
+  // outline, never one full area or full diagram image per pulse level.
+  const pulseRegions=scene.alerts.map(p=>{
     const halfWidth=p.kind==='platform'?26:p.kind==='stranded-train'?16:15,halfHeight=p.kind==='platform'?16:15;
-    const r={x:Math.floor((p.x-halfWidth)*zoom),y:Math.floor((headerHeight+p.y-halfHeight)*zoom),w:Math.ceil(2*halfWidth*zoom)+2,h:Math.ceil(2*halfHeight*zoom)+2};
+    return {x:Math.floor((p.x-halfWidth)*zoom),y:Math.floor((headerHeight+p.y-halfHeight)*zoom),w:Math.ceil(2*halfWidth*zoom)+2,h:Math.ceil(2*halfHeight*zoom)+2};
+  });
+  pulseRegions.push(...protectionAreaPulseRegions(scene,zoom,headerHeight));
+  const pulses=pulseRegions.map(r=>{
     const states=Array.from({length:levels+1},(_,step)=>{paintTile(r,step);return pixels(r);});
     return {...r,states};
   });

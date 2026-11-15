@@ -5,6 +5,7 @@ import { D1_POCKET_END_X } from '../domain/routes.js';
 import { pointById, stationX } from '../domain/network.js';
 import { getEditableTrackBlocks } from '../domain/engine.js';
 import { HEIGHT, displayStationX, stationBadges, lines, railY, svgPath, trainColor, routePose } from './geometry.js';
+import { protectionAreaBounds } from './protectionAreas.js';
 
 function chevrons(route, avoid, color) {
   const list=[];
@@ -61,13 +62,16 @@ export function TrackDrawing({scene,colors:c,onPointClick,onStationClick,onInter
       {exportLabel.note&&<text x="20" y={head-17} fontSize="12" fill={c.ink}>{exportLabel.note}</text>}
     </g>}
     <g transform={'translate(0 '+head+')'}>
-      {scene.areas.map(a=><g key={a.type+a.id} {...layers} className={studio?'l3-protection-pulse':undefined} data-protection-area={a.type.toUpperCase()+a.id}>
-        <rect x={x(a.start)} y={18} width={Math.max(1,x(a.end)-x(a.start))} height={250} fill={c.strip} opacity={a.type==='ra'?.13:.09} rx="5"/>
-        <path d={svgPath(a.type==='ra'?[[x(a.start),21],[x(a.start),18],[x(a.end),18],[x(a.end),21]]:[[x(a.start),263],[x(a.start),266],[x(a.end),266],[x(a.end),263]])} fill="none" stroke={c.protected} strokeWidth="1" opacity=".65"/>
-        <text {...mono} x={(x(a.start)+x(a.end))/2} y={a.type==='ra'?13:281} fontSize="10" fontWeight="700" fill={c.protected}>{a.type.toUpperCase()}{a.id}</text>
-      </g>)}
+      {scene.areas.map(a=>{
+        const bounds=protectionAreaBounds(a,x),color=a.type==='ra'?c.fail:c.amber;
+        return <g key={a.type+a.id} {...layers} data-protection-area={a.type.toUpperCase()+a.id}>
+          <rect {...bounds} fill={color} fillOpacity=".06"/>
+          <rect {...bounds} className={studio?'l3-protection-pulse':undefined} fill="none" stroke={color} strokeWidth="1.2" strokeDasharray="6 4" opacity={.7+.3*pulseStrength}/>
+          <text {...mono} x={(x(a.start)+x(a.end))/2} y={a.type==='ra'?13:281} fontSize="10" fontWeight="700" fill={color}>{a.type.toUpperCase()}{a.id}</text>
+        </g>;
+      })}
       {preview&&<g {...layers} data-area-preview={preview.type.toUpperCase()+preview.id} role="img" aria-label={preview.type.toUpperCase()+preview.id+' Coverage Preview'}>
-        <rect x={x(preview.start)} y="18" width={Math.max(1,x(preview.end)-x(preview.start))} height="250" rx="5" fill={previewColor} fillOpacity=".06" stroke={previewColor} strokeWidth="1.2" strokeDasharray="6 4"/>
+        <rect {...protectionAreaBounds(preview,x)} fill={previewColor} fillOpacity=".06" stroke={previewColor} strokeWidth="1.2" strokeDasharray="6 4"/>
         {!scene.areas.some(area=>area.type===preview.type&&area.id===preview.id)&&<text {...mono} x={(x(preview.start)+x(preview.end))/2} y={preview.type==='ra'?13:281} fontSize="10" fontWeight="700" fill={previewColor}>{preview.type.toUpperCase()+preview.id}</text>}
         <title>Coverage Preview · Click the Key to Activate</title>
       </g>}
