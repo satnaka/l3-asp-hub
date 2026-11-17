@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { evaluate, getEditableTrackBlocks, toggleTrackBlock } from './engine.js';
+import { evaluate, getEditableTrackBlocks, toggleTrackBlock } from '../../tests/fixtures/published-engine.js';
 import { buildScene } from '../map/geometry.js';
 
 const gapStations = ['3B2', '3C2', '3D3'];
@@ -40,7 +40,7 @@ test('reopening an inferred ASP 04 platform updates dashboard and GIF outages an
   }
 });
 
-test('clearing all inferred ASP 04 track blocks retains clickable compact stations without station alerts', () => {
+test('clearing legacy track blocks leaves no station alerts or forced compact layout', () => {
   for (const point of ['P05', 'P06']) {
     const original = { failedPoints: [point] };
     const cleared = getEditableTrackBlocks(original).reduce(
@@ -48,10 +48,14 @@ test('clearing all inferred ASP 04 track blocks retains clickable compact statio
     );
     assert.deepEqual(getEditableTrackBlocks(cleared), []);
     assert.deepEqual(cleared.failedPoints, [point]);
-    for (const services of [undefined, []]) for (const [name, scene] of scenes(cleared, services)) {
+    for (const services of [undefined, []]) for (const [name, view, width, fit] of variants) {
+      const result = evaluate(cleared);
+      const drawing = services === undefined ? result : { ...result, services };
+      const scene = buildScene(cleared, drawing, view, width, fit);
+      const explicitOnly = buildScene({failedPoints:[point]}, drawing, view, width, fit);
       assert.deepEqual([...scene.outages], [], `${name}: no reopened platform remains red`);
       assert.deepEqual(platformAlerts(scene), [], `${name}: no platform pulse remains in the GIF scene`);
-      for (const station of gapStations) assert.ok(scene.stations.includes(station), `${name}: ${station} remains available`);
+      assert.deepEqual(scene.stations, explicitOnly.stations, `${name}: legacy overrides do not change layout`);
     }
   }
 });

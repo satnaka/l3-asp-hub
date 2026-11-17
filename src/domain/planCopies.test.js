@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {PLANS,STATIONS,evaluate,getPlanRestrictions} from './engine.js';
+import {PLANS,STATIONS,evaluate,getPlanRestrictions} from '../../tests/fixtures/published-engine.js';
 import {evaluateMovement} from './manualMovements.js';
-import {createScenarioFromPlan} from './planCopies.js';
+import {createScenarioFromPlan} from '../../tests/fixtures/published-plan-copies.js';
 import {movementPreview} from '../map/movementPreview.js';
 import {saveScenarioRecord,duplicateScenarioRecord,normalizeSavedScenarios} from './scenarioLibrary.js';
 
@@ -53,7 +53,7 @@ test('ASP 04 copies expose the entire existing gap as removable station-track se
   const unbounded={...copy,blockedTracks:[],failedPoints:['P06']};
   const movement={kind:'shuttle',from:'3C2',to:'3D3',track:1};
   assert.ok(evaluateMovement(movement,unbounded).service,'a failed point does not reapply the template gap to a copy');
-  assert.equal(evaluateMovement(movement,{failedPoints:['P06']}).status,'blocked','document-derived scenarios retain their existing gap');
+  assert.equal(evaluateMovement(movement,{failedPoints:['P06']}).status,'candidate','a point failure alone does not create a station blockage');
   assert.ok(evaluate({plan:4}).serviceGap,'the source plan still models its complete gap');
 });
 
@@ -63,7 +63,7 @@ test('ASP 22 failed points are explicit editable selections, while the source re
   assert.equal(evaluateMovement({kind:'mission',mission:1539},copy).status,'blocked');
   copy.failedPoints=[];
   assert.ok(evaluateMovement({kind:'mission',mission:1539},copy).service);
-  assert.equal(evaluateMovement({kind:'mission',mission:1539},{plan:22}).status,'blocked');
+  assert.equal(evaluateMovement({kind:'mission',mission:1539},{plan:22}).status,'candidate','legacy plan metadata does not impose a failure');
 });
 
 test('ASP 23 copies begin with every station track blocked and allow those explicit limits to be removed',()=>{
@@ -106,11 +106,10 @@ test('removing every copied movement keeps the diagram empty despite available s
     const copy={...createScenarioFromPlan(id),movements:[]};
     const assessment=evaluate(copy);
     assert.ok(assessment.services.length,`ASP ${id} has suggestions to suppress`);
-    const preview=movementPreview(assessment,[],false,true,copy.sourcePlan);
+    const preview=movementPreview(assessment,[],false,true);
     assert.deepEqual(preview.services,[],`ASP ${id} must not restore deleted movements`);
-    assert.equal(preview.title,`ASP ${String(id).padStart(2,'0')} Copy`);
+    assert.equal(preview.title,'New Scenario');
     assert.match(preview.movementContext,/No Train Movements/);
-    assert.equal(preview.aspNumber,null);
     assert.deepEqual(evaluate({plan:id}),original);
   }
 });

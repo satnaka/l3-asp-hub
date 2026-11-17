@@ -1,11 +1,10 @@
-import {MISSIONS, PLANS} from '../src/domain/catalog.js';
+import {MISSIONS} from '../src/domain/catalog.js';
 import {POINTS, STATIONS} from '../src/domain/network.js';
 import {MAX_STRANDED_TRAINS, MAX_TRAIN_ID_LENGTH, isStrandedTrain, normaliseStrandedTrains, normaliseTrainId} from '../src/domain/strandedTrains.js';
 
 const pointIds = new Set(POINTS.map(point => point.id));
 const stationIds = new Set(STATIONS);
 const missionIds = new Set(MISSIONS.map(mission => mission.id));
-const planIds = new Set(PLANS.map(plan => plan.id));
 const own = (value, key) => Object.prototype.hasOwnProperty.call(value, key);
 
 export class ApiError extends Error {
@@ -39,9 +38,10 @@ function blocks(value, maximum = STATIONS.length * 2) {
     return [item.station + ':' + item.track, {station:item.station, track:item.track}];
   })).values()];
 }
-function planId(value, label) {
+// Older saved payloads may include document identifiers from the retired catalogue.
+function legacyPlanId(value, label) {
   if (value == null) return null;
-  if (!Number.isInteger(value) || !planIds.has(value)) invalid('Unknown ' + label + '.');
+  if (!Number.isInteger(value) || value < 1 || value > 23) invalid('Unknown ' + label + '.');
   return value;
 }
 function movements(value) {
@@ -84,9 +84,9 @@ export function validateScenario(raw) {
     failedPoints:ids(value.failedPoints, POINTS.length, id => pointIds.has(id), 'point'),
     ra:ids(value.ra, 17, id => Number.isInteger(id) && id >= 1 && id <= 17, 'RA key'),
     tp:ids(value.tp, 17, id => Number.isInteger(id) && id >= 1 && id <= 17, 'TP key'),
-    blockedTracks:blocks(value.blockedTracks), plan:planId(value.plan, 'ASP plan'),
+    blockedTracks:blocks(value.blockedTracks), plan:legacyPlanId(value.plan, 'ASP plan'),
   };
-  const sourcePlan = planId(value.sourcePlan, 'source ASP plan');
+  const sourcePlan = legacyPlanId(value.sourcePlan, 'source ASP plan');
   if (sourcePlan !== null) result.sourcePlan = sourcePlan;
   if (value.planTrackOverrides !== undefined) {
     const overrides = object(value.planTrackOverrides, 'Track overrides');

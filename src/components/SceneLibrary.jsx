@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
-import { BookOpen, Check, CloudOff, Copy, FilePenLine, FilePlus2, LoaderCircle, RotateCcw, Trash2 } from 'lucide-react';
-import { PRESETS } from '../domain/engine';
+import { Check, CloudOff, Copy, FilePenLine, FilePlus2, LoaderCircle, RotateCcw, Trash2 } from 'lucide-react';
+import { PRESETS } from '../domain/simulatorEngine.js';
 import { formatScenarioTime } from '../domain/scenarioLibrary';
 import { titleCase } from '../titleCase.js';
 import { ActionButton } from './ProUI';
@@ -14,7 +14,7 @@ const categories = ['All', 'Failures', 'Protection'];
 const details = {
   normal: { title: 'Normal service', description: 'Full-line loop · DID 1539' },
   p03: { title: 'P03 failure', description: 'Point failure at 3A1' },
-  p06: { title: 'P06 failure', description: 'ASP 04 · 3B2 crossover' },
+  p06: { title: 'P06 failure', description: 'Point failure at 3B2' },
   p02: { title: 'P02 rectification', description: '3A1 with RA1 and TP1 active' },
   p31: { title: 'P31 failure', description: 'Point failure at 3K1' },
   dual: { title: 'Western protection', description: 'P31 failure with RA1 and TP1' },
@@ -65,7 +65,7 @@ function TerminalThumbnail({ scenario }) {
   );
 }
 
-export function SceneLibrary({ presets=PRESETS, activeId, activeSaved, draftTitle='New Scenario', sourcePlan, dirty, canSave=false, savedCount=0, onSelect, onNew, onSaveCopy, onManage, onPlans,
+export function SceneLibrary({ presets=PRESETS, activeId, activeSaved, dirty, canSave=false, savedCount=0, onSelect, onNew, onSaveCopy, onManage,
   onDeletePreset, hiddenPresetCount=0, onRestorePresets, libraryLoading=false, libraryError='' }) {
   const [category, setCategory] = useState('All');
   const reduceMotion = useReducedMotion();
@@ -86,8 +86,7 @@ export function SceneLibrary({ presets=PRESETS, activeId, activeSaved, draftTitl
           </ActionButton>
         </div>
         <div className="scene-working-copy" aria-label="Current Scenario">
-          <strong>{activeSaved?.name||draftTitle}</strong>
-          {sourcePlan&&<small className="scene-copy-source"><Copy size={11} aria-hidden/>Based on ASP {String(sourcePlan).padStart(2,'0')} · Editable Copy</small>}
+          <strong>{activeSaved?.name||'New Scenario'}</strong>
           <span className={dirty?'scene-unsaved':''}>{dirty?'Unsaved Changes':activeSaved?'All Changes Saved':'Not Saved Yet'}</span>
           {activeSaved&&<small>Last Edited · {formatScenarioTime(activeSaved.updatedAt)}</small>}
           {activeSaved&&canSave&&<ActionButton variant="ghost" size="sm" onClick={onSaveCopy}><Copy size={12} aria-hidden/>Save As Copy</ActionButton>}
@@ -98,7 +97,7 @@ export function SceneLibrary({ presets=PRESETS, activeId, activeSaved, draftTitl
           {libraryLoading?'Syncing Unpublished Library…':'Unpublished Library Unavailable'}
         </p>}
       </div>
-      <div className="scene-reference-heading"><h2>Quick Scenarios</h2><p>Built-in starting conditions.</p><ActionButton variant="ghost" size="sm" onClick={onPlans}><BookOpen size={13} aria-hidden/>ASP Plan Library<span>23</span></ActionButton></div>
+      <div className="scene-reference-heading"><h2>Quick Scenarios</h2><p>Built-in starting conditions.</p></div>
       <div className="scene-library-filters" role="group" aria-label="Scenario Categories">
         {categories.map(name => (
           <ActionButton key={name} variant="ghost" className="scene-library-filter"

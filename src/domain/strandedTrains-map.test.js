@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { evaluate, PLANS } from './engine.js';
+import { evaluate, PLANS } from '../../tests/fixtures/published-engine.js';
 import { STATIONS, stationX } from './network.js';
 import { interstationSegments, normaliseStrandedTrains } from './strandedTrains.js';
 import { loops, shuttle } from './routes.js';

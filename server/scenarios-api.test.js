@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createHash,randomBytes} from 'node:crypto';
 import {handleScenarioRequest} from './scenarios-api.js';
 import {createSqliteD1} from './sqlite-d1.js';
-import {PLANS} from '../src/domain/catalog.js';
+import {PLANS} from '../tests/fixtures/published-plans.js';
 
 const origin = 'https://l3-asp-hub.pages.dev';
 const pepper = randomBytes(32).toString('base64url');

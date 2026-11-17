@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { PLANS } from './catalog.js';
-import { evaluate, STATIONS } from './engine.js';
+import {PLANS} from '../../tests/fixtures/published-plans.js';
+import { evaluate, STATIONS } from '../../tests/fixtures/published-engine.js';
 import { evaluateMovement } from './manualMovements.js';
-import { createScenarioFromPlan } from './planCopies.js';
+import { createScenarioFromPlan } from '../../tests/fixtures/published-plan-copies.js';
 
 const did=mission=>({kind:'mission',mission});
 const both=stations=>stations.flatMap(station=>[1,2].map(track=>({station,track})));

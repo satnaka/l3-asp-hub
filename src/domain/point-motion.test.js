@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { evaluate, MISSIONS, POINTS } from './engine.js';
+import { evaluate, MISSIONS, POINTS } from '../../tests/fixtures/published-engine.js';
 import { loops } from './routes.js';
 import { pointById, stationX } from './network.js';
 

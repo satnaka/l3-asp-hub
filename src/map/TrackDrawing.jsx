@@ -3,7 +3,7 @@ import './status.css';
 import {StrandedTrainLabel} from './StrandedTrainLabel.jsx';
 import { D1_POCKET_END_X } from '../domain/routes.js';
 import { pointById, stationX } from '../domain/network.js';
-import { getEditableTrackBlocks } from '../domain/engine.js';
+import { getEditableTrackBlocks } from '../domain/simulatorEngine.js';
 import { HEIGHT, displayStationX, stationBadges, lines, railY, svgPath, trainColor, routePose } from './geometry.js';
 import { protectionAreaBounds } from './protectionAreas.js';
 

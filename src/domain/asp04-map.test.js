@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { evaluate } from './engine.js';
+import { evaluate } from '../../tests/fixtures/published-engine.js';
 import { pointById, stationX } from './network.js';
 import { D1_POCKET_END_X } from './routes.js';
 import { buildScene, displayStationX, railY } from '../map/geometry.js';

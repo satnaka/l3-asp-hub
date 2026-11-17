@@ -1,4 +1,4 @@
-import {emptyScenario,evaluate,getPlanRestrictions} from './engine.js';
+import {emptyScenario,evaluate,getPlanRestrictions} from './published-engine.js';
 
 export function createScenarioFromPlan(id) {
   const restrictions=getPlanRestrictions(id);

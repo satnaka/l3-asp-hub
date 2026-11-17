@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { MISSIONS, PLANS } from './catalog.js';
-import { evaluate } from './engine.js';
+import {MISSIONS} from './catalog.js';
+import {PLANS} from '../../tests/fixtures/published-plans.js';
+import { evaluate } from '../../tests/fixtures/published-engine.js';
 import { evaluateMovement } from './manualMovements.js';
 import { searchMissions } from './missionSearch.js';
-import { createScenarioFromPlan } from './planCopies.js';
+import { createScenarioFromPlan } from '../../tests/fixtures/published-plan-copies.js';
 import { AREAS, stationX } from './network.js';
 
 const missions=[1593,1594,1595,1596];
@@ -80,7 +81,7 @@ test('explicit eastern mission selection retains required-point and station-trac
     assert.equal(entry.status,'review','An explicit selection does not resolve missing route geometry');
     assert.equal(entry.service,null);
   }
-  assert.equal(evaluateMovement(did(1594),{plan:23}).status,'blocked');
+  assert.equal(evaluateMovement(did(1594),createScenarioFromPlan(23)).status,'blocked');
 });
 
 test('independent DID 1594 selection preserves ASP 09 source holds and all 23 original plans',()=>{

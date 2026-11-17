@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {MISSIONS, PLANS} from './catalog.js';
+import {MISSIONS} from './catalog.js';
+import {PLANS} from '../../tests/fixtures/published-plans.js';
 import {evaluateMovement} from './manualMovements.js';
 import {missionClarifications, missionDescription} from './missionClarifications.js';
 import {searchMissions} from './missionSearch.js';

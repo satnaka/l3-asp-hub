@@ -11,7 +11,7 @@ User scenarios are stored in Cloudflare D1 and exposed by Cloudflare Pages Funct
 
 Apply `migrations/0001_shared_scenarios.sql` and `migrations/0002_editor_accounts.sql` to each database before serving requests. The API uses the environment's `SCENARIOS_DB` binding; database IDs are deployment configuration, not application credentials. Preview deployments must use the preview database so testing does not change the production library.
 
-The 23 documented ASP plans remain immutable source data in `src/domain/catalog.js`. Neither this database nor the API can change those plans. A user scenario may reference a known plan ID and save its own conditions, movements and overrides independently.
+Unpublished Scenarios supplies the simulator’s saved suggestions. The API accepts historical document identifiers on older payloads. The retired 23-plan data resides in `tests/fixtures/published-plans.js` for archived regression tests.
 
 ## Collaboration Contract
 

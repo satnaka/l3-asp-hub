@@ -1,20 +1,22 @@
-import {PLANS,MISSIONS} from './catalog.js';
-import {STATIONS,POINTS,AREAS,pointById,stationX} from './network.js';
-import {loops,shuttle,westShuttle,planShuttles} from './routes.js';
-import {missionClarifications} from './missionClarifications.js';
+import {MISSIONS} from '../../src/domain/catalog.js';
+import {emptyScenario,PRESETS,unresolvedMission} from '../../src/domain/simulatorEngine.js';
+import {screenRoute} from '../../src/domain/routeScreening.js';
+import {PLANS} from './published-plans.js';
+import {STATIONS,POINTS,AREAS,pointById,stationX} from '../../src/domain/network.js';
+import {loops,shuttle} from '../../src/domain/routes.js';
+import {missionClarifications} from '../../src/domain/missionClarifications.js';
 
-export {PLANS,MISSIONS,STATIONS,POINTS,AREAS};
-export const emptyScenario=()=>({failedPoints:[],ra:[],tp:[],blockedTracks:[],plan:null});
-const scenario=(patch)=>({...emptyScenario(),...patch});
-export const PRESETS=[
-  {id:'normal',label:'Normal service',scenario:scenario({})},
-  {id:'p03',label:'P03 failure',scenario:scenario({failedPoints:['P03']})},
-  {id:'p06',label:'P06 failure',scenario:scenario({failedPoints:['P06']})},
-  {id:'p02',label:'P02 rectification',scenario:scenario({failedPoints:['P02'],ra:[1],tp:[1]})},
-  {id:'p31',label:'P31 failure',scenario:scenario({failedPoints:['P31']})},
-  {id:'dual',label:'P31 failure with western protection',scenario:scenario({failedPoints:['P02','P31'],ra:[1],tp:[1]})},
-  {id:'epaf',label:'P31 emergency possession',scenario:scenario({failedPoints:['P02','P31'],ra:[1,17],tp:[1,17]})}
-];
+export {PLANS,MISSIONS,STATIONS,POINTS,AREAS,emptyScenario,PRESETS,unresolvedMission};
+const westShuttle=shuttle('3A2','3B2',1);
+const westShuttleT2=shuttle('3A1','3B1',2);
+const planShuttles={
+  2:[westShuttleT2,westShuttle],4:[shuttle('3A1','3B1',1),westShuttleT2],
+  7:[shuttle('3E4','3E6',2),shuttle('3E4','3F1',1)],
+  8:[shuttle('3D2','3E3',1),shuttle('3D2','3E2',2)],
+  11:[shuttle('3E4','3E6',2),shuttle('3E4','3F1',1)],
+  12:[shuttle('3E5','3F1',1)],16:[shuttle('3J2','3K1',1)],17:[shuttle('3G2','3J1',1)]
+};
+
 const doc=n=>PLANS.find(p=>p.id===n);
 const stationRange=(a,b)=>STATIONS.slice(STATIONS.indexOf(a),STATIONS.indexOf(b)+1);
 const twoTracks=stations=>stations.flatMap(station=>[1,2].map(track=>({station,track})));
@@ -49,19 +51,6 @@ const criticalSourceConflicts={
   '5:1533':'ASP 05 gives different western endpoints on pp. 8 and 28.',
   '9:1594':'ASP 09 gives 3J1 in the service description and 3K1 in the mission instruction.',
   '12:1533':'ASP 12 gives different western endpoints on pp. 15 and 29.',
-};
-const eastG1Conflict='The 3G1 front crossover needs confirmation. ASP 19 names P18/P22 but P22 is drawn at 3J1.';
-export const unresolvedMission={
-  1550:eastG1Conflict,1587:eastG1Conflict,1607:eastG1Conflict,
-  1529:'Batch 1A only. The train batch is unspecified.',
-  1530:'Batch 1A / 2A restriction. The train batch is unspecified.',
-  1534:'No crossover pair or full return path is supplied.',
-  1547:'The 3E3 front crossover and PL2 endpoint need a confirmed switching path.',
-  1549:'The named rear crossover is at 3F2, beyond the 3F1 endpoint.',
-  1576:'The endpoint is printed as E3E. Confirm its identity.',
-  1612:'The west-end 3F1 front crossover has differing point pairs in the plan sources.',
-  1613:'The eastern endpoint is printed as 3JI. Confirm its identity.',
-  1614:'The west-end 3F1 front crossover has differing point pairs in the plan sources.',
 };
 const affected=(selection,id)=>selection.ra.includes(id)||selection.tp.includes(id);
 function normalize(input) {
@@ -105,22 +94,12 @@ function matchesFor(s) {
   return entries;
 }
 function conflict(route,s) {
-  for(const p of route.points)if(s.failedPoints.includes(p))return {status:'blocked',reason:p+' is required for a crossover.'};
-  for(const family of ['ra','tp'])for(const id of s[family]){
-    const zone=AREAS[family][id-1];
-    if(route.spans.some(r=>r.start<=zone.end&&r.end>=zone.start))return {status:'blocked',reason:family.toUpperCase()+id+(family==='ra'?' blocks automatic movement':' isolates traction power')+' within the route.'};
-  }
-  for(const b of s.blockedTracks){const x=stationX(b.station,Number(b.track));
-    if(route.spans.some(r=>r.track===Number(b.track)&&r.start<=x&&x<=r.end))return {status:'blocked',reason:b.station+' Track '+b.track+' is blocked within the route.'};
-  }
+  const checked=screenRoute(route,s);
+  if(checked.status==='blocked')return checked;
   if(s.serviceGap&&route.spans.some(span=>span.start<=stationX(s.serviceGap.to,span.track)&&span.end>=stationX(s.serviceGap.from,span.track))){
     return {status:'blocked',reason:'The route enters the '+(s.serviceGap.assumed?'assumed ASP 04 service gap':'selected blocked section')+' from 3B2 through 3C2 to 3D3.'};
   }
-  if(route.animationReason)return {status:'review',reason:route.animationReason};
-  for(const p of s.failedPoints.map(id=>pointById[id])){
-    if(route.spans.some(r=>r.track===p.track&&r.start<=p.x&&p.x<=r.end))return {status:'review',reason:'The route passes '+p.id+' on Track '+p.track+'. Its usable straight-through position is unconfirmed.'};
-  }
-  return {status:'candidate',reason:'No intersection with selected faults or protections on the drawing. Verify stopping and route-locking limits.'};
+  return checked;
 }
 export function missionForPlan(id) {
   return loops.get(id);

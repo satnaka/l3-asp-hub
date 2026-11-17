@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {emptyScenario,evaluate,getEditableTrackBlocks,getPlanRestrictions,normalizePlanTrackOverrides,PRESETS,toggleTrackBlock} from './engine.js';
+import {emptyScenario,evaluate,getEditableTrackBlocks,getPlanRestrictions,normalizePlanTrackOverrides,PRESETS,toggleTrackBlock} from '../../tests/fixtures/published-engine.js';
 import {evaluateMovement} from './manualMovements.js';
-import {createScenarioFromPlan} from './planCopies.js';
+import {createScenarioFromPlan} from '../../tests/fixtures/published-plan-copies.js';
 import {normalizeSavedScenarios,saveScenarioRecord,scenarioSnapshot} from './scenarioLibrary.js';
 import {buildScene} from '../map/geometry.js';
 

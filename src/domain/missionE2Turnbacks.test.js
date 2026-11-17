@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {MISSIONS, PLANS} from './catalog.js';
-import {evaluate} from './engine.js';
+import {MISSIONS} from './catalog.js';
+import {PLANS} from '../../tests/fixtures/published-plans.js';
+import {evaluate} from '../../tests/fixtures/published-engine.js';
 import {evaluateMovement} from './manualMovements.js';
 import {missionClarifications, missionDescription} from './missionClarifications.js';
 import {searchMissions} from './missionSearch.js';
-import {createScenarioFromPlan} from './planCopies.js';
+import {createScenarioFromPlan} from '../../tests/fixtures/published-plan-copies.js';
 import {stationX, pointById} from './network.js';
 import {buildScene, railY, routePose} from '../map/geometry.js';
 

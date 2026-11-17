@@ -8,7 +8,7 @@ import { MissionBrowser } from './MissionBrowser';
 import { MovementPanel } from './ShuttlePanel';
 import { EASE_OUT } from './beui/lib/ease';
 import { AREAS, POINTS, STATIONS, stationX } from '../domain/network';
-import { getEditableTrackBlocks, toggleTrackBlock } from '../domain/engine.js';
+import { getEditableTrackBlocks, toggleTrackBlock } from '../domain/simulatorEngine.js';
 import './ScenarioInspector.css';
 
 const tabs = [

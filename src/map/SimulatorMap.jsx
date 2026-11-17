@@ -4,7 +4,7 @@ import { EASE_OUT } from '../components/beui/lib/ease';
 import { ChevronDown, Download, Expand, Focus, LoaderCircle, LockKeyhole, Minimize2, Minus, Pause, Pencil, Play, Plus, Redo2, Save, Undo2 } from 'lucide-react';
 import { ActionButton, Tip } from '../components/ProUI';
 import { useNotifications } from '../components/NotificationIsland';
-import { aspLabel, titleCase } from '../titleCase.js';
+import { titleCase } from '../titleCase.js';
 import { HEIGHT, buildScene, colorsFor, routePose, strandedTrainPlacement, strandedTrainLocationInSegment } from './geometry.js';
 import { TrackDrawing, MovingTrains } from './TrackDrawing.jsx';
 import { AspTimer } from './AspTimer.jsx';
@@ -57,7 +57,7 @@ function Playback({scene,colors,playing,speed,slider,clock,resetKey}) {
 
 export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession=timerSession,result,onPointClick,onPoint,onStationClick,onAddStrandedTrain,onRemoveStrandedTrain,onMoveStrandedTrain,onUpdateStrandedTrainId,theme='light',view:outerView,onViewChange,scenarioName,
   canUndo=false,canRedo=false,onUndo,onRedo,
-  independentPreview,previewOffer,onPreview,onReturn,missionGlance,areaPreview,onEditScenario,onSaveScenario,scenarioSaved=false,readOnly=false,viewMode=readOnly,showEditAction=true}) {
+  independentPreview,onReturn,suggestions,suggestionId,onSuggestionChange,missionGlance,areaPreview,onEditScenario,onSaveScenario,scenarioSaved=false,readOnly=false,viewMode=readOnly,showEditAction=true}) {
   const reduceMotion=useReducedMotion();
   const [localView,setView]=useState('compact'),view=outerView||localView;
   const [playing,setPlaying]=useState(()=>!window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -184,16 +184,8 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
   const clampZoom=n=>{setFixedScale(fixedScale??width/scene.width/zoom);setZoom(Math.max(.2,Math.min(2.5,n)));};
   const primary=committedRoutes.find(r=>r.service.kind==='loop')?.service||committedRoutes[0]?.service;
   const statusLabel={normal:'Normal Service',candidate:'Suggested Option',review:'Review Required',suspended:'Suspended'}[result.status]||'Route Review';
-  const planLabel=aspLabel(result);
-  const gap=result.serviceGap;
-  const d1Blockage=result.aspNumber===8&&[1,2].every(track=>result.blockedPlatforms?.some(b=>b.station==='3D1'&&Number(b.track)===track));
-  const faultTitle=scenario.failedPoints.length?scenario.failedPoints.join(' + ')+' Failure':'';
-  const heading=result.manualPreview?result.title:planLabel?[planLabel,faultTitle].filter(Boolean).join(' · '):
-    (independentPreview?'Mission Preview':faultTitle)||(primary?primary.from+' ↔ '+primary.to:titleCase(scenarioName||result.title||'Line 3 Mainline'));
-  const context=result.manualPreview?result.movementContext:result.proposalPreview?'Track 2 Shuttle Proposal · Review Only':
-    d1Blockage?'Both Tracks at 3D1 Blocked':!gap&&statusLabel!==heading?statusLabel:'';
-  const originKeys=result.aspNumber===8?scene.areas.filter(a=>a.stations.includes('3D2')).map(a=>a.type.toUpperCase()+a.id):[];
-  const proposal=result.shuttleProposal;
+  const heading=result.manualPreview?result.title:(primary?primary.from+' ↔ '+primary.to:titleCase(scenarioName||result.title||'Line 3 Mainline'));
+  const context=result.manualPreview?result.movementContext:statusLabel!==heading?statusLabel:'';
   const loopsWithTurnbacks=committedRoutes.filter(({service:s,path})=>path&&s.kind==='loop'&&s.westPoints?.length&&s.eastPoints?.length);
   return <section className={'l3-map'+(expanded?' l3-map-expanded':'')} data-theme={theme}
     data-movement-preview={result.manualPreview || undefined} aria-label="Network Canvas">
@@ -213,7 +205,12 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
       <div className="l3-stage">
         <div className="l3-stage-heading">
           <h2>{heading}</h2>
-          {context&&<p>{context}</p>}
+          {suggestions?.length>1?<label className="l3-suggestion-picker">
+            <span>Suggested ASP</span>
+            <select aria-label="Suggested ASP" value={suggestionId} onChange={event=>onSuggestionChange(event.target.value)}>
+              {suggestions.map((record,index)=><option value={record.id} key={record.id}>{index+1} of {suggestions.length} · {record.name}</option>)}
+            </select>
+          </label>:context&&<p>{context}</p>}
           {committedRoutes.length>0&&<ul className="l3-pattern" aria-label="Service Routes">{committedRoutes.map(({service:s,color,path})=>{
             const label=(s.mission?s.mission+(s.kind==='shuttle'?' · T'+s.fromTrack:''):'T'+s.fromTrack+' Shuttle')+' · '+s.from+' ↔ '+s.to;
             return <li key={s.id}><span className="l3-route-label" style={{'--route-color':c[color]}}>
@@ -225,8 +222,6 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
               {loopsWithTurnbacks.length>1&&'DID '+s.mission+' · '}{s.from} {s.westPoints.includes('P09')?'pocket':'turnback'} {s.westPoints.join(' → ')} · {s.to} turnback {s.eastPoints.join(' → ')}{s.trainMovementNote?' · Train Movement':''}
             </p>)}</div>
           </details>}
-          {originKeys.length>0&&<p>Both 3D2 shuttles are unavailable at 3D2 under {originKeys.join(' and ')}.</p>}
-          {result.proposalPreview&&<p>DID 1606 also uses 3E3 PF2. This preview shows only the proposed shuttle.</p>}
         </div>
         <div className="l3-viewport" ref={viewportHost}>
         <div className="l3-scroll" ref={scroll} aria-label="Scrollable Track Map" tabIndex="0" onScroll={rememberViewport}
@@ -285,14 +280,9 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
         </div>
       </div>
     </div>
-    {proposal&&<div className="alt-preview">
-      <span>{proposal.status==='candidate'?'Track 2 · 3D2 PF2 ↔ 3E3 PF2':('3E3 Track 2 proposal unavailable. '+proposal.reason)}</span>
-      {proposal.status==='candidate'&&<ActionButton size="sm" variant="ghost" onClick={()=>onPreview(proposal.service)}>Review 3E3 Proposal</ActionButton>}
-    </div>}
-    {(independentPreview||previewOffer)&&<div className="alt-preview">
-      <span>{result.proposalPreview?'3E3 Track 2 Proposal':independentPreview?(independentPreview.mission?'DID '+independentPreview.mission:independentPreview.label):'Mission Preview'}</span>
-      {independentPreview?<ActionButton size="sm" variant="ghost" onClick={onReturn}>Return to Service Pattern</ActionButton>:
-        <ActionButton size="sm" variant="ghost" onClick={()=>onPreview(previewOffer.service)}>Preview DID {previewOffer.mission}</ActionButton>}
+    {independentPreview&&<div className="alt-preview">
+      <span>{independentPreview.mission?'DID '+independentPreview.mission:independentPreview.label}</span>
+      <ActionButton size="sm" variant="ghost" onClick={onReturn}>Return to Service Pattern</ActionButton>
     </div>}
     {trainMenu&&<StrandedTrainMenu key={trainMenu.marker?.id||JSON.stringify(trainMenu.location)} menu={trainMenu} placement={trainMenu.marker?{allowed:true}:strandedTrainPlacement(scene,trainMenu.location)} onUpdateId={onUpdateStrandedTrainId} onClose={closeTrainMenu} onAdd={onAddStrandedTrain} onRemove={onRemoveStrandedTrain}/>}
   </section>;

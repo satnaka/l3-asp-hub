@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { MISSIONS } from './catalog.js';
-import { emptyScenario, evaluate } from './engine.js';
+import { STATIONS, emptyScenario, evaluate } from './simulatorEngine.js';
 import { evaluateMovement, movementKey, normaliseMovements } from './manualMovements.js';
 import { buildScene, railY, routePose, trainPose } from '../map/geometry.js';
 import { movementPreview } from '../map/movementPreview.js';
@@ -47,13 +47,13 @@ test('custom shuttles start at the requested platform, reverse on that track and
   }
 });
 
-test('manual screening includes the whole movement and the effective plan restrictions', () => {
+test('manual screening includes the whole movement and explicit restrictions', () => {
   const central = trip('3D2','3E3',1);
   for (const [selection, status, reason] of [
     [{ra:[8]}, 'blocked', /RA8/], [{tp:[9]}, 'blocked', /TP9/],
     [{failedPoints:['P11']}, 'review', /P11/],
     [{blockedTracks:[{station:'3E1',track:1}]}, 'blocked', /3E1 Track 1/],
-    [{plan:10}, 'blocked', /blocked/], [{plan:23}, 'blocked', /ASP 23/],
+    [{blockedTracks:STATIONS.flatMap(station=>[1,2].map(track=>({station,track})))}, 'blocked', /every station/],
   ]) {
     const result = evaluateMovement(central, selection);
     assert.equal(result.service, null);
@@ -61,11 +61,11 @@ test('manual screening includes the whole movement and the effective plan restri
     assert.match(result.reason, reason);
   }
   assert.ok(evaluateMovement(central,{failedPoints:['P10'],blockedTracks:[{station:'3E1',track:2}]}).service);
-  assert.match(evaluateMovement(trip('3B2','3D3',2),{failedPoints:['P06']}).reason,/3B2.*3D3/);
+  assert.match(evaluateMovement(trip('3B2','3D3',2),{failedPoints:['P06']}).reason,/P06/);
   assert.match(evaluateMovement(trip('3D1','3E1',2),{failedPoints:['P08']}).reason,/P08/);
 });
 
-test('selected DID reuses verified geometry, preserves plan-only evidence and holds unresolved records', () => {
+test('selected DID reuses verified geometry and holds unresolved records', () => {
   const selection = emptyScenario(), base = evaluate(selection);
   for (const mission of MISSIONS) {
     const entry = evaluateMovement(did(mission.id), selection, base);
@@ -81,7 +81,8 @@ test('selected DID reuses verified geometry, preserves plan-only evidence and ho
   assert.equal(evaluateMovement(did(1616)).status, 'candidate');
   assert.ok(evaluateMovement(did(1611), {plan:13}).service);
   assert.ok(evaluateMovement(did(1536), {failedPoints:['P31']}).service);
-  assert.match(evaluateMovement(did(1539), {plan:22}).reason, /P31|P26/);
+  assert.ok(evaluateMovement(did(1539), {plan:22}).service);
+  assert.match(evaluateMovement(did(1539), {failedPoints:['P31','P26']}).reason, /P31|P26/);
   assert.match(evaluateMovement(did(1539), {ra:[1]}).reason,/RA1/);
 });
 

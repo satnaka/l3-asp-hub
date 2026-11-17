@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { evaluate, emptyScenario } from './engine.js';
+import { evaluate, emptyScenario } from '../../tests/fixtures/published-engine.js';
 
 const both3D1=[1,2].map(track=>({station:'3D1',track}));
 const dids=result=>result.services.filter(s=>s.mission).map(s=>s.mission);

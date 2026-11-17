@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { evaluate } from './engine.js';
+import { evaluate } from '../../tests/fixtures/published-engine.js';
 import { loops, shuttle } from './routes.js';
 import { buildScene, colorsFor, trainColor } from '../map/geometry.js';
 import { makePalette } from '../map/gif.js';

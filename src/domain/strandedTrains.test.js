@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {MAX_STRANDED_TRAINS, MAX_TRAIN_ID_LENGTH, interstationSegments, isInterstationPair, isStrandedTrain,
   normaliseStrandedTrains, normaliseTrainId, strandedTrainX} from './strandedTrains.js';
 import {STATIONS, stationX} from './network.js';
-import {PLANS, PRESETS, evaluate, getEditableTrackBlocks} from './engine.js';
+import {PLANS, PRESETS, evaluate, getEditableTrackBlocks} from '../../tests/fixtures/published-engine.js';
 import {evaluateMovement} from './manualMovements.js';
 import {normalizeSavedScenarios, saveScenarioRecord, scenarioSnapshot} from './scenarioLibrary.js';
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { PLANS } from './catalog.js';
+import {PLANS} from '../../tests/fixtures/published-plans.js';
 import { evaluateMovement } from './manualMovements.js';
 import { AREAS, pointById, stationX } from './network.js';
 import { buildScene, railY, stationBadges } from '../map/geometry.js';

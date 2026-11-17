@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {AREAS,POINTS,STATIONS,PLANS,MISSIONS,PRESETS,evaluate} from './engine.js';
+import {AREAS,POINTS,STATIONS,PLANS,MISSIONS,PRESETS,evaluate} from '../../tests/fixtures/published-engine.js';
 
 const preset=id=>PRESETS.find(p=>p.id===id).scenario;
 const ids=s=>evaluate(s).services.map(r=>r.mission);
@@ -26,7 +26,7 @@ test('normal, rear fault and western front fault distinguish their source rules'
   assert.deepEqual(ids(preset('p03')),[1544]);assert.equal(evaluate(preset('p03')).matches[0].plan,3);
   assert.deepEqual(ids({failedPoints:['P02']}),[1537]);
   assert.deepEqual(ids(preset('p31')),[1536]);
-  assert.ok(evaluate(preset('p31')).checks.some(s=>s.includes('passenger-service limit remains to be confirmed')));
+  assert.ok(evaluate(preset('p31')).checks.some(s=>/passenger-service limit.*confirm/.test(s)));
 });
 test('protection removes both terminal crossovers independently',()=>{
   assert.deepEqual(ids(preset('p02')),[null,1544]);assert.deepEqual(ids(preset('dual')),[null,1543]);

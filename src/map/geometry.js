@@ -1,5 +1,5 @@
 import { AREAS, POINTS, STATIONS, pointById, stationX } from '../domain/network.js';
-import { getEditableTrackBlocks } from '../domain/engine.js';
+import { getEditableTrackBlocks } from '../domain/simulatorEngine.js';
 import { assignMovementColors, withMovementColors } from './routeColors.js';
 import { interstationSegments as sourceInterstationSegments, normaliseStrandedTrains } from '../domain/strandedTrains.js';
 
@@ -74,11 +74,6 @@ const diagramSpan=(from,to)=>diagramPosition(to)-diagramPosition(from);
 function compactRanges(scenario,services,serviceGap,blockedPlatforms,areaPreview,strandedTrains) {
   const selected = new Set(serviceGap?['3A1','3A2','3B1','3D1','3K1']:['3A1','3K1']);
   if(serviceGap)for(const station of STATIONS.slice(STATIONS.indexOf(serviceGap.from),STATIONS.indexOf(serviceGap.to)+1))selected.add(station);
-  // Keep reopened ASP 04 platforms available for another click while its failed
-  // crossover remains selected, even after the last default blockage is removed.
-  if(Array.isArray(scenario.planTrackOverrides?.[4])&&(scenario.failedPoints||[]).some(id=>id==='P05'||id==='P06')){
-    for(const station of ['3B2','3C2','3D3'])selected.add(station);
-  }
   for (const id of scenario.failedPoints || []) if (pointById[id]) selected.add(pointById[id].station);
   for (const block of blockedPlatforms)selected.add(block.station);
   const intervals = [];

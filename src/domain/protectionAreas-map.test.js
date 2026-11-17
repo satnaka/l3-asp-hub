@@ -8,7 +8,7 @@ import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {createServer} from 'vite';
 import {AREAS} from './network.js';
-import {evaluate} from './engine.js';
+import {evaluate} from '../../tests/fixtures/published-engine.js';
 import {buildScene,colorsFor,HEIGHT} from '../map/geometry.js';
 import {protectionAreaBounds,protectionAreaPulseRegions} from '../map/protectionAreas.js';
 

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {canvasViewport,viewportAnchor,viewportPosition} from '../map/viewport.js';
 import {HEIGHT,buildScene} from '../map/geometry.js';
-import {evaluate} from './engine.js';
+import {evaluate} from '../../tests/fixtures/published-engine.js';
 
 test('fitted diagrams stay inside fractional laptop slots with native or overlay scrollbars',()=>{
   for(const gutter of [0,10,14,17])for(const [w,h] of [[532.6,270.5],[690.5,294.6],[924.5,260.6]]){

@@ -1,7 +1,7 @@
 import { MISSIONS } from './catalog.js';
-import { checkSelectedMovement, evaluate, missionForPlan, unresolvedMission } from './engine.js';
+import { checkSelectedMovement, evaluate, unresolvedMission } from './simulatorEngine.js';
 import { STATIONS, pointById, stationX } from './network.js';
-import { shuttle } from './routes.js';
+import { loops, shuttle } from './routes.js';
 
 const register = new Map(MISSIONS.map(record => [record.id, record]));
 
@@ -56,7 +56,7 @@ function registeredRoute(record, assessment) {
       geometrySources:['Mission list · Sheet1 row ' + record.row,
         record.id === 1332 ? 'ASP 04 · p. 7' : 'User training · matching-platform SH missions']};
   }
-  return missionForPlan(record.id, assessment.matches[0]?.plan);
+  return loops.get(record.id);
 }
 
 export function evaluateMovement(input, scenario = {}, assessment = evaluate(scenario)) {

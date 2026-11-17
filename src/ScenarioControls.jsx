@@ -2,7 +2,7 @@ import React,{useState} from 'react';
 import {motion,useReducedMotion} from 'motion/react';
 import {EASE_OUT} from './components/beui/lib/ease';
 import { CircleDot,Shield,Zap,Waypoints,Check,Plus,X,Search,RotateCcw } from 'lucide-react';
-import {POINTS,AREAS,STATIONS,getEditableTrackBlocks,toggleTrackBlock} from './domain/engine.js';
+import {POINTS,AREAS,STATIONS,getEditableTrackBlocks,toggleTrackBlock} from './domain/simulatorEngine.js';
 import {Dialog} from './Dialog';
 import {ActionButton,ChoiceList} from './components/ProUI';
 import './ScenarioControls.css';

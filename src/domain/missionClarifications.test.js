@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { MISSIONS, PLANS } from './catalog.js';
-import { evaluate, missionForPlan } from './engine.js';
+import {MISSIONS} from './catalog.js';
+import {PLANS} from '../../tests/fixtures/published-plans.js';
+import { evaluate, missionForPlan } from '../../tests/fixtures/published-engine.js';
 import { evaluateMovement } from './manualMovements.js';
 import { missionClarifications, missionDescription } from './missionClarifications.js';
 import { stationX } from './network.js';

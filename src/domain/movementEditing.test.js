@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { PLANS, emptyScenario, evaluate } from './engine.js';
+import { PLANS, emptyScenario, evaluate } from '../../tests/fixtures/published-engine.js';
 import { evaluateMovement, movementKey } from './manualMovements.js';
 import { editScenarioMovement, managedMovementEntries } from './movementEditing.js';
 import { movementPreview } from '../map/movementPreview.js';

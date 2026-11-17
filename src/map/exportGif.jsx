@@ -1,6 +1,6 @@
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server.browser';
-import { aspLabel, titleCase } from '../titleCase.js';
+import { titleCase } from '../titleCase.js';
 import { TrackDrawing } from './TrackDrawing.jsx';
 import { buildScene, colorsFor, HEIGHT, trainColor, routePose } from './geometry.js';
 import { Gif, makePalette } from './gif.js';
@@ -55,7 +55,7 @@ function exportLegend(routes,colors,width,detailRows) {
 }
 export async function exportGif({scenario,result,view,theme,onProgress,signal,showPoints=true}) {
   const scene=buildScene(scenario,result,view),c=colorsFor(theme,scene.routes);
-  const figureTitle=result.manualPreview?result.title+' · '+result.movementContext:aspLabel(result)||titleCase(result.title||'Service Planning');
+  const figureTitle=result.manualPreview?[result.title,result.movementContext].filter(Boolean).join(' · '):titleCase(result.title||'Service Planning');
   const title=(view==='full'?'Full Line':'Compact View')+'   /   '+figureTitle;
   const inputs=[...(scenario.failedPoints||[]),...(scenario.ra||[]).map(i=>'RA'+i),...(scenario.tp||[]).map(i=>'TP'+i),...(scenario.blockedTracks||[]).map(b=>b.station+' T'+b.track),...scene.strandedTrains.map(train=>{
     const trainId=typeof train.trainId==='string'?train.trainId.trim().slice(0,24):'';
@@ -65,8 +65,7 @@ export async function exportGif({scenario,result,view,theme,onProgress,signal,sh
   if(!planning.length&&!scene.alerts.length&&!scene.areas.length)throw new Error('No movement or alerts to animate.');
   const detail=(inputs.length?inputs.join(' · ')+'   /   ':'')+(!scene.routes.length?'No route plotted   /   ':'')+'Planning illustration';
   const westernTrain=scene.routes.find(r=>r.service.trainMovementNote)?.service;
-  const note=result.proposalPreview?'Track 2 proposal for review only. DID 1606 also uses 3E3 PF2.':
-    westernTrain?'DID '+westernTrain.mission+' · '+westernTrain.trainMovementNote:'';
+  const note=westernTrain?'DID '+westernTrain.mission+' · '+westernTrain.trainMovementNote:'';
   const detailLines=wrapCaption(detail,scene.width-40);
   const legend=exportLegend(scene.routes,c,scene.width,detailLines.length);
   const headerHeight=(note?84:62)+(detailLines.length-1+legend.rows)*16;
@@ -147,10 +146,9 @@ export async function exportGif({scenario,result,view,theme,onProgress,signal,sh
   }
   signal?.throwIfAborted();
   const blob=gif.finish();const download=URL.createObjectURL(blob);const a=document.createElement('a');a.href=download;
-  const filenameParts=[aspLabel(result),...inputs].filter(Boolean);
-  if(result.manualPreview)filenameParts.push('Movement-Preview',...scene.routes.filter(r=>r.service.manualSelection).map(r=>
+  const filenameParts=[result.title,...inputs].filter(Boolean);
+  if(result.manualPreview)filenameParts.push(...scene.routes.filter(r=>r.service.manualSelection).map(r=>
     r.service.mission?'DID-'+r.service.mission:r.service.id));
-  else if(result.proposalPreview)filenameParts.push('3E3-T2-Proposal');
   else if(/preview/i.test(result.title||''))filenameParts.push(...scene.routes.map(r=>r.service.mission?'DID-'+r.service.mission:r.service.id));
   a.download='Line-3-'+(filenameParts.join('-').replace(/[^A-Za-z0-9-]+/g,'-').slice(0,125)||'normal')+'-'+view+'.gif';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(download),60000);
   return blob;

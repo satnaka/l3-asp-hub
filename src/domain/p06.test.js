@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { PRESETS, emptyScenario, evaluate } from './engine.js';
+import { PRESETS, emptyScenario, evaluate } from '../../tests/fixtures/published-engine.js';
 import { stationX } from './network.js';
 
 const gapStations = ['3B2', '3C2', '3D3'];

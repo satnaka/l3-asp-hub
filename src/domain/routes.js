@@ -177,12 +177,3 @@ export function shuttle(from,to,track) {
     points:[],westPoints:[],eastPoints:[],animation:'verified',waypoints,spans:footprint(waypoints),
   };
 }
-export const westShuttle=shuttle('3A2','3B2',1);
-export const westShuttleT2=shuttle('3A1','3B1',2);
-export const planShuttles={
-  2:[westShuttleT2,westShuttle],4:[shuttle('3A1','3B1',1),westShuttleT2],
-  7:[shuttle('3E4','3E6',2),shuttle('3E4','3F1',1)],
-  8:[shuttle('3D2','3E3',1),shuttle('3D2','3E2',2)],
-  11:[shuttle('3E4','3E6',2),shuttle('3E4','3F1',1)],
-  12:[shuttle('3E5','3F1',1)],16:[shuttle('3J2','3K1',1)],17:[shuttle('3G2','3J1',1)]
-};

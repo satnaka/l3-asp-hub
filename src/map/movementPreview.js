@@ -1,5 +1,3 @@
-import { aspLabel } from '../titleCase.js';
-
 // A suggested service and a selection can represent the same train path.
 // Match reversible shuttles in both directions, and retain any DID annotation.
 function diagramKey(service) {
@@ -7,8 +5,8 @@ function diagramKey(service) {
 }
 const shuttlePathKey = service => ['shuttle', service.fromTrack, ...[service.from, service.to].sort()].join('-');
 
-export function movementPreview(assessment, entries, includeSuggested, emptyStart = false, sourcePlan = null) {
-  if (!entries.length && !emptyStart && !sourcePlan) return assessment;
+export function movementPreview(assessment, entries, includeSuggested, emptyStart = false) {
+  if (!entries.length && !emptyStart) return assessment;
   const routes = new Map();
   const suggestions = includeSuggested ? assessment.services : [];
   const selected = entries.filter(entry => entry.service).map(entry => entry.service);
@@ -20,7 +18,7 @@ export function movementPreview(assessment, entries, includeSuggested, emptyStar
     routes.delete(key);
     routes.set(key, { ...(existing?.trainMovementNote ? existing : service), manualSelection: true });
   }
-  // A numbered shuttle can also be present as a temporary service in an ASP.
+  // A numbered shuttle can also be present as an unnumbered suggestion.
   // An unnumbered copy needs no separate train. Each distinct DID keeps its identity.
   for (const [key, service] of routes) {
     if (service.kind !== 'shuttle' || !service.mission) continue;
@@ -32,8 +30,7 @@ export function movementPreview(assessment, entries, includeSuggested, emptyStar
   const services = [...routes.values()];
   const sharedTrack = services.some((service, i) => services.slice(0, i).some(other =>
     service.spans.some(a => other.spans.some(b => a.track === b.track && a.start <= b.end && b.start <= a.end))));
-  const sourceLabel = sourcePlan ? 'Based on ASP ' + String(sourcePlan).padStart(2, '0') : '';
-  const context = [sourceLabel || aspLabel(assessment), includeSuggested ? 'With Suggested Trains' : 'Selected Trains Only',
+  const context = [includeSuggested && assessment.services.length ? 'With Suggested Trains' : 'Selected Trains Only',
     sharedTrack && 'Shared Track · Independent Previews']
     .filter(Boolean).join(' · ');
   const feedback = unavailable.length
@@ -41,9 +38,8 @@ export function movementPreview(assessment, entries, includeSuggested, emptyStar
       (unavailable.length > 1 ? ' See Selected Movements for all ' + unavailable.length + ' unavailable routes.' : '')
     : '';
   return {
-    ...assessment, title: sourcePlan ? 'ASP ' + String(sourcePlan).padStart(2, '0') + ' Copy' : entries.length ? 'Movement Preview' : 'New Scenario', manualPreview: true,
-    movementContext: entries.length ? context : [sourceLabel, 'No Train Movements'].filter(Boolean).join(' · '),
+    ...assessment, title: entries.length ? 'Movement Preview' : 'New Scenario', manualPreview: true,
+    movementContext: entries.length ? context : 'No Train Movements',
     movementFeedback: feedback, summary: feedback, services,
-    aspNumber: null, aspModified: false, shuttleProposal: null,
   };
 }

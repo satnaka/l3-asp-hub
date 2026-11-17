@@ -1,15 +1,14 @@
 import { useMemo, useState } from 'react';
 import { motion, useReducedMotion } from 'motion/react';
 import { EASE_OUT } from '../components/beui/lib/ease';
-import { ArrowLeft, ArrowUpRight, BookOpen, Check, Clock3, Cloud, CloudOff, Copy, FilePenLine, FolderOpen, LoaderCircle, Pencil, Plus, RefreshCw, Search, ShieldCheck, TrainFront, Trash2, UploadCloud } from 'lucide-react';
+import { ArrowLeft, Check, Clock3, Cloud, CloudOff, Copy, FilePenLine, FolderOpen, LoaderCircle, Pencil, Plus, RefreshCw, Search, ShieldCheck, TrainFront, Trash2, UploadCloud } from 'lucide-react';
 import { ActionButton, ScenarioMetrics, SearchInput } from '../components/ProUI';
 import { formatScenarioTime } from '../domain/scenarioLibrary.js';
 import './ScenarioManager.css';
 
 function searchText(entry) {
   const scenario = entry.scenario;
-  const sourcePlan = scenario.sourcePlan ?? scenario.plan;
-  return [entry.name, entry.description, sourcePlan == null ? '' : `ASP ${sourcePlan} ASP ${String(sourcePlan).padStart(2, '0')}`,
+  return [entry.name, entry.description,
     ...scenario.failedPoints, ...scenario.ra.map(id => `RA${id}`), ...scenario.tp.map(id => `TP${id}`),
     ...scenario.blockedTracks.map(item => `${item.station} Track ${item.track}`),
     ...(scenario.movements || []).map(item => item.kind === 'mission' ? `DID ${item.mission}` : `${item.from} ${item.to} Track ${item.track} Shuttle`),
@@ -18,7 +17,6 @@ function searchText(entry) {
 
 function ScenarioSummary({ scenario }) {
   const movements = scenario.movements || [];
-  const sourcePlan = scenario.sourcePlan ?? scenario.plan;
   const conditions = [
     scenario.failedPoints.length ? scenario.failedPoints.join(', ') : null,
     scenario.ra.length ? scenario.ra.map(id => `RA${id}`).join(', ') : null,
@@ -26,7 +24,6 @@ function ScenarioSummary({ scenario }) {
     scenario.blockedTracks.length ? `${scenario.blockedTracks.length} Blocked ${scenario.blockedTracks.length === 1 ? 'Track' : 'Tracks'}` : null,
   ].filter(Boolean);
   return <div className="scenario-manager-summary">
-    {sourcePlan != null && <span className="scenario-manager-plan"><BookOpen size={11} aria-hidden />Based on ASP {String(sourcePlan).padStart(2, '0')}</span>}
     <span><TrainFront size={12} aria-hidden />{movements.length} Selected {movements.length === 1 ? 'Movement' : 'Movements'}</span>
     <span><ShieldCheck size={12} aria-hidden />{conditions.length ? conditions.join(' · ') : 'No Added Restrictions'}</span>
   </div>;
@@ -36,7 +33,7 @@ function RecordTime({ value }) {
   return value !== null && value !== undefined ? <time dateTime={new Date(value).toISOString()}>{formatScenarioTime(value)}</time> : <span>Not Recorded</span>;
 }
 
-export function ScenarioManager({ items, activeId, dirty, readOnly=false, onCreate, onLoad, onEdit, canEdit=false, onRename, onDuplicate, onDelete, onPlans, onContinue,
+export function ScenarioManager({ items, activeId, dirty, readOnly=false, onCreate, onLoad, onEdit, canEdit=false, onRename, onDuplicate, onDelete, onContinue,
   loading=false, error='', busy=false, onRefresh, localCount=0, onImportLocal, importing=false }) {
   const reduceMotion = useReducedMotion();
   const entryMotion = { initial: reduceMotion ? false : { opacity: 0 }, animate: { opacity: 1 }, transition: { duration: reduceMotion ? 0 : .16, ease: EASE_OUT } };
@@ -59,10 +56,9 @@ export function ScenarioManager({ items, activeId, dirty, readOnly=false, onCrea
       <div>
         <div className="scenario-manager-kicker"><FilePenLine size={14} aria-hidden />Scenario Manager</div>
         <h1>Unpublished Scenarios</h1>
-        <p>{canEdit?'Create and share working scenarios.':'Explore working scenarios. Sign in to save, duplicate, or edit.'} The 23 documented ASP plans remain read-only.</p>
+        <p>{canEdit?'Create and share working scenarios.':'Explore working scenarios. Sign in to save, duplicate, or edit.'}</p>
       </div>
       <div className="scenario-manager-head-actions">
-        <ActionButton variant="outline" onClick={onPlans}><BookOpen size={15} aria-hidden />ASP Plan Library <span className="scenario-manager-count">23</span><ArrowUpRight size={14} aria-hidden /></ActionButton>
         <ActionButton className="scenario-manager-primary" onClick={onCreate}><Plus size={16} aria-hidden />New Scenario</ActionButton>
       </div>
     </header>
@@ -135,7 +131,7 @@ export function ScenarioManager({ items, activeId, dirty, readOnly=false, onCrea
       </motion.div>:<motion.div key="empty" {...entryMotion} className="scenario-manager-empty">
         <span>{items.length ? <Search size={26} aria-hidden /> : <FilePenLine size={28} aria-hidden />}</span>
         <h2>{items.length ? 'No Matching Scenarios' : 'Your Unpublished Scenario Library'}</h2>
-        <p>{items.length ? 'Try another name, point, station, or mission ID.' : 'Start with New Scenario or an editable copy from the ASP Plan Library. Saved scenarios appear here for everyone using the dashboard.'}</p>
+        <p>{items.length ? 'Try another name, point, station, or mission ID.' : 'Create a scenario and save it to make it available here.'}</p>
         {items.length ? <ActionButton variant="outline" onClick={() => setQuery('')}>Clear Search</ActionButton> : <ActionButton className="scenario-manager-primary" onClick={onCreate}><Plus size={15} aria-hidden />Create Your First Scenario</ActionButton>}
       </motion.div>}
     </section>
