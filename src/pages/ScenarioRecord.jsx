@@ -1,5 +1,9 @@
 import { useId, useState } from 'react';
 import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/react';
+import {
+  autoUpdate, flip, FloatingPortal, offset, safePolygon, shift, size,
+  useClick, useDelayGroup, useDismiss, useFloating, useFocus, useHover, useInteractions, useRole,
+} from '@floating-ui/react';
 import { ChevronRight, Copy, Ellipsis, FilePenLine, Pencil, Trash2 } from 'lucide-react';
 import { ActionButton } from '../components/ProUI';
 import { formatScenarioTime } from '../domain/scenarioLibrary.js';
@@ -18,11 +22,52 @@ function RecordTime({ value, compact = false }) {
   </time>;
 }
 
+function MovementDetails({ missions, shuttles }) {
+  return <dl className="sm-detail-group">
+    {missions.length > 0 && <><dt>Mission IDs</dt><dd>{missions.map(item => item.mission).join(', ')}</dd></>}
+    {shuttles.length > 0 && <><dt>Shuttles</dt><dd><ul>{shuttles.map(item =>
+      <li key={item.from + '-' + item.to + '-' + item.track}>{item.from} ↔ {item.to} · Track {item.track}</li>
+    )}</ul></dd></>}
+  </dl>;
+}
+
 function MovementSummary({ missions, shuttles }) {
+  const [open, setOpen] = useState(false);
+  const { refs, context, floatingStyles } = useFloating({
+    open, onOpenChange:setOpen, placement:'top-start', whileElementsMounted:autoUpdate,
+    middleware:[offset(5), flip({padding:8}), shift({padding:8}), size({
+      padding:8,
+      apply({availableHeight, elements}) {
+        elements.floating.style.setProperty('--sm-tooltip-space', Math.max(0, availableHeight) + 'px');
+      },
+    })],
+  });
+  const { delay } = useDelayGroup(context);
+  const hover = useHover(context, {mouseOnly:true, delay, handleClose:safePolygon()});
+  const focus = useFocus(context);
+  const click = useClick(context, {ignoreMouse:true});
+  const dismiss = useDismiss(context);
+  const role = useRole(context, {role:'tooltip'});
+  const { getReferenceProps, getFloatingProps } = useInteractions([hover, focus, click, dismiss, role]);
+
+  function scrollDetails(event) {
+    const tip = refs.floating.current;
+    if (!tip || tip.scrollHeight <= tip.clientHeight) return;
+    const step = {ArrowDown:32, ArrowUp:-32, PageDown:tip.clientHeight, PageUp:-tip.clientHeight}[event.key];
+    if (step !== undefined) { event.preventDefault(); tip.scrollTop += step; }
+  }
   const counts = [];
   if (missions.length) counts.push(`${missions.length} mission${missions.length === 1 ? '' : 's'}`);
   if (shuttles.length) counts.push(`${shuttles.length} shuttle${shuttles.length === 1 ? '' : 's'}`);
-  return counts.join(' · ') || 'None';
+  return <>
+    <button ref={refs.setReference} type="button" className="sm-movement-hint"
+      {...getReferenceProps({onKeyDown:scrollDetails})}>{counts.join(' · ')}</button>
+    {open && <FloatingPortal>
+      <div ref={refs.setFloating} style={floatingStyles} {...getFloatingProps()} className="sm-movement-tooltip">
+        <MovementDetails missions={missions} shuttles={shuttles}/>
+      </div>
+    </FloatingPortal>}
+  </>;
 }
 
 export function ScenarioRecord({ entry, active, dirty, readOnly, canEdit, busy, error,
@@ -56,7 +101,7 @@ export function ScenarioRecord({ entry, active, dirty, readOnly, canEdit, busy, 
       <td className="sm-trigger"><span title={primary}>{primary}</span>
         {alternatives.length > 0 && <small className="sm-alternatives" aria-label={`${alternatives.length} alternative triggers`}>+{alternatives.length}</small>}
       </td>
-      <td className="sm-movements"><MovementSummary missions={missions} shuttles={shuttles} /></td>
+      <td className="sm-movements">{movements.length ? <MovementSummary missions={missions} shuttles={shuttles} /> : 'None'}</td>
       <td className="sm-edited"><RecordTime value={entry.updatedAt} compact /></td>
       {canEdit && <td className="sm-actions">
         <Menu>
@@ -88,12 +133,7 @@ export function ScenarioRecord({ entry, active, dirty, readOnly, canEdit, busy, 
               })}</ul>
             </dd></>}
           </dl>
-          {(missions.length + shuttles.length > 0) && <dl className="sm-detail-group">
-            {missions.length > 0 && <><dt>Mission IDs</dt><dd>{missions.map(item => item.mission).join(', ')}</dd></>}
-            {shuttles.length > 0 && <><dt>Shuttles</dt><dd><ul>{shuttles.map(item =>
-              <li key={item.from + '-' + item.to + '-' + item.track}>{item.from} ↔ {item.to} · Track {item.track}</li>
-            )}</ul></dd></>}
-          </dl>}
+          {movements.length > 0 && <MovementDetails missions={missions} shuttles={shuttles}/>}
           <dl className="sm-detail-group">
             <dt>Created</dt><dd><RecordTime value={entry.createdAt} /></dd>
             <dt>Last edited</dt><dd><RecordTime value={entry.updatedAt} /></dd>

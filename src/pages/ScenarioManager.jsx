@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { FloatingDelayGroup } from '@floating-ui/react';
 import { ArrowRight, ArrowDownWideNarrow, CloudOff, FilePenLine, LoaderCircle, Plus, RefreshCw, Search, UploadCloud } from 'lucide-react';
 import { ActionButton, SearchInput } from '../components/ProUI';
 import { triggerSummary } from '../domain/scenarioTriggers.js';
@@ -82,14 +83,14 @@ export function ScenarioManager({ items, activeId, dirty, readOnly=false, onCrea
       </div>
       <div role="status" className={error ? 'sm-sync-error' : 'sr-only'}>{error && <CloudOff size={15} aria-hidden/>}{syncText}</div>
       <div aria-busy={loading}>
-        {visible.length ? <table className="sm-table" data-editor={canEdit || undefined}>
+        {visible.length ? <FloatingDelayGroup delay={{open:150, close:80}}><table className="sm-table" data-editor={canEdit || undefined}>
           <caption className="sr-only">Unpublished scenarios. Times are shown in Riyadh time.</caption>
           <thead><tr><th scope="col">Scenario</th><th scope="col">Primary trigger</th><th scope="col">Movements</th><th scope="col">Last edited <span className="sm-zone">KSA</span></th>
             {canEdit && <th scope="col"><span className="sr-only">Actions</span></th>}</tr></thead>
           <tbody>{visible.map(entry => <ScenarioRecord key={entry.id} entry={entry} active={activeId === entry.id}
             dirty={dirty} readOnly={readOnly} canEdit={canEdit} busy={working} error={error}
             onLoad={onLoad} onEdit={onEdit} onRename={onRename} onDuplicate={onDuplicate} onDelete={onDelete}/>)}</tbody>
-        </table> : <div className="sm-empty">
+        </table></FloatingDelayGroup> : <div className="sm-empty">
           {loading ? <LoaderCircle className="sm-spin" aria-hidden/> : error ? <CloudOff aria-hidden/> : searching ? <Search aria-hidden/> : <FilePenLine aria-hidden/>}
           <h2>{loading ? 'Loading scenarios…' : error ? 'Library unavailable' : searching ? 'No matching scenarios' : 'No unpublished scenarios yet'}</h2>
           {searching && !loading && !error && <ActionButton variant="outline" size="sm" onClick={() => setQuery('')}>Clear Search</ActionButton>}
