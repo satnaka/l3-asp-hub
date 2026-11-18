@@ -20,7 +20,7 @@ import {MAX_STRANDED_TRAINS,normaliseStrandedTrains,normaliseTrainId} from './do
 import {buildScene,strandedTrainPlacement} from './map/geometry';
 import {movementPreview} from './map/movementPreview';
 import {matchingUnpublishedScenarios, unpublishedSuggestion} from './domain/unpublishedSuggestions.js';
-import {managedMovementEntries,editScenarioMovement} from './domain/movementEditing';
+import {managedMovementEntries,editScenarioMovement,snapshotDiagramMovements} from './domain/movementEditing';
 import {useSharedScenarios} from './useSharedScenarios';
 import {useScenarioHistory} from './useScenarioHistory';
 import {scenarioHistoryShortcut} from './domain/scenarioHistory';
@@ -326,11 +326,23 @@ function Shell(){
    if(set(s=>({...s,strandedTrains:normaliseStrandedTrains(s.strandedTrains.map(train=>train.id===id?{...train,trainId}:train))})))notify('Train ID Saved');
  }
  function addArea(kind,id){const k=kind.toLowerCase();if(!setConditions(s=>({...s,[k]:[...new Set([...s[k],id])]})))return;go('simulator');notify(kind+id+' added to scenario');}
+ function diagramSaveIntent(copy=false){
+   const id=copy?null:activeSaved?.id;
+   const movements=snapshotDiagramMovements(workspaceScenario.movements,displayed.services);
+   const configuration={
+     ...validScenario({...workspaceScenario,movements,movementsEdited:true,includeSuggested:false}),
+     alternativeTriggers:normalizeAlternativeTriggers(workspaceScenario.alternativeTriggers,workspaceScenario),
+   };
+   // A pure rename may preserve legacy stored fields. A newly drawn mission
+   // still needs to be written, even if the only other change was the title.
+   const titleOnly=Boolean(id&&titleChanged&&!configurationDirty&&movements.length===workspaceScenario.movements.length);
+   return {kind:'current',id,revision:id?activeRevision:null,createId:id?null:crypto.randomUUID(),configuration,titleOnly};
+ }
  function saveDialog(copy=false,after=null){
    if(!requireLogin(()=>saveDialog(copy,after)))return;
    if(capturing||exploring)return;
    setName(copy?workingTitle.slice(0,85).trimEnd()+' Copy':workingTitle);
-   setDescription(activeSaved?.description||'');setSaveIntent({kind:'current',id:copy?null:activeSaved?.id,revision:copy?null:activeRevision,createId:crypto.randomUUID(),after});setModal('save');
+   setDescription(activeSaved?.description||'');setSaveIntent({...diagramSaveIntent(copy),after});setModal('save');
  }
  function renameScenario(entry){if(!requireLogin(()=>renameScenario(entry)))return;setName(entry.name);setDescription(entry.description||'');setSaveIntent({kind:'metadata',id:entry.id,revision:scenarioRecordRevision(entry)});setModal('save');}
  function beginEdit(tab=null){if(operation.current)return;if(!requireLogin(()=>beginEdit(tab)))return;resetExploration();setCapture(null);setEditMode(true);setModal(null);setDrawer(tab);}
@@ -339,7 +351,7 @@ function Shell(){
    if(capturing||operation.current)return;
    if(activeSavedId&&!activeSaved){saveDialog(true);notify('Save a new copy to preserve this working scenario.');return;}
    if(activeSaved){
-     save(null,{intent:{kind:'current',id:activeSaved.id,revision:activeRevision},name:workingTitle,description:activeSaved.description||''});
+     save(null,{intent:diagramSaveIntent(),name:workingTitle,description:activeSaved.description||''});
    }else saveDialog();
  }
  async function save(e,direct){
@@ -350,13 +362,8 @@ function Shell(){
    if(!requireLogin(()=>save(null,direct)))return;
    operation.current=true;setSaving(true);let after;
    try{
-     // A title-only save also applies to older stored scenarios. Reuse their original configuration.
-     const metadataOnly=intent.kind==='metadata'||(intent.id&&titleChanged&&!configurationDirty);
-     const original=metadataOnly?await getSharedScenario(intent.id):null;
-     const savedConfiguration=original?.scenario??{
-       ...validScenario({...workspaceScenario,movements:managedMovements.map(entry=>entry.spec),movementsEdited:true,includeSuggested:false}),
-       alternativeTriggers:normalizeAlternativeTriggers(workspaceScenario.alternativeTriggers,workspaceScenario),
-     };
+     const savedConfiguration=intent.kind==='metadata'||intent.titleOnly
+       ?(await getSharedScenario(intent.id)).scenario:intent.configuration;
      const data={name:saveName,description:direct?.description??description,scenario:savedConfiguration};
      const returned=intent?.id
        ?await updateSharedScenario(intent.id,{...data,revision:sharedRevisionNumber(intent.revision)})
@@ -519,7 +526,7 @@ function Shell(){
    <form onSubmit={save} className="dialog-body">
      <label className="form-field">Scenario Name<input autoFocus required maxLength={90} value={name} onChange={e=>setName(e.target.value)} placeholder="Name this scenario"/></label>
      <label className="form-field scenario-description-field">Notes <span className="subcopy">Optional</span><textarea maxLength={600} rows={3} value={description} onChange={e=>setDescription(e.target.value)} placeholder="Add context for your team or your next session"/></label>
-     {saveIntent?.kind!=='metadata'&&<div className="form-field"><span>Primary Trigger</span><p className="subcopy">{triggerSummary(workspaceScenario)}</p>{alternatives.map((group,index)=><p key={conditionKey(group)} className="subcopy">Alternative {index+1} · {triggerSummary(group)}</p>)}</div>}
+     {saveIntent?.configuration&&<div className="form-field"><span>Primary Trigger</span><p className="subcopy">{triggerSummary(saveIntent.configuration)}</p>{saveIntent.configuration.alternativeTriggers.map((group,index)=><p key={conditionKey(group)} className="subcopy">Alternative {index+1} · {triggerSummary(group)}</p>)}</div>}
      <p className="subcopy">Saved online for everyone to view. Signed-in editors can update, rename, or delete this scenario.</p>
      <div className="form-actions">
        <ActionButton variant="ghost" type="button" onClick={()=>{pendingSwitch.current=null;setModal(null);}}>Cancel</ActionButton>

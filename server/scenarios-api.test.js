@@ -4,6 +4,8 @@ import {createHash,randomBytes} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 import {handleScenarioRequest} from './scenarios-api.js';
 import {createSqliteD1} from './sqlite-d1.js';
+import {MISSIONS} from '../src/domain/catalog.js';
+import {STATIONS} from '../src/domain/network.js';
 import {PLANS} from '../tests/fixtures/published-plans.js';
 
 const origin = 'https://l3-asp-hub.pages.dev';
@@ -46,6 +48,23 @@ test('independent clients see a persisted shared scenario and all edited movemen
   assert.equal(otherClient.data.nextCursor,null);
   assert.deepEqual((await send(db,'GET','/' + entry.id)).data.entry,entry);
   assert.equal(otherClient.headers.get('cache-control'),'no-store');
+});
+
+test('a saved scenario can hold every distinct mission and shuttle on both tracks', async t => {
+  const db = context(t);
+  const movements = MISSIONS.map(({id}) => ({kind:'mission', mission:id}));
+  for (const [index, from] of STATIONS.entries()) {
+    for (const to of STATIONS.slice(index + 1)) {
+      for (const track of [1, 2]) movements.push({kind:'shuttle', from, to, track});
+    }
+  }
+  const created = await send(db, 'POST', '', draft({scenario:{...scenario(), movements}}));
+  assert.equal(created.status, 201);
+  const reloaded = await send(db, 'GET', '/' + created.data.entry.id, undefined, {anonymous:true});
+  assert.equal(reloaded.status, 200);
+  assert.deepEqual(reloaded.data.entry.scenario.movements, movements);
+  const oversized = {...scenario(), movements:[...movements, movements[0]]};
+  assert.equal((await send(db, 'POST', '', draft({scenario:oversized}))).status, 400);
 });
 
 test('stranded markers persist for other viewers, can be individually removed, and never modify ASP references', async t => {
@@ -260,7 +279,6 @@ test('rejects unknown references, metadata, invalid types and oversized inputs b
     {...scenario(),sourcePlan:99}, {...scenario(),movements:[{kind:'mission',mission:987654}]},
     {...scenario(),movements:[{kind:'shuttle',from:'3A1',to:'3A1',track:1}]},
     {...scenario(),movements:[{kind:'shuttle',from:'3A1',to:'3B1',track:3}]},
-    {...scenario(),movements:Array(257).fill({kind:'mission',mission:1554})},
     {...scenario(),planTrackOverrides:{4:[{station:'3K1',track:1}]}},
     {...scenario(),planTrackOverrides:{8:[]}}, {...scenario(),movementsEdited:'true'},
     {...scenario(),plans:[]}, {...scenario(),extra:'unsupported'},

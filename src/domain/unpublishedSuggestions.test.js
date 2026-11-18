@@ -2,6 +2,9 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {evaluate} from './simulatorEngine.js';
 import {matchingUnpublishedScenarios, unpublishedSuggestion} from './unpublishedSuggestions.js';
+import {evaluateMovement} from './manualMovements.js';
+import {snapshotDiagramMovements} from './movementEditing.js';
+import {movementPreview} from '../map/movementPreview.js';
 
 const mission = id => ({kind:'mission', mission:id});
 const shuttle = (from,to,track) => ({kind:'shuttle', from, to, track});
@@ -84,6 +87,41 @@ test('condition-only rows and records saved with all movements removed do not re
   assert.deepEqual(legacy.services,[]);
   const emptied = {...scenario,movementsEdited:true,movements:[]};
   assert.deepEqual(unpublishedSuggestion(record('emptied',emptied),scenario,assessment).services,[]);
+});
+
+test('saving mixed suggested and selected movements restores their diagram order without the source scenario', () => {
+  const incident = {failedPoints:['P06']};
+  const track1 = shuttle('3A1','3B1',1);
+  const track2 = shuttle('3A1','3B1',2);
+  const source = record('suggestion', {...incident, movements:[mission(1554),track1,track2]});
+  const assessment = evaluate(incident);
+  const suggestion = unpublishedSuggestion(source,incident,assessment);
+  const reversedTrack1 = shuttle('3B1','3A1',1);
+  const blocked = mission(1533);
+  const selected = [blocked,mission(1616),reversedTrack1];
+  const entries = selected.map(spec => evaluateMovement(spec,incident,assessment));
+  assert.equal(entries[0].status,'blocked');
+  const before = movementPreview({...assessment,services:suggestion.services},entries,true);
+  const stored = snapshotDiagramMovements(selected,before.services);
+  assert.deepEqual(stored,[mission(1554),track2,mission(1616),reversedTrack1,blocked]);
+
+  const reopened = JSON.parse(JSON.stringify({...incident,movements:stored,movementsEdited:true,includeSuggested:false}));
+  const freshAssessment = evaluate(reopened);
+  assert.deepEqual(freshAssessment.services,[]);
+  const reopenedEntries = reopened.movements.map(spec => evaluateMovement(spec,reopened,freshAssessment));
+  const after = movementPreview(freshAssessment,reopenedEntries,reopened.includeSuggested,reopened.movementsEdited);
+  assert.deepEqual(after.services.map(route => route.id),before.services.map(route => route.id));
+  assert.equal(reopenedEntries.at(-1).status,'blocked');
+});
+
+test('a saved movement list excludes hover previews and keeps one shuttle per track and endpoint pair', () => {
+  const track1 = shuttle('3A1','3B1',1);
+  const reversedTrack1 = shuttle('3B1','3A1',1);
+  const track2 = shuttle('3A1','3B1',2);
+  const routes = [track1,track2,track1].map(spec => evaluateMovement(spec).service);
+  const glance = {...evaluateMovement(mission(1539)).service,glance:true};
+  assert.deepEqual(snapshotDiagramMovements([reversedTrack1],[glance,...routes]),[reversedTrack1,track2]);
+  assert.deepEqual(snapshotDiagramMovements([],[glance]),[]);
 });
 
 test('unpublished train choices are checked against live faults, keys and blocked platforms', () => {

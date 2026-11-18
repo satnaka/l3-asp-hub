@@ -6,6 +6,8 @@ import {MAX_STRANDED_TRAINS, MAX_TRAIN_ID_LENGTH, isStrandedTrain, normaliseStra
 const pointIds = new Set(POINTS.map(point => point.id));
 const stationIds = new Set(STATIONS);
 const missionIds = new Set(MISSIONS.map(mission => mission.id));
+// Each distinct pair of stations supports one reversible shuttle on each of the two tracks.
+const maxMovements = missionIds.size + stationIds.size * (stationIds.size - 1);
 const own = (value, key) => Object.prototype.hasOwnProperty.call(value, key);
 
 export class ApiError extends Error {
@@ -47,7 +49,7 @@ function legacyPlanId(value, label) {
 }
 function movements(value) {
   const entries = new Map();
-  for (const raw of array(value ?? [], 256, 'Movements')) {
+  for (const raw of array(value ?? [], maxMovements, 'Movements')) {
     const item = object(raw, 'Movement');
     if (item.kind === 'mission') {
       allowedKeys(item, ['kind', 'mission'], 'Mission');
