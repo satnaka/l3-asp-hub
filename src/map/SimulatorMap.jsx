@@ -1,9 +1,11 @@
 import React, { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { EASE_OUT } from '../components/beui/lib/ease';
-import { ChevronDown, Download, Expand, Focus, LoaderCircle, LockKeyhole, Minimize2, Minus, Pause, Pencil, Play, Plus, Redo2, Save, Undo2 } from 'lucide-react';
+import { Check, ChevronDown, Download, Expand, Focus, LoaderCircle, LockKeyhole, Minimize2, Minus, Pause, Pencil, Play, Plus, Redo2, RotateCcw, Save, Trash2, Undo2, X } from 'lucide-react';
 import { ActionButton, Tip } from '../components/ProUI';
 import { useNotifications } from '../components/NotificationIsland';
+import TriggerProtectionPicker from '../components/TriggerProtectionPicker.jsx';
+import { triggerSummary } from '../domain/scenarioTriggers.js';
 import { titleCase } from '../titleCase.js';
 import { HEIGHT, buildScene, colorsFor, routePose, strandedTrainPlacement, strandedTrainLocationInSegment } from './geometry.js';
 import { TrackDrawing, MovingTrains } from './TrackDrawing.jsx';
@@ -57,12 +59,20 @@ function Playback({scene,colors,playing,speed,slider,clock,resetKey}) {
 
 export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession=timerSession,result,onPointClick,onPoint,onStationClick,onAddStrandedTrain,onRemoveStrandedTrain,onMoveStrandedTrain,onUpdateStrandedTrainId,theme='light',view:outerView,onViewChange,scenarioName,
   canUndo=false,canRedo=false,onUndo,onRedo,
-  independentPreview,onReturn,suggestions,suggestionId,onSuggestionChange,missionGlance,areaPreview,onEditScenario,onSaveScenario,scenarioSaved=false,readOnly=false,viewMode=readOnly,showEditAction=true}) {
+  independentPreview,onReturn,suggestions,suggestionId,onSuggestionChange,missionGlance,areaPreview,onEditScenario,onSaveScenario,scenarioSaved=false,readOnly=false,viewMode=readOnly,showEditAction=true,
+  exploring=false,onResetExploration,triggerAuthoring}) {
   const reduceMotion=useReducedMotion();
-  const [localView,setView]=useState('compact'),view=outerView||localView;
+  const capturing=Boolean(triggerAuthoring?.active);
+  const [localView,setView]=useState('compact'),[triggerView,setTriggerView]=useState('full');
+  const view=capturing?triggerView:outerView||localView;
+  const trainReadOnly=readOnly||capturing;
+  const addTriggerButton=useRef(null),wasCapturing=useRef(false),savedViewport=useRef(null);
   const [playing,setPlaying]=useState(()=>!window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-  const [speed,setSpeed]=useState(1),[zoom,setZoom]=useState(1);
-  const [fixedScale,setFixedScale]=useState(null);
+  const [speed,setSpeed]=useState(1);
+  const [workspaceZoom,setWorkspaceZoom]=useState(1),[captureZoom,setCaptureZoom]=useState(1);
+  const [workspaceScale,setWorkspaceScale]=useState(null),[captureScale,setCaptureScale]=useState(1);
+  const zoom=capturing?captureZoom:workspaceZoom,setZoom=capturing?setCaptureZoom:setWorkspaceZoom;
+  const fixedScale=capturing?captureScale:workspaceScale,setFixedScale=capturing?setCaptureScale:setWorkspaceScale;
   const [{width:viewport,height:viewportHeight},setViewport]=useState({width:900,height:HEIGHT});
   const [expanded,setExpanded]=useState(false),[menu,setMenu]=useState(false),[exporting,setExporting]=useState(false);
   const [trainMenu,setTrainMenu]=useState(null),trainMenuTarget=useRef(null);
@@ -81,7 +91,7 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
     return buildScene(scenario,drawing,view,viewport,fitOverview,areaPreview);
   },[scenario,result,missionGlance,areaPreview,view,viewport,fitOverview]);
   const openTrainMenu=useCallback((event,item,marker=false)=>{
-    if(readOnly)return;
+    if(trainReadOnly)return;
     event.preventDefault();event.stopPropagation();pan.current=null;
     const target=event.currentTarget,svg=target.ownerSVGElement;
     trainMenuTarget.current=marker?target.closest('.l3-stranded-train')?.querySelector('.l3-stranded-train-control')||target:target;
@@ -93,10 +103,10 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
     setMenu(false);
     setTrainMenu({x:client.x,y:client.y,target,
       ...(marker?{marker:item}:{location:strandedTrainLocationInSegment(scene,item,local.x)})});
-  },[readOnly,scene]);
+  },[trainReadOnly,scene]);
   const openSegmentMenu=useCallback((event,segment)=>openTrainMenu(event,segment),[openTrainMenu]);
   const openMarkerMenu=useCallback((event,marker)=>openTrainMenu(event,marker,true),[openTrainMenu]);
-  const trainDrag=useStrandedTrainDrag({scene,scroll,readOnly,onMove:onMoveStrandedTrain});
+  const trainDrag=useStrandedTrainDrag({scene,scroll,readOnly:trainReadOnly,onMove:onMoveStrandedTrain});
   const c=useMemo(()=>colorsFor(theme,scene.routes),[theme,scene.routes]);
   const committedRoutes=scene.routes.filter(r=>!r.service.glance);
   const moving=committedRoutes.some(r=>r.path);
@@ -121,20 +131,25 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
       viewportSnapshot.current=null;setFixedScale(null);setZoom(1);el.scrollTo(0,0);
     }
     const next={scene,width,clientWidth:el.clientWidth,clientHeight:el.clientHeight,left:0,top:0};
-    const previous=viewportSnapshot.current;
+    const previous=wasCapturing.current&&!capturing?savedViewport.current:viewportSnapshot.current;
     if(!opened&&fixedScale!==null&&previous){
       const position=viewportPosition(viewportAnchor(previous),next);
       el.scrollTo(position);
     }else if(fixedScale===null)el.scrollTo(0,0);
     viewportSnapshot.current={...next,left:el.scrollLeft,top:el.scrollTop};
-  },[scene,width,fixedScale,zoom,workspaceSession,view,viewport,viewportHeight]);
+  },[scene,width,fixedScale,zoom,workspaceSession,view,viewport,viewportHeight,capturing]);
   const previousKey=useRef('');
   const signature=JSON.stringify([scenario,result.services.map(s=>[s.id,s.animation])]);
   useEffect(()=>{
     if(previousKey.current!==signature){active.current?.abort();setMenu(false);}
     previousKey.current=signature;
   },[signature]);
-  useEffect(()=>{closeTrainMenu();},[signature,view,zoom,expanded,readOnly,closeTrainMenu]);
+  useEffect(()=>{closeTrainMenu();},[signature,view,zoom,expanded,trainReadOnly,closeTrainMenu]);
+  useLayoutEffect(()=>{
+    if(capturing)scroll.current?.focus({preventScroll:true});
+    else if(wasCapturing.current)addTriggerButton.current?.focus({preventScroll:true});
+    wasCapturing.current=capturing;
+  },[capturing]);
   useLayoutEffect(()=>{
     const host=viewportHost.current;if(!host)return;
     let frame=0;
@@ -158,7 +173,17 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
     return ()=>{document.removeEventListener('pointerdown',click);document.removeEventListener('keydown',key);};
   },[menu,expanded]);
   useEffect(()=>{if(!expanded)return;const before=document.body.style.overflow;document.body.style.overflow='hidden';return()=>{document.body.style.overflow=before;};},[expanded]);
-  function changeView(v){if(v===view)return;setView(v);onViewChange?.(v);}
+  function changeView(v){
+    if(v===view)return;
+    if(capturing)setTriggerView(v);
+    else {setView(v);onViewChange?.(v);}
+  }
+  function startTrigger(){
+    // The full schematic needs its native scale for touchable point and platform targets.
+    savedViewport.current=viewportSnapshot.current&&{...viewportSnapshot.current};
+    setCaptureScale(1);setCaptureZoom(1);
+    setMenu(false);setTriggerView('full');triggerAuthoring.onStart();
+  }
   async function download(v) {
     active.current?.abort();setMenu(false);
     const ctrl=new AbortController();active.current=ctrl;
@@ -202,8 +227,16 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
     </div>
     <div className="l3-stage-surround">
       <AspTimer key={scenarioKey + ':' + timerSession} scenarioKey={scenarioKey}/>
-      <div className="l3-stage">
+      <div className="l3-stage" data-capturing={capturing||undefined} onKeyDown={event=>{
+        if(capturing&&event.key==='Escape'&&!event.target.closest('select')){
+          event.preventDefault();event.stopPropagation();triggerAuthoring.onCancel();
+        }
+      }}>
         <div className="l3-stage-heading">
+          {capturing?<div className="l3-trigger-heading">
+            <h2>Alternative Trigger</h2>
+            <p className="l3-trigger-selection" role="status">{triggerAuthoring.summary}</p>
+          </div>:<>
           <h2>{heading}</h2>
           {suggestions?.length>1?<label className="l3-suggestion-picker">
             <span>Suggested ASP</span>
@@ -221,7 +254,7 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
             <div>{loopsWithTurnbacks.map(({service:s})=><p key={s.id} className="l3-turnbacks">
               {loopsWithTurnbacks.length>1&&'DID '+s.mission+' · '}{s.from} {s.westPoints.includes('P09')?'pocket':'turnback'} {s.westPoints.join(' → ')} · {s.to} turnback {s.eastPoints.join(' → ')}{s.trainMovementNote?' · Train Movement':''}
             </p>)}</div>
-          </details>}
+          </details>}</>}
         </div>
         <div className="l3-viewport" ref={viewportHost}>
         <div className="l3-scroll" ref={scroll} aria-label="Scrollable Track Map" tabIndex="0" onScroll={rememberViewport}
@@ -237,9 +270,9 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
           onPointerUp={()=>{pan.current=null;}} onPointerCancel={()=>{pan.current=null;}}>
           <div className="l3-artboard" style={{width}}>
             <Base scene={scene} colors={c} studio onPointClick={readOnly?undefined:onPointClick||onPoint} onStationClick={readOnly?undefined:onStationClick}
-              onInterstationContextMenu={readOnly?undefined:openSegmentMenu} onStrandedTrainContextMenu={readOnly?undefined:openMarkerMenu}
-              onUpdateStrandedTrainId={readOnly?undefined:onUpdateStrandedTrainId}
-              strandedTrainInteraction={readOnly?undefined:trainDrag}/>
+              onInterstationContextMenu={trainReadOnly||!onAddStrandedTrain?undefined:openSegmentMenu} onStrandedTrainContextMenu={trainReadOnly||!onRemoveStrandedTrain?undefined:openMarkerMenu}
+              onUpdateStrandedTrainId={trainReadOnly?undefined:onUpdateStrandedTrainId}
+              strandedTrainInteraction={trainReadOnly||!onMoveStrandedTrain?undefined:trainDrag}/>
             <Playback scene={scene} colors={c} playing={playing&&moving} speed={speed} slider={slider} clock={clock} resetKey={signature}/>
           </div>
         </div>
@@ -256,14 +289,28 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
             <IconButton label="Zoom In" disabled={zoom>=2.5} onClick={()=>clampZoom(zoom+.25)}><Plus size={13}/></IconButton>
             <IconButton label="Fit Diagram" onClick={fitDiagram}><Focus size={14}/></IconButton>
           </div>
-          {(onUndo||onRedo)&&<div className="l3-history" role="group" aria-label="Scenario History">
+          {!capturing&&(onUndo||onRedo)&&<div className="l3-history" role="group" aria-label="Scenario History">
             <IconButton label="Undo" disabled={!canUndo} onClick={onUndo}><Undo2 size={14}/></IconButton>
             <IconButton label="Redo" disabled={!canRedo} onClick={onRedo}><Redo2 size={14}/></IconButton>
           </div>}
-          {showEditAction&&<div className="l3-scenario-actions" role="group" aria-label="Diagram Scenario Actions">
-            <span className="l3-scenario-mode" role="status">{viewMode&&<LockKeyhole size={11} aria-hidden/>}{viewMode?'View Mode':'Edit Mode'}</span>
-            {!viewMode&&<IconButton label="Edit Scenario" aria-pressed={!readOnly} onClick={()=>{setExpanded(false);onEditScenario?.();}}><Pencil size={15} aria-hidden/></IconButton>}
-            {!viewMode&&<IconButton label="Save Scenario" disabled={readOnly||scenarioSaved} onClick={()=>{setExpanded(false);onSaveScenario?.();}}><Save size={15} aria-hidden/></IconButton>}
+          {capturing?<div className="l3-trigger-actions" role="group" aria-label="Alternative Trigger">
+            {triggerAuthoring.alternatives?.length>0&&<select aria-label="Trigger to Edit" value={triggerAuthoring.editingIndex??''}
+              onChange={event=>triggerAuthoring.onSelect(event.target.value===''?null:Number(event.target.value))}>
+              <option value="">New alternative</option>
+              {triggerAuthoring.alternatives.map((group,index)=><option key={index} value={index}>Alternative {index+1} · {triggerSummary(group)}</option>)}
+            </select>}
+            <TriggerProtectionPicker scenario={scenario} onToggle={triggerAuthoring.onToggleArea}/>
+            {triggerAuthoring.editingIndex!=null&&<IconButton label="Remove Trigger" onClick={()=>triggerAuthoring.onRemove(triggerAuthoring.editingIndex)}><Trash2 size={14} aria-hidden/></IconButton>}
+            <IconButton label="Cancel Trigger" onClick={triggerAuthoring.onCancel}><X size={15} aria-hidden/></IconButton>
+            <ActionButton size="sm" className="l3-trigger-apply" disabled={!triggerAuthoring.canApply} onClick={triggerAuthoring.onApply}>
+              <Check size={14} aria-hidden/>{triggerAuthoring.editingIndex==null?'Add Trigger':'Update Trigger'}
+            </ActionButton>
+          </div>:(showEditAction||exploring)&&<div className="l3-scenario-actions" role="group" aria-label="Diagram Scenario Actions">
+            <span className="l3-scenario-mode" role="status">{viewMode&&!exploring&&<LockKeyhole size={11} aria-hidden/>}{exploring?'Exploring':viewMode?'View Mode':'Edit Mode'}</span>
+            {exploring&&<IconButton label="Return to Saved Scenario" onClick={onResetExploration}><RotateCcw size={15} aria-hidden/></IconButton>}
+            {showEditAction&&viewMode&&<IconButton label="Edit Scenario" onClick={()=>{setExpanded(false);onEditScenario?.();}}><Pencil size={15} aria-hidden/></IconButton>}
+            {showEditAction&&!viewMode&&triggerAuthoring?.canStart&&<ActionButton size="sm" variant="ghost" ref={addTriggerButton} className="l3-trigger-start" aria-label="Add Alternative Trigger" title="Add Alternative Trigger" onClick={startTrigger}><Plus size={13} aria-hidden/>Trigger</ActionButton>}
+            {showEditAction&&!viewMode&&<IconButton label="Save Scenario" disabled={readOnly||scenarioSaved} onClick={()=>{setExpanded(false);onSaveScenario?.();}}><Save size={15} aria-hidden/></IconButton>}
           </div>}
       <div className="l3-export-wrap" ref={dropdown}>
         <ActionButton ref={trigger} size="sm" variant="outline" className="l3-download" aria-expanded={menu} aria-controls={id+'-export'} aria-label="Download GIF" title={hasAnimation?'Download the complete animation':'This scenario has no train movement or animated alerts'} disabled={exporting||!hasAnimation} onClick={()=>setMenu(!menu)}>

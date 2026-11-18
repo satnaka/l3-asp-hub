@@ -180,7 +180,7 @@ export function StudioPanels({ library, inspector, children, mobilePane, onNew, 
   }
 
   function openMovement(key, event) {
-    if (inspector.props.readOnly) return;
+    if (inspector.props.readOnly || inspector.props.capturingTrigger) return;
     movementTrigger.current = event.currentTarget;
     setRequestedMovement({ key });
   }
@@ -249,9 +249,11 @@ export function StudioPanels({ library, inspector, children, mobilePane, onNew, 
             {count > 0 && <span className="studio-rail-count" aria-hidden="true">{count}</span>}
           </ActionButton>;
         })}
-        <span className="studio-rail-divider" />
-        <ActionButton variant="ghost" size="icon" className="studio-pane-icon" data-tone="violet" aria-label="Add Shuttle Train" aria-haspopup="dialog" disabled={inspector.props.readOnly} onClick={event => openMovement('shuttle', event)}><ArrowLeftRight size={17} aria-hidden/></ActionButton>
-        <ActionButton variant="ghost" size="icon" className="studio-pane-icon" aria-label="Mission ID" aria-haspopup="dialog" disabled={inspector.props.readOnly} onClick={event => openMovement('mission', event)}><Route size={17} aria-hidden/></ActionButton>
+        {!inspector.props.capturingTrigger && <>
+          <span className="studio-rail-divider" />
+          <ActionButton variant="ghost" size="icon" className="studio-pane-icon" data-tone="violet" aria-label="Add Shuttle Train" aria-haspopup="dialog" disabled={inspector.props.readOnly} onClick={event => openMovement('shuttle', event)}><ArrowLeftRight size={17} aria-hidden/></ActionButton>
+          <ActionButton variant="ghost" size="icon" className="studio-pane-icon" aria-label="Mission ID" aria-haspopup="dialog" disabled={inspector.props.readOnly} onClick={event => openMovement('mission', event)}><Route size={17} aria-hidden/></ActionButton>
+        </>}
       </nav>
       <ActionButton variant="ghost" size="icon" className="studio-pane-collapse" aria-label="Collapse Tune the Scenario" aria-expanded={true} aria-controls={id + '-right'} onClick={() => toggle('right')}><ChevronRight size={15} aria-hidden/></ActionButton>
       {separator('right')}

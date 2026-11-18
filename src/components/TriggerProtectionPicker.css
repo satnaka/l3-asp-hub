@@ -1,0 +1,11 @@
+.trigger-protection-picker {
+  flex: none;
+  width: 5rem;
+  min-height: 28px;
+  padding-inline: 6px;
+  border: 1px solid var(--map-border);
+  border-radius: 7px;
+  background-color: var(--map-paper);
+  color: var(--map-ink);
+  font-size: 12px;
+}

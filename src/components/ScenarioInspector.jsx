@@ -89,14 +89,15 @@ function useChoiceCapacity(space, tabKey, count) {
 }
 
 export function ScenarioInspector({ scenario, update, resultTitle, onShowCanvas, onPreviewPoint, onPreviewArea,
-  movements = [], onAddMovement, onAddMovements, onRemoveMovement, onUpdateMovement, includeSuggested, onIncludeSuggestedChange,
-  missionGlance, onPreviewMission, readOnly = false, requestedTab, requestedMovement, movementTrigger, onMovementRequestHandled, panelCollapsed = false }) {
+  movements = [], onAddMovements, onRemoveMovement, onUpdateMovement, includeSuggested, onIncludeSuggestedChange,
+  missionGlance, onPreviewMission, readOnly = false, capturingTrigger = false, requestedTab, requestedMovement, movementTrigger, onMovementRequestHandled, panelCollapsed = false }) {
   const [missionOpen,setMissionOpen]=useState(false);
   const reduceMotion = useReducedMotion();
   const fade = { duration: reduceMotion ? 0 : 0.16, ease: EASE_OUT };
   const [missionReplacement,setMissionReplacement]=useState(null);
-  if(readOnly&&missionOpen){setMissionOpen(false);setMissionReplacement(null);}
-  const showMissions=missionOpen&&!readOnly;
+  const canModifyMovements = !readOnly && !capturingTrigger;
+  if(!canModifyMovements&&missionOpen){setMissionOpen(false);setMissionReplacement(null);}
+  const showMissions=missionOpen&&canModifyMovements;
   const inspector=useRef(null);
   const [tabKey, setTabKey] = useState('failedPoints');
   const [filter, setFilter] = useState('All');
@@ -117,7 +118,7 @@ export function ScenarioInspector({ scenario, update, resultTitle, onShowCanvas,
     if (!requestedMovement) return;
     setMissionReplacement(null);
     onPreviewMission?.(null);
-    setMissionOpen(requestedMovement.key === 'mission' && !readOnly);
+    setMissionOpen(requestedMovement.key === 'mission' && canModifyMovements);
   }, [requestedMovement]);
   useEffect(() => {
     setMissionOpen(false);
@@ -125,7 +126,7 @@ export function ScenarioInspector({ scenario, update, resultTitle, onShowCanvas,
     onPreviewMission?.(null);
     onPreviewPoint?.(null);
     onPreviewArea?.(null);
-  }, [panelCollapsed]);
+  }, [panelCollapsed, capturingTrigger]);
   const tab = tabs.find(item => item.key === tabKey);
   const editableTrackBlocks = getEditableTrackBlocks(scenario);
   const selectedFor = key => key === 'blockedTracks' ? editableTrackBlocks : scenario[key];
@@ -189,15 +190,15 @@ export function ScenarioInspector({ scenario, update, resultTitle, onShowCanvas,
 
   const missionBrowser = showMissions && <MissionBrowser titleId={baseId+'-mission-title'} movements={movements} replacing={missionReplacement}
     floating={panelCollapsed} onPreview={onPreviewMission} glance={missionGlance} onClose={closeMissions} onShowCanvas={onShowCanvas}
-    onAdd={specs=>{if(readOnly)return;if(missionReplacement)onUpdateMovement(missionReplacement.key,specs[0]);else onAddMovements(specs);closeMissions();if(window.matchMedia('(max-width:1023px)').matches)onShowCanvas();}}/>;
+    onAdd={specs=>{if(!canModifyMovements)return;if(missionReplacement)onUpdateMovement(missionReplacement.key,specs[0]);else onAddMovements(specs);closeMissions();if(window.matchMedia('(max-width:1023px)').matches)onShowCanvas();}}/>;
 
   return (
     <aside ref={inspector} className="scenario-inspector stage-panel" aria-labelledby={baseId + (showMissions?'-mission-title':'-title')}>
       <div className="si-configuration" hidden={showMissions}>
       <header className="si-head">
         <div className="si-header-line">
-          <h2 id={baseId + '-title'}>Tune the Scenario</h2>
-          <p>{readOnly?'View Mode · Open Unpublished Scenarios to Edit.':'Choose the conditions that shape the service.'}</p>
+          <h2 id={baseId + '-title'}>{capturingTrigger ? 'Alternative Trigger' : 'Tune the Scenario'}</h2>
+          <p>{capturingTrigger ? 'Choose the conditions for this trigger.' : readOnly ? 'View Mode · Open Unpublished Scenarios to Edit.' : 'Choose the conditions that shape the service.'}</p>
         </div>
         <div className="si-tabs" role="tablist" aria-label="Scenario Condition">
           {tabs.map((group, index) => (
@@ -218,7 +219,7 @@ export function ScenarioInspector({ scenario, update, resultTitle, onShowCanvas,
       <motion.div key={tabKey} id={baseId + '-panel'} role="tabpanel" aria-labelledby={baseId + '-tab-' + tabKey}
         className="si-scroll" initial={reduceMotion ? false : { opacity: 0.6 }} animate={{ opacity: 1 }} transition={fade}>
         <div className="si-intro">
-          <div className="si-intro-line"><h3>{tab.heading}</h3><span className="si-count" aria-live="polite">{selected.length} active</span></div>
+          <div className="si-intro-line"><h3>{tab.heading}</h3><span className="si-count" aria-live="polite">{selected.length} {capturingTrigger ? 'selected' : 'active'}</span></div>
           <p>{tab.description}</p>
         </div>
         <div className="si-filters" role="group" aria-label="Filter by Section">
@@ -270,14 +271,14 @@ export function ScenarioInspector({ scenario, update, resultTitle, onShowCanvas,
           </nav>}
         </div>
       </motion.div>
-      <MovementControls movements={movements} onAddMovements={onAddMovements} onRemoveMovement={onRemoveMovement} onUpdateMovement={onUpdateMovement}
+      {!capturingTrigger && <MovementControls movements={movements} onAddMovements={onAddMovements} onRemoveMovement={onRemoveMovement} onUpdateMovement={onUpdateMovement}
         requestedMovement={requestedMovement} onMovementRequestHandled={onMovementRequestHandled} movementTrigger={movementTrigger}
         panelCollapsed={panelCollapsed} requestedTab={requestedTab} missionOpen={missionOpen}
         readOnly={readOnly} onBrowseMissions={item=>{if(!readOnly){setMissionReplacement(item || null);setMissionOpen(true);}}}
-        includeSuggested={includeSuggested} onIncludeSuggestedChange={onIncludeSuggestedChange} onShowCanvas={onShowCanvas}/>
+        includeSuggested={includeSuggested} onIncludeSuggestedChange={onIncludeSuggestedChange} onShowCanvas={onShowCanvas}/>}
       <div className="si-mobile-result">
-        <span aria-live="polite">{titleCase(resultTitle)}</span>
-        <ActionButton size="sm" onClick={onShowCanvas}>View Result on Canvas</ActionButton>
+        {!capturingTrigger && <span aria-live="polite">{titleCase(resultTitle)}</span>}
+        <ActionButton size="sm" onClick={onShowCanvas}>{capturingTrigger ? 'Return to Diagram' : 'View Result on Canvas'}</ActionButton>
       </div>
       </div>
       {panelCollapsed ? <MovementPanel open={showMissions} variant="mission" triggerRef={movementTrigger} onClose={closeMissions} titleId={baseId+'-mission-title'}>

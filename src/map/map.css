@@ -86,6 +86,17 @@
 .l3-scenario-mode {display:inline-flex;align-items:center;justify-content:center;gap:4px;min-width:69px;padding-inline:6px;color:var(--map-muted);font-size:10px;white-space:nowrap}
 .l3-map .l3-scenario-actions button {display:inline-grid;place-items:center;width:30px;height:28px;min-height:0;padding:0;border:0;border-radius:999px;background:transparent;color:var(--primary);box-shadow:none}
 .l3-map .l3-scenario-actions button:not(:disabled):hover {background:color-mix(in srgb,var(--primary) 14%,var(--map-paper))}
+.l3-map .l3-toolbar .l3-scenario-actions .l3-trigger-start {display:inline-flex;width:auto;gap:2px;padding-inline:5px;font-size:11px}
+.l3-stage[data-capturing] .l3-toolbar > :is(.l3-playback,.l3-export-wrap) {display:none}
+.l3-stage[data-capturing] .l3-toolbar > .l3-zoom {border-left:0}
+.l3-trigger-heading {min-width:0;max-width:100%}
+.l3-stage-heading .l3-trigger-selection {max-height:3.6em;overflow:auto;margin:4px auto;color:var(--primary);font-size:11px;font-weight:550;line-height:1.2}
+.l3-trigger-actions {display:flex;align-items:center;justify-content:center;flex-wrap:wrap;min-width:0;max-width:100%;gap:4px;padding-inline:6px 0;border-left:1px solid var(--map-border)}
+.l3-trigger-actions select {max-width:min(150px,45cqw);min-width:0;height:28px;padding-inline:6px;border:1px solid var(--map-border);border-radius:6px;background:var(--map-paper);color:var(--map-ink);font:inherit;font-size:11px}
+.l3-trigger-actions select:focus-visible {outline:2px solid var(--primary);outline-offset:2px}
+.l3-map .l3-trigger-actions button {height:28px;min-height:28px;border-radius:7px}
+.l3-map .l3-trigger-actions button[aria-label] {width:28px;padding:0;color:var(--map-muted)}
+.l3-map .l3-trigger-actions .l3-trigger-apply {gap:4px;padding-inline:8px;background:var(--primary);color:var(--primary-foreground);font-size:11px}
 .l3-playback,.l3-zoom {gap:3px;padding:2px 5px 2px 2px;border:1px solid var(--map-border);border-radius:999px;background:var(--map-paper);color:var(--map-ink)}
 .l3-map button.l3-play {display:inline-flex;align-items:center;justify-content:center;width:28px;height:28px;min-height:28px;border:0;border-radius:7px;padding:0;background:var(--map-ink);color:var(--map-paper);box-shadow:none}
 .l3-map .l3-zoom button {width:23px;height:25px;color:var(--map-muted)}
