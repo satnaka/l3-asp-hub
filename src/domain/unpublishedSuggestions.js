@@ -11,10 +11,22 @@ function conditionKey(scenario) {
   return JSON.stringify(groups.map(group => [...new Set(group)].sort()));
 }
 
+// These are alternative ways to suggest the same saved scenario. Use its
+// permanent ID so renaming it works and similarly named copies stay independent.
+const test13AId = 'a99a5194-077f-46e9-9dd5-e74e10f3402f';
+const test13ATriggers = new Set([
+  conditionKey({failedPoints:['P15']}),
+  conditionKey({blockedTracks:[{station:'3F1', track:1}]}),
+]);
+
 export function matchingUnpublishedScenarios(scenario, records) {
   const key = conditionKey(scenario);
   if (key === null) return [];
-  return records.filter(record => conditionKey(record.scenario) === key)
+  return records.filter(record => {
+    const savedKey = conditionKey(record.scenario);
+    return savedKey === key || (record.id === test13AId &&
+      test13ATriggers.has(savedKey) && test13ATriggers.has(key));
+  })
     .sort((left, right) => (right.updatedAt ?? right.createdAt ?? 0) - (left.updatedAt ?? left.createdAt ?? 0)
       || left.id.localeCompare(right.id));
 }
