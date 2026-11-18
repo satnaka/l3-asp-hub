@@ -52,6 +52,14 @@ export function normalizeAlternativeTriggers(raw, primary) {
   return groups;
 }
 
+// Compare the accepted save with the editing baseline so undo, cancel, and failed
+// saves cannot leave a stale trigger selected. Added groups keep their insertion order.
+export function newAlternativeAfterSave(baseline, saved) {
+  const existing = new Set(normalizeAlternativeTriggers(baseline.alternativeTriggers).map(conditionKey));
+  return normalizeAlternativeTriggers(saved.alternativeTriggers, saved)
+    .findLast(group => !existing.has(conditionKey(group)));
+}
+
 export function triggerSummary(scenario) {
   const group = isRecord(scenario) ? conditions(scenario) : null;
   if (!group) return 'No conditions';

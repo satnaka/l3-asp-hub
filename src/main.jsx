@@ -4,7 +4,7 @@ import {MotionConfig} from 'motion/react';
 import {EASE_OUT} from './components/beui/lib/ease';
 import {Activity,ArrowLeft,FilePenLine,BookOpen,CircleDot,Layers3,MonitorPlay,Route,Save,ShieldCheck,SlidersHorizontal,Trash2} from 'lucide-react';
 import {ActionButton,TipProvider} from './components/ProUI';
-import {conditionKey,normalizeAlternativeTriggers,normalizeTriggerGroup,triggerSummary} from './domain/scenarioTriggers.js';
+import {conditionKey,newAlternativeAfterSave,normalizeAlternativeTriggers,normalizeTriggerGroup,triggerSummary} from './domain/scenarioTriggers.js';
 import {StudioHeader} from './components/StudioHeader';
 import {LoginPanel,AccountPanel} from './components/AccountAccess';
 import LiveCursorOverlay from './components/LiveCursorOverlay';
@@ -152,7 +152,8 @@ function Shell(){
  const exploring=viewMode&&exploration!==null;
  const capturing=Boolean(capture&&auth.user&&!viewMode);
  const scenario=capturing?capture.scenario:exploring?exploration.scenario:workspaceScenario;
- const useSavedMovements=capturing||(Boolean(activeSavedId)&&!exploring);
+ const viewingSavedAlternative=exploring&&exploration.savedAlternative===true;
+ const useSavedMovements=capturing||(Boolean(activeSavedId)&&(!exploring||viewingSavedAlternative));
  const [activeRevision,setActiveRevision]=useState(()=>initialEditing()?.revision??scenarioRecordRevision(saved.find(item=>item.id===activeSavedId)));
  const [draftBaseline,setDraftBaseline]=useState(()=>scenarioSnapshot(validScenario(initialEditing()?.baseline??workspaceScenario)));
  const [deleteTarget,setDeleteTarget]=useState(null);
@@ -182,7 +183,8 @@ function Shell(){
  const activeSaved=saved.find(item=>item.id===activeSavedId);
  const result=useMemo(()=>{
    if(useSavedMovements)return {...baseAssessment,title:capturing?'Alternative Trigger':activeSaved?.name||'Unpublished Scenario',
-     summary:'Saved train movements for this scenario.',services:[],movementContext:'Unpublished Scenario'};
+     summary:'Saved train movements for this scenario.',services:[],
+     movementContext:viewingSavedAlternative?'Alternative Trigger · '+triggerSummary(scenario):'Unpublished Scenario'};
    if(!hasIncident)return baseAssessment;
    if(!suggestion){
      const title=library.error?'Unpublished Scenarios Unavailable':library.loading?'Loading Unpublished Scenarios…':'No Matching Unpublished Scenario';
@@ -191,7 +193,7 @@ function Shell(){
    const {services,blocked}=unpublishedSuggestion(suggestion,scenario,baseAssessment);
    return {...baseAssessment,title:suggestion.name,status:services.length?'candidate':baseAssessment.status,
      summary:'Suggested ASP from Unpublished Scenarios.',movementContext:'Suggested ASP',services,blocked};
- },[useSavedMovements,capturing,activeSaved?.name,baseAssessment,hasIncident,suggestion,scenario,library.error,library.loading]);
+ },[useSavedMovements,viewingSavedAlternative,capturing,activeSaved?.name,baseAssessment,hasIncident,suggestion,scenario,library.error,library.loading]);
  const clearScenarioPreview=()=>{clearPresetLink();setPreview(null);setGlanceMission(null);setAreaPreview(null);};
  const applyScenario=(v,mode='edit')=>{clearScenarioPreview();scenarioHistory[mode](v);};
  function resetExploration(){clearScenarioPreview();setPreferredSuggestion(null);setExploration(null);}
@@ -341,7 +343,9 @@ function Shell(){
        :await createSharedScenario({...data,id:intent?.createId??crypto.randomUUID()});
      const entry=library.accept(returned);
      if(intent?.kind!=='metadata'){
-       setExploration(null);setCapture(null);applyScenario(entry.scenario,'replace');setActiveSavedId(entry.id);setDraftBaseline(scenarioSnapshot(entry.scenario));
+       const alternative=newAlternativeAfterSave(JSON.parse(draftBaseline),entry.scenario);
+       setExploration(alternative?{savedAlternative:true,selectingConditions:false,scenario:{...entry.scenario,...alternative}}:null);
+       setCapture(null);applyScenario(entry.scenario,'replace');setActiveSavedId(entry.id);setDraftBaseline(scenarioSnapshot(entry.scenario));
        setActiveRevision(scenarioRecordRevision(entry));setEditMode(false);setDrawer(null);
      }else if(entry.id===activeSavedId&&activeRevision===intent.revision)setActiveRevision(scenarioRecordRevision(entry));
      setModal(null);notify(intent?.id?'Scenario updated':'Saved to Unpublished Scenarios');

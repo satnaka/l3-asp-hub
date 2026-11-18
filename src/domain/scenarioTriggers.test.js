@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {conditionKey, normalizeAlternativeTriggers, normalizeTriggerGroup, triggerSummary} from './scenarioTriggers.js';
+import {conditionKey, newAlternativeAfterSave, normalizeAlternativeTriggers, normalizeTriggerGroup, triggerSummary} from './scenarioTriggers.js';
 import {scenarioSnapshot} from './scenarioLibrary.js';
 
 test('trigger groups are sets of conditions; duplicates and a redundant primary collapse on save', () => {
@@ -39,4 +39,19 @@ test('editor snapshots preserve alternatives through a temporary primary match a
   assert.equal(scenarioSnapshot(primary),scenarioSnapshot({...primary,alternativeTriggers:[]}));
   const duringEdit = JSON.parse(scenarioSnapshot({...alternate,alternativeTriggers:[alternate]}));
   assert.deepEqual(duringEdit.alternativeTriggers,[normalizeTriggerGroup(alternate)]);
+});
+
+test('a successful save opens the last new alternative and keeps the stored primary available', () => {
+  const primary = {failedPoints:['P15'], movements:[{kind:'mission',mission:1616}]};
+  const old = {ra:[2,1]};
+  const platform = {blockedTracks:[{station:'3F1',track:1}]};
+  const baseline = {...primary,alternativeTriggers:[old]};
+  const saved = {...primary,alternativeTriggers:[{ra:[1,2]}, {tp:[6]}, platform]};
+  const alternative = newAlternativeAfterSave(baseline,saved);
+  assert.deepEqual(alternative,normalizeTriggerGroup(platform));
+  assert.deepEqual({...saved,...alternative}.failedPoints,[]);
+  assert.deepEqual(saved.failedPoints,['P15']);
+  assert.equal(newAlternativeAfterSave(saved,saved),undefined);
+  assert.equal(newAlternativeAfterSave(baseline,{...primary,alternativeTriggers:[old,{failedPoints:['P15']}]}),undefined);
+  assert.deepEqual(newAlternativeAfterSave({},saved),alternative);
 });
