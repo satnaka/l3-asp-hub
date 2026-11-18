@@ -17,7 +17,8 @@ const index=MISSIONS.map(record=>{
 });
 
 export function searchMissions(query,scope='start',{from='',to=''}={}) {
-  const words=normalize(query).split(/\s+/).filter(word=>word&&!['FROM','TO'].includes(word));
+  const idText=String(query??'').trim().match(/^(?:(?:MISSION\s+ID|DID|ID)\s*)?(\d+)$/i)?.[1];
+  const words=normalize(idText??query).split(/\s+/).filter(word=>word&&!['FROM','TO'].includes(word));
   const station=/^3[A-Z]\d?$/.test(words[0]??'')?words[0]:null;
   const startsAt=entry=>Boolean(station&&entry.origin?.startsWith(station));
   const matches=index.filter(entry=>(!from||entry.origin===from)&&(!to||entry.destination===to)&&
@@ -25,5 +26,7 @@ export function searchMissions(query,scope='start',{from='',to=''}={}) {
     words.every(word=>entry.text.includes(word)));
   // Even a broader search keeps the requested departure station at the top.
   if(station)matches.sort((a,b)=>Number(startsAt(b))-Number(startsAt(a)));
-  return {station,matches:matches.map(entry=>entry.record)};
+  const records=matches.map(entry=>entry.record);
+  const exactId=idText===undefined?null:records.find(record=>String(record.id)===idText)?.id??null;
+  return {station,matches:records,exactId};
 }

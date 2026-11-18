@@ -47,3 +47,14 @@ test('From and To filters match the directional endpoints, including corrected m
   assert.ok(!ids('3D1','3E2').includes(1546));
   assert.deepEqual(searchMissions('','start',{from:'',to:''}).matches,MISSIONS);
 });
+
+test('Enter resolves a complete visible Mission ID, including a pasted label',()=>{
+  for(const query of ['1533',' DID1533 ','did 1533','Mission ID 1533','ID 1533']){
+    assert.equal(searchMissions(query).exactId,1533);
+  }
+  for(const query of ['','153','3F1','9999','01533','3A1 to 3B2']){
+    assert.equal(searchMissions(query).exactId,null);
+  }
+  assert.equal(searchMissions('1533','start',{from:'3F1'}).exactId,null);
+  assert.equal(searchMissions('1533','start',{from:'3A1',to:'3B2'}).exactId,1533);
+});

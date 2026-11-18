@@ -21,7 +21,9 @@ export function MissionBrowser({titleId,movements,onAdd,onClose,onPreview,glance
   const results=useRef(null);
   const added=new Set(movements.filter(item=>item.spec.kind==='mission'&&item.key!==replacing?.key).map(item=>item.spec.mission));
   const pending=selected.filter(id=>!added.has(id));
-  const {matches,station}=useMemo(()=>searchMissions(query,scope,{from,to}),[query,scope,from,to]);
+  const {matches,station,exactId}=useMemo(()=>searchMissions(query,scope,{from,to}),[query,scope,from,to]);
+  const canApplyTypedId=exactId!==null&&!added.has(exactId);
+  const submitIds=pending.length?pending:canApplyTypedId?[exactId]:[];
   useLayoutEffect(()=>{if(results.current)results.current.scrollTop=0;},[query,scope,from,to]);
   useEffect(()=>{search.current?.focus();return()=>onPreview(null);},[onPreview]);
   useEffect(()=>{onPreview(query.trim()||from||to?matches[0]?.id??null:null);},[query,from,to,matches,onPreview]);
@@ -29,14 +31,25 @@ export function MissionBrowser({titleId,movements,onAdd,onClose,onPreview,glance
   const clarification=missionClarifications[record?.id];
   function toggle(id,checked){setSelected(previous=>checked?replacing?[id]:[...new Set([...previous,id])]:previous.filter(value=>value!==id));onPreview(id);}
 
+  function apply(ids){if(ids.length)onAdd(ids.map(mission=>({kind:'mission',mission})));}
+  function enterMission(event){
+    if(event.key!=='Enter'||event.nativeEvent.isComposing||event.keyCode===229)return;
+    // A station or partial search may preview a route, but only a complete ID
+    // can add a mission without an explicit selection.
+    event.preventDefault();
+    if(event.repeat)return;
+    if(canApplyTypedId)apply(replacing?[exactId]:[...new Set([...pending,exactId])]);
+    else if(exactId===null&&(!query.trim()||matches.some(item=>pending.includes(item.id))))apply(pending);
+  }
+
   return <form className="si-mission-browser" aria-label="Mission ID Browser" onKeyDown={event=>{
     if(event.key==='Escape'){event.preventDefault();onClose();}
-  }} onSubmit={event=>{event.preventDefault();if(pending.length)onAdd(pending.map(mission=>({kind:'mission',mission})));}}>
+  }} onSubmit={event=>{event.preventDefault();apply(submitIds);}}>
       <header className="si-head si-mission-head" data-movement-drag-handle={floating || undefined} tabIndex={floating ? 0 : undefined}
         role={floating ? 'group' : undefined} aria-label={floating ? 'Move Mission ID Popup' : undefined}
         aria-description={floating ? 'Drag to move, or use the arrow keys.' : undefined}>
       <ActionButton variant="ghost" size="icon" aria-label="Close Mission Browser" onClick={onClose}>{floating?<X size={16}/>:<ArrowLeft size={16}/>}</ActionButton>
-      <div><h2 id={titleId}>{replacing?'Replace Mission ID':'Mission ID'}</h2><p>{replacing?'Choose one mission to replace '+replacing.title+'.':'Select multiple missions to add together.'}</p></div>
+      <div><h2 id={titleId}>{replacing?'Replace Mission ID':'Mission ID'}</h2><p>{replacing?'Enter a Mission ID to replace '+replacing.title+'.':'Type a Mission ID and press Enter, or select several missions.'}</p></div>
         {floating && <GripHorizontal className="si-popup-grip" size={16} aria-hidden/>}
     </header>
     <div className="si-mission-body">
@@ -56,7 +69,7 @@ export function MissionBrowser({titleId,movements,onAdd,onClose,onPreview,glance
         </label>
       </div>
       <label className="form-field">Search Missions
-        <input ref={search} type="search" placeholder="Start station (3F1), DID or route" autoComplete="off"
+        <input ref={search} type="search" placeholder="Start station (3F1), DID or route" autoComplete="off" enterKeyHint="go" onKeyDown={enterMission}
           aria-controls={titleId+'-results'} value={query} onChange={event=>setQuery(event.target.value)}/>
       </label>
       {station&&!from&&<div className="si-mission-scope" role="group" aria-label="Station Search Scope">
@@ -88,6 +101,6 @@ export function MissionBrowser({titleId,movements,onAdd,onClose,onPreview,glance
       {glance.service&&<ActionButton variant="ghost" size="sm" className="si-mobile-preview" onClick={onShowCanvas}><Eye size={13}/>View Route</ActionButton>}
     </div>}
     </div>
-    <footer className="si-mission-submit"><ActionButton type="submit" disabled={!pending.length}><Plus size={14}/>{replacing?'Replace Mission':pending.length?'Add '+pending.length+(pending.length===1?' Mission':' Missions'):'Add Missions'}</ActionButton></footer>
+    <footer className="si-mission-submit"><ActionButton type="submit" disabled={!submitIds.length}><Plus size={14}/>{replacing?'Replace Mission':submitIds.length?'Add '+submitIds.length+(submitIds.length===1?' Mission':' Missions'):'Add Missions'}</ActionButton></footer>
   </form>;
 }
