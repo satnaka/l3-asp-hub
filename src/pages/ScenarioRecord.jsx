@@ -1,4 +1,4 @@
-import { useId, useState } from 'react';
+import { Fragment, useId, useState } from 'react';
 import { Menu, MenuButton, MenuItem, MenuItems } from '@headlessui/react';
 import {
   autoUpdate, flip, FloatingPortal, offset, safePolygon, shift, size,
@@ -31,7 +31,7 @@ function MovementDetails({ missions, shuttles }) {
   </dl>;
 }
 
-function MovementSummary({ missions, shuttles }) {
+function SummaryTooltip({ className, ariaLabel, details, children }) {
   const [open, setOpen] = useState(false);
   const { refs, context, floatingStyles } = useFloating({
     open, onOpenChange:setOpen, placement:'top-start', whileElementsMounted:autoUpdate,
@@ -56,18 +56,34 @@ function MovementSummary({ missions, shuttles }) {
     const step = {ArrowDown:32, ArrowUp:-32, PageDown:tip.clientHeight, PageUp:-tip.clientHeight}[event.key];
     if (step !== undefined) { event.preventDefault(); tip.scrollTop += step; }
   }
-  const counts = [];
-  if (missions.length) counts.push(`${missions.length} mission${missions.length === 1 ? '' : 's'}`);
-  if (shuttles.length) counts.push(`${shuttles.length} shuttle${shuttles.length === 1 ? '' : 's'}`);
   return <>
-    <button ref={refs.setReference} type="button" className="sm-movement-hint"
-      {...getReferenceProps({onKeyDown:scrollDetails})}>{counts.join(' · ')}</button>
+    <button ref={refs.setReference} type="button" className={className} aria-label={ariaLabel}
+      {...getReferenceProps({onKeyDown:scrollDetails})}>{children}</button>
     {open && <FloatingPortal>
-      <div ref={refs.setFloating} style={floatingStyles} {...getFloatingProps()} className="sm-movement-tooltip">
-        <MovementDetails missions={missions} shuttles={shuttles}/>
+      <div ref={refs.setFloating} style={floatingStyles} {...getFloatingProps()} className="sm-summary-tooltip">
+        {details}
       </div>
     </FloatingPortal>}
   </>;
+}
+
+function MovementSummary({ missions, shuttles }) {
+  const counts = [];
+  if (missions.length) counts.push(`${missions.length} mission${missions.length === 1 ? '' : 's'}`);
+  if (shuttles.length) counts.push(`${shuttles.length} shuttle${shuttles.length === 1 ? '' : 's'}`);
+  return <SummaryTooltip className="sm-movement-hint" details={<MovementDetails missions={missions} shuttles={shuttles}/>}>
+    {counts.join(' · ')}
+  </SummaryTooltip>;
+}
+
+function AlternativeBadge({ alternatives }) {
+  const count = alternatives.length;
+  return <SummaryTooltip className="sm-alternatives" ariaLabel={`${count} alternative trigger${count === 1 ? '' : 's'}`}
+    details={<dl className="sm-detail-group">{alternatives.map((summary, index) => <Fragment key={summary}>
+      <dt>Alternative {index + 1}</dt><dd>{summary}</dd>
+    </Fragment>)}</dl>}>
+    +{count}
+  </SummaryTooltip>;
 }
 
 export function ScenarioRecord({ entry, active, dirty, readOnly, canEdit, busy, error,
@@ -76,7 +92,7 @@ export function ScenarioRecord({ entry, active, dirty, readOnly, canEdit, busy, 
   const detailsId = useId();
   const { name, scenario } = entry;
   const primary = triggerSummary(scenario);
-  const alternatives = scenario.alternativeTriggers || [];
+  const alternatives = (scenario.alternativeTriggers || []).map(triggerSummary);
   const movements = scenario.movements || [];
   const missions = movements.filter(item => item.kind === 'mission');
   const shuttles = movements.filter(item => item.kind === 'shuttle');
@@ -99,7 +115,7 @@ export function ScenarioRecord({ entry, active, dirty, readOnly, canEdit, busy, 
         </div>
       </th>
       <td className="sm-trigger"><span title={primary}>{primary}</span>
-        {alternatives.length > 0 && <small className="sm-alternatives" aria-label={`${alternatives.length} alternative triggers`}>+{alternatives.length}</small>}
+        {alternatives.length > 0 && <AlternativeBadge alternatives={alternatives}/>}
       </td>
       <td className="sm-movements">{movements.length ? <MovementSummary missions={missions} shuttles={shuttles} /> : 'None'}</td>
       <td className="sm-edited"><RecordTime value={entry.updatedAt} compact /></td>
@@ -127,10 +143,7 @@ export function ScenarioRecord({ entry, active, dirty, readOnly, canEdit, busy, 
           <dl className="sm-detail-group">
             <dt>Primary trigger</dt><dd>{primary}</dd>
             {alternatives.length > 0 && <><dt>Alternative triggers</dt><dd>
-              <ul>{alternatives.map(group => {
-                const summary = triggerSummary(group);
-                return <li key={summary}>{summary}</li>;
-              })}</ul>
+              <ul>{alternatives.map(summary => <li key={summary}>{summary}</li>)}</ul>
             </dd></>}
           </dl>
           {movements.length > 0 && <MovementDetails missions={missions} shuttles={shuttles}/>}
