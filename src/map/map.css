@@ -44,7 +44,15 @@
   background:var(--map-stage);color:var(--map-ink);
 }
 .l3-stage-heading {min-width:0;align-self:end;text-align:center;display:flex;flex-direction:column;align-items:center;gap:0;padding:14px 12px 1px;color:var(--map-ink)}
-.l3-stage-heading h2 {margin:5px 0 4px;font-size:clamp(22px,3.3cqw,34px);line-height:1.15;font-weight:490;letter-spacing:-.045em;color:var(--map-ink);text-wrap:balance}
+.l3-stage-heading h2 {margin:5px 0 4px;font-size:clamp(22px,3.3cqw,34px);line-height:1.15;font-weight:490;letter-spacing:-.045em;color:var(--map-ink);text-wrap:balance;max-width:100%;overflow-wrap:anywhere}
+.l3-map .l3-title-button {display:inline-flex;align-items:center;justify-content:center;gap:.25em;max-width:100%;border:0;border-radius:6px;background:transparent;color:inherit;font:inherit;letter-spacing:inherit;line-height:inherit}
+.l3-title-button span {min-width:0}
+.l3-map h2 .l3-title-button svg {flex:none;width:14px;height:14px;color:var(--map-muted)}
+.l3-map .l3-title-button:is(:hover,:focus-visible) svg {color:var(--primary)}
+.l3-title-form {display:flex;align-items:center;gap:3px;width:min(100%,28rem);margin:5px 0 4px}
+.l3-title-form input {flex:1;min-width:0;border:1px solid var(--map-border);border-radius:6px;background:var(--map-paper);color:var(--map-ink);padding:2px 8px;text-align:center;font-size:clamp(20px,3cqw,30px);line-height:1.15}
+.l3-map .l3-title-form button {display:grid;place-items:center;flex:none;width:30px;height:30px;padding:0;border:0;border-radius:7px;background:var(--map-soft);color:var(--map-ink)}
+.l3-title-form button[type=submit] svg {color:var(--primary)}
 .l3-stage-heading h2 svg {width:.64em;height:.64em;stroke-width:1.6;color:var(--map-muted)}
 .l3-stage-heading p {margin:0;font-size:10px;line-height:1.45;font-weight:450;color:var(--map-muted)}
 .l3-suggestion-picker {display:flex;align-items:center;justify-content:center;gap:6px;max-width:100%;font-size:11px;color:var(--map-muted)}

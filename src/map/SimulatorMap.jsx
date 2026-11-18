@@ -21,6 +21,41 @@ function IconButton({label,children,...props}) {
   return <Tip label={label}><ActionButton variant="ghost" size="icon" aria-label={label} title={label} {...props}>{children}</ActionButton></Tip>;
 }
 
+function EditableScenarioTitle({heading,editor}) {
+  const [draft,setDraft]=useState(null);
+  const input=useRef(null),button=useRef(null);
+  const editing=draft!==null;
+  useLayoutEffect(()=>{
+    if(editing){input.current.focus({preventScroll:true});input.current.select();}
+  },[editing]);
+
+  function close(apply,returnFocus){
+    const value=draft.trim();
+    if(apply&&value&&value!==editor.value)editor.onConfirm(value);
+    setDraft(null);
+    if(returnFocus)requestAnimationFrame(()=>button.current?.focus({preventScroll:true}));
+  }
+  if(!editing)return <h2 aria-label={heading}>
+    <button type="button" ref={button} className="l3-title-button" aria-label="Rename scenario title"
+      onClick={()=>setDraft(editor.value)}><span>{heading}</span><Pencil aria-hidden/></button>
+  </h2>;
+  return <form className="l3-title-form"
+    onSubmit={event=>{event.preventDefault();close(true,true);}}
+    onKeyDown={event=>{
+      if(event.nativeEvent.isComposing)return;
+      if(event.key==='Escape'){event.preventDefault();event.stopPropagation();close(false,true);}
+    }}
+    onBlur={event=>{
+      if(!event.currentTarget.contains(event.relatedTarget))close(true,false);
+    }}>
+    <input aria-label="Scenario title" ref={input} maxLength={90} required pattern=".*\S.*"
+      value={draft} onChange={event=>setDraft(event.target.value)} />
+    <button type="submit" aria-label="Apply title" onPointerDown={event=>event.preventDefault()}><Check size={16} aria-hidden/></button>
+    <button type="button" aria-label="Cancel rename" onPointerDown={event=>event.preventDefault()}
+      onClick={()=>close(false,true)}><X size={16} aria-hidden/></button>
+  </form>;
+}
+
 function Playback({scene,colors,playing,speed,slider,clock,resetKey}) {
   const wrap=useRef(null),live=useRef(null),previousKey=useRef(null);
   const moving=scene.routes.some(r=>r.path&&!r.service.glance);
@@ -57,7 +92,7 @@ function Playback({scene,colors,playing,speed,slider,clock,resetKey}) {
   return <div ref={wrap} className="l3-motion-layer"><MovingTrains scene={scene} colors={colors} phase={clock.current}/></div>;
 }
 
-export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession=timerSession,result,onPointClick,onPoint,onStationClick,onAddStrandedTrain,onRemoveStrandedTrain,onMoveStrandedTrain,onUpdateStrandedTrainId,theme='light',view:outerView,onViewChange,scenarioName,
+export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession=timerSession,result,onPointClick,onPoint,onStationClick,onAddStrandedTrain,onRemoveStrandedTrain,onMoveStrandedTrain,onUpdateStrandedTrainId,theme='light',view:outerView,onViewChange,scenarioName,titleOverride,titleEditor,
   canUndo=false,canRedo=false,onUndo,onRedo,
   independentPreview,onReturn,suggestions,suggestionId,onSuggestionChange,missionGlance,areaPreview,onEditScenario,onSaveScenario,scenarioSaved=false,readOnly=false,viewMode=readOnly,showEditAction=true,
   exploring=false,onResetExploration,triggerAuthoring}) {
@@ -194,7 +229,7 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
     try{
       // Keep the encoder in the loaded app: an unsaved draft must still export
       // after a deployment replaces old assets, or when connectivity drops.
-      await exportGif({scenario,result,view:v,theme,signal:ctrl.signal,onProgress:p=>updateExport(ctrl,p)});
+      await exportGif({scenario,result,titleOverride,view:v,theme,signal:ctrl.signal,onProgress:p=>updateExport(ctrl,p)});
       if(!ctrl.signal.aborted)notify(label+' downloaded');
     }catch(error){
       if(!ctrl.signal.aborted){
@@ -209,7 +244,7 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
   const clampZoom=n=>{setFixedScale(fixedScale??width/scene.width/zoom);setZoom(Math.max(.2,Math.min(2.5,n)));};
   const primary=committedRoutes.find(r=>r.service.kind==='loop')?.service||committedRoutes[0]?.service;
   const statusLabel={normal:'Normal Service',candidate:'Suggested Option',review:'Review Required',suspended:'Suspended'}[result.status]||'Route Review';
-  const heading=result.manualPreview?result.title:(primary?primary.from+' ↔ '+primary.to:titleCase(scenarioName||result.title||'Line 3 Mainline'));
+  const heading=titleOverride??(result.manualPreview?result.title:primary?primary.from+' ↔ '+primary.to:titleCase(scenarioName||result.title||'Line 3 Mainline'));
   const context=result.manualPreview?result.movementContext:statusLabel!==heading?statusLabel:'';
   const loopsWithTurnbacks=committedRoutes.filter(({service:s,path})=>path&&s.kind==='loop'&&s.westPoints?.length&&s.eastPoints?.length);
   return <section className={'l3-map'+(expanded?' l3-map-expanded':'')} data-theme={theme}
@@ -237,7 +272,7 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
             <h2>Alternative Trigger</h2>
             <p className="l3-trigger-selection" role="status">{triggerAuthoring.summary}</p>
           </div>:<>
-          <h2>{heading}</h2>
+          {titleEditor?<EditableScenarioTitle key={workspaceSession} heading={heading} editor={titleEditor}/>:<h2>{heading}</h2>}
           {suggestions?.length>1?<label className="l3-suggestion-picker">
             <span>Suggested ASP</span>
             <select aria-label="Suggested ASP" value={suggestionId} onChange={event=>onSuggestionChange(event.target.value)}>

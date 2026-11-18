@@ -53,9 +53,10 @@ function exportLegend(routes,colors,width,detailRows) {
   }
   return {items,rows:items.length?row+1:0};
 }
-export async function exportGif({scenario,result,view,theme,onProgress,signal,showPoints=true}) {
+export async function exportGif({scenario,result,titleOverride,view,theme,onProgress,signal,showPoints=true}) {
   const scene=buildScene(scenario,result,view),c=colorsFor(theme,scene.routes);
-  const figureTitle=result.manualPreview?[result.title,result.movementContext].filter(Boolean).join(' · '):titleCase(result.title||'Service Planning');
+  const scenarioTitle=titleOverride??result.title;
+  const figureTitle=result.manualPreview?[scenarioTitle,result.movementContext].filter(Boolean).join(' · '):titleOverride??titleCase(scenarioTitle||'Service Planning');
   const title=(view==='full'?'Full Line':'Compact View')+'   /   '+figureTitle;
   const inputs=[...(scenario.failedPoints||[]),...(scenario.ra||[]).map(i=>'RA'+i),...(scenario.tp||[]).map(i=>'TP'+i),...(scenario.blockedTracks||[]).map(b=>b.station+' T'+b.track),...scene.strandedTrains.map(train=>{
     const trainId=typeof train.trainId==='string'?train.trainId.trim().slice(0,24):'';
@@ -146,10 +147,10 @@ export async function exportGif({scenario,result,view,theme,onProgress,signal,sh
   }
   signal?.throwIfAborted();
   const blob=gif.finish();const download=URL.createObjectURL(blob);const a=document.createElement('a');a.href=download;
-  const filenameParts=[result.title,...inputs].filter(Boolean);
+  const filenameParts=[scenarioTitle,...inputs].filter(Boolean);
   if(result.manualPreview)filenameParts.push(...scene.routes.filter(r=>r.service.manualSelection).map(r=>
     r.service.mission?'DID-'+r.service.mission:r.service.id));
   else if(/preview/i.test(result.title||''))filenameParts.push(...scene.routes.map(r=>r.service.mission?'DID-'+r.service.mission:r.service.id));
-  a.download='Line-3-'+(filenameParts.join('-').replace(/[^A-Za-z0-9-]+/g,'-').slice(0,125)||'normal')+'-'+view+'.gif';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(download),60000);
+  a.download='Line-3-'+(filenameParts.join('-').replace(/[^\p{L}\p{M}\p{N}-]+/gu,'-').slice(0,125)||'normal')+'-'+view+'.gif';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(download),60000);
   return blob;
 }

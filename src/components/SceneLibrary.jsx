@@ -65,7 +65,7 @@ function TerminalThumbnail({ scenario }) {
   );
 }
 
-export function SceneLibrary({ presets=PRESETS, activeId, activeSaved, dirty, canSave=false, savedCount=0, onSelect, onNew, onSaveCopy, onManage,
+export function SceneLibrary({ presets=PRESETS, activeId, activeSaved, workingTitle, dirty, canManage=false, canSave=false, savedCount=0, onSelect, onNew, onSaveCopy, onManage,
   onDeletePreset, hiddenPresetCount=0, onRestorePresets, libraryLoading=false, libraryError='' }) {
   const [category, setCategory] = useState('All');
   const reduceMotion = useReducedMotion();
@@ -78,7 +78,7 @@ export function SceneLibrary({ presets=PRESETS, activeId, activeSaved, dirty, ca
       <div className="scene-library-header">
         <div className="scene-library-heading">
           <h2>Workspace</h2>
-          <p>{canSave?'Create and manage your scenarios.':'Explore scenarios. Sign in to save.'}</p>
+          <p>{canManage?'Create and manage your scenarios.':'Explore scenarios. Sign in to save.'}</p>
         </div>
         <div className="scene-library-actions" role="group" aria-label="Scenario Actions">
           <ActionButton variant="outline" className="scene-library-action" onClick={onNew}>
@@ -86,7 +86,7 @@ export function SceneLibrary({ presets=PRESETS, activeId, activeSaved, dirty, ca
           </ActionButton>
         </div>
         <div className="scene-working-copy" aria-label="Current Scenario">
-          <strong>{activeSaved?.name||'New Scenario'}</strong>
+          <strong>{workingTitle || activeSaved?.name || 'New Scenario'}</strong>
           <span className={dirty?'scene-unsaved':''}>{dirty?'Unsaved Changes':activeSaved?'All Changes Saved':'Not Saved Yet'}</span>
           {activeSaved&&<small>Last Edited · {formatScenarioTime(activeSaved.updatedAt)}</small>}
           {activeSaved&&canSave&&<ActionButton variant="ghost" size="sm" onClick={onSaveCopy}><Copy size={12} aria-hidden/>Save As Copy</ActionButton>}
@@ -125,16 +125,16 @@ export function SceneLibrary({ presets=PRESETS, activeId, activeSaved, dirty, ca
                     {description && <span className="scene-library-description">{description}</span>}
                   </span>
                 </ActionButton>
-                <ActionButton variant="ghost" size="icon" className="scene-library-delete"
+                {canManage&&<ActionButton variant="ghost" size="icon" className="scene-library-delete"
                   aria-label={'Delete '+titleCase(entry.label)} onClick={()=>onDeletePreset(entry)}>
                   <Trash2 size={13} aria-hidden/>
-                </ActionButton>
+                </ActionButton>}
               </motion.li>
             );
           })}
         </SharedLayoutBg>
         {!visible.length&&<p className="scene-library-empty">No scenarios in this category.</p>}
-        {hiddenPresetCount>0&&<ActionButton variant="ghost" size="sm" className="scene-library-restore" onClick={onRestorePresets}>
+        {canManage&&hiddenPresetCount>0&&<ActionButton variant="ghost" size="sm" className="scene-library-restore" onClick={onRestorePresets}>
           <RotateCcw size={13} aria-hidden/>Restore Built-In Scenarios
         </ActionButton>}
       </div>

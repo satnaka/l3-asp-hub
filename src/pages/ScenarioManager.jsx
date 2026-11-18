@@ -90,7 +90,7 @@ export function ScenarioManager({ items, activeId, dirty, readOnly=false, onCrea
     {(active || dirty) && <motion.section {...entryMotion} className="scenario-manager-editing" aria-label="Current Scenario">
       <div className="scenario-manager-editing-icon"><FilePenLine size={18} aria-hidden /></div>
       <div><strong>{active?.name || 'New Scenario'}</strong><p>{dirty ? 'Unsaved changes in the simulator.' : 'Open in the simulator. All changes saved.'}</p></div>
-      <ActionButton variant="outline" onClick={onContinue}><ArrowLeft size={14} aria-hidden />{readOnly?'View Diagram':'Continue Editing'}</ActionButton>
+      <ActionButton variant="outline" onClick={onContinue}><ArrowLeft size={14} aria-hidden />{readOnly||!canEdit?'View Diagram':'Continue Editing'}</ActionButton>
     </motion.section>}
 
     {items.length > 0 && <ScenarioMetrics title="Library Overview" className="scenario-manager-metrics" metrics={[
