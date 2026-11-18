@@ -9,13 +9,15 @@ User scenarios are stored in Cloudflare D1 and exposed by Cloudflare Pages Funct
 | Production | `3ad43e2a-a22e-48bf-97ce-6b7f58574a91` | `SCENARIOS_DB` |
 | Preview | `8d0445ba-4366-4cf1-97a6-3593ee675570` | `SCENARIOS_DB` |
 
-Apply `migrations/0001_shared_scenarios.sql` and `migrations/0002_editor_accounts.sql` to each database before serving requests. The API uses the environment's `SCENARIOS_DB` binding; database IDs are deployment configuration, not application credentials. Preview deployments must use the preview database so testing does not change the production library.
+Apply the numbered SQL files in `migrations/` in order to each database. The API uses the environment's `SCENARIOS_DB` binding. Preview deployments use the preview database. Migration 0003 transfers Test 13A’s existing alternative trigger to its saved record and preserves its last-edited timestamp.
 
 Unpublished Scenarios supplies the simulator’s saved suggestions. The API accepts historical document identifiers on older payloads. The retired 23-plan data resides in `tests/fixtures/published-plans.js` for archived regression tests.
 
 ## Collaboration Contract
 
-Anyone with the dashboard link can view user scenarios. Visitors may create, duplicate and import new shared copies. Updating, renaming and deleting existing records require a valid administrator or editor session. Mutations require an exact same-origin request as well as authentication; CORS is not authentication. Sign in on the canonical Pages dashboard. The legacy Sites copy can read the library and directs account actions to the canonical dashboard. Responses are never cached. See `AUTHENTICATION.md` for provisioning and account limits.
+Anyone with the dashboard link can view user scenarios and try their triggers. Creating, duplicating, importing, editing and deleting saved scenarios require a signed-in administrator or editor on the same origin. Sign in on the canonical Pages dashboard. The legacy Sites copy can read the library and directs account actions to the canonical dashboard. Responses are never cached. See `AUTHENTICATION.md` for provisioning and account limits.
+
+A saved scenario can include `alternativeTriggers`, a list of complete point, RA, TP and platform selections. Each group matches independently and uses the scenario’s saved movements. On update, omit this field to preserve existing alternatives or send an empty list to clear them.
 
 The library stores user scenarios centrally, so saving on one browser makes a scenario available to other users. Browser-only legacy entries require an explicit import. A failed network request must leave the local draft available; the UI must not claim it was saved remotely.
 

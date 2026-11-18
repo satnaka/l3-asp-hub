@@ -1,6 +1,7 @@
 // User-created scenarios are stored separately from the read-only ASP catalogue.
 // All timestamps are supplied by the caller so migration never invents history.
 import {normaliseStrandedTrains} from './strandedTrains.js';
+import {normalizeAlternativeTriggers} from './scenarioTriggers.js';
 
 const validTimestamp = value => Number.isSafeInteger(value) && value >= 0 && value <= 8.64e15;
 const timestamp = value => validTimestamp(value) ? value : null;
@@ -38,8 +39,13 @@ const orderedSet = values => [...new Set(values)].sort((a,b) => String(a).locale
 export function scenarioSnapshot(scenario = {}) {
   const blocks = list(scenario.blockedTracks).map(stable);
   const uniqueBlocks = [...new Set(blocks.map(block => JSON.stringify(block)))].sort().map(block => JSON.parse(block));
+  const {alternativeTriggers, ...configuration} = scenario;
+  // The snapshot also backs Undo/Redo. Keep an alternative while users edit
+  // through a primary selection that temporarily equals that alternative.
+  const triggers = normalizeAlternativeTriggers(alternativeTriggers);
   return JSON.stringify(stable({
-    ...scenario,
+    ...configuration,
+    ...(triggers.length ? {alternativeTriggers:triggers} : {}),
     failedPoints:orderedSet(list(scenario.failedPoints)),
     ra:orderedSet(list(scenario.ra)),
     tp:orderedSet(list(scenario.tp)),

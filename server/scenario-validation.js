@@ -1,5 +1,6 @@
 import {MISSIONS} from '../src/domain/catalog.js';
 import {POINTS, STATIONS} from '../src/domain/network.js';
+import {normalizeAlternativeTriggers, normalizeTriggerGroup} from '../src/domain/scenarioTriggers.js';
 import {MAX_STRANDED_TRAINS, MAX_TRAIN_ID_LENGTH, isStrandedTrain, normaliseStrandedTrains, normaliseTrainId} from '../src/domain/strandedTrains.js';
 
 const pointIds = new Set(POINTS.map(point => point.id));
@@ -76,10 +77,16 @@ function strandedTrains(value) {
   return normaliseStrandedTrains(entries);
 }
 
+function alternativeTriggers(raw, primary) {
+  if (!Array.isArray(raw)) invalid('Alternative triggers must be a list.');
+  if (raw.some(group => !normalizeTriggerGroup(group))) invalid('Each alternative trigger must contain only valid incident conditions and cannot be empty.');
+  return normalizeAlternativeTriggers(raw, primary);
+}
+
 export function validateScenario(raw) {
   const value = object(raw, 'Scenario');
   allowedKeys(value, ['failedPoints', 'ra', 'tp', 'blockedTracks', 'plan', 'sourcePlan', 'planTrackOverrides',
-    'movements', 'includeSuggested', 'emptyStart', 'movementsEdited', 'strandedTrains'], 'Scenario');
+    'movements', 'includeSuggested', 'emptyStart', 'movementsEdited', 'strandedTrains', 'alternativeTriggers'], 'Scenario');
   const result = {
     failedPoints:ids(value.failedPoints, POINTS.length, id => pointIds.has(id), 'point'),
     ra:ids(value.ra, 17, id => Number.isInteger(id) && id >= 1 && id <= 17, 'RA key'),
@@ -105,6 +112,10 @@ export function validateScenario(raw) {
   // Omit the empty optional field so saving an older scenario unchanged does
   // not create a new revision merely because this feature was introduced.
   if (markers.length) result.strandedTrains = markers;
+  if (value.alternativeTriggers !== undefined) {
+    const alternatives = alternativeTriggers(value.alternativeTriggers, result);
+    if (alternatives.length) result.alternativeTriggers = alternatives;
+  }
   return result;
 }
 

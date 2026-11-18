@@ -32,8 +32,7 @@ test('Test 13A suggests its saved movements for either single trigger and keeps 
   const point = {failedPoints:['P15']};
   const platform = {blockedTracks:[{station:'3F1', track:1}]};
   const movements = [mission(1563), mission(1616), shuttle('3E4','3E6',1), shuttle('3E4','3E6',2)];
-  const original = record('a99a5194-077f-46e9-9dd5-e74e10f3402f', {...point, movements});
-  const copy = {...original, id:'copy', name:'Test 13A'};
+  const original = {...record('editable-record', {...point, movements, alternativeTriggers:[platform]}), name:'Test 13A'};
   for (const live of [point, platform]) {
     const before = structuredClone(live);
     assert.deepEqual(matchingUnpublishedScenarios(live,[original]),[original]);
@@ -46,9 +45,36 @@ test('Test 13A suggests its saved movements for either single trigger and keeps 
     {...platform,failedPoints:['P17']}, {blockedTracks:[{station:'3F1',track:2}]}]) {
     assert.deepEqual(matchingUnpublishedScenarios(live,[original]),[]);
   }
-  assert.deepEqual(matchingUnpublishedScenarios(platform,[copy]),[]);
-  const reconfigured = {...original,scenario:{failedPoints:['P16'],movements}};
-  assert.deepEqual(matchingUnpublishedScenarios(platform,[reconfigured]),[]);
+  const copy = {...structuredClone(original), id:'another-id', name:'Renamed copy'};
+  assert.deepEqual(matchingUnpublishedScenarios(platform,[copy]),[copy]);
+  const removed = {...original,scenario:{...original.scenario,alternativeTriggers:[]}};
+  assert.deepEqual(matchingUnpublishedScenarios(platform,[removed]),[]);
+  assert.deepEqual(matchingUnpublishedScenarios(point,[removed]),[removed]);
+});
+
+test('matching alternatives on unrelated scenarios uses complete groups, without combining them', () => {
+  const first = {failedPoints:['P31','P02'], ra:[1], tp:[2,3], blockedTracks:[{station:'3K1',track:2}]};
+  const second = {failedPoints:['P05'],ra:[4]};
+  const saved = record('any-scenario',{failedPoints:['P17'],alternativeTriggers:[first,second]},30);
+  const latest = record('newer-scenario',first,40);
+  assert.deepEqual(matchingUnpublishedScenarios({...first,tp:[3,2]},[saved,latest]),[latest,saved]);
+  assert.deepEqual(matchingUnpublishedScenarios(second,[saved]),[saved]);
+  for (const live of [{failedPoints:['P05']}, {...first,ra:[4]}, {...second,tp:[2,3]}, {...first,blockedTracks:[]}, {}]) {
+    assert.deepEqual(matchingUnpublishedScenarios(live,[saved]),[]);
+  }
+  const malformed = record('old draft',{alternativeTriggers:[{...second,failedPoint:['P17']}]});
+  assert.deepEqual(matchingUnpublishedScenarios(second,[malformed]),[]);
+});
+
+test('a match on an alternative still screens saved movements against its live restrictions', () => {
+  const active = {failedPoints:['P31']};
+  const saved = record('turnback scenario',{failedPoints:['P14'],alternativeTriggers:[active],movements:[
+    mission(1539),shuttle('3A1','3A2',1),
+  ]});
+  assert.deepEqual(matchingUnpublishedScenarios(active,[saved]),[saved]);
+  const {services, blocked} = unpublishedSuggestion(saved,active,evaluate(active));
+  assert.deepEqual(services.map(service=>service.id),['sh-3A1-3A2-1']);
+  assert.match(blocked[0].reason,/P31/);
 });
 
 test('condition-only rows and records saved with all movements removed do not restore a document plan', () => {

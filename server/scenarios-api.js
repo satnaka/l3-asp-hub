@@ -93,7 +93,16 @@ async function createScenario(db, body) {
 }
 async function updateScenario(db, id, body) {
   allowedKeys(body, ['name', 'description', 'scenario', 'revision'], 'Request');
-  const data = fields(body); const revision = validateRevision(body.revision); const now = Date.now();
+  const revision = validateRevision(body.revision);
+  let scenario = object(body.scenario, 'Scenario');
+  // An older tab may omit the field when editing a saved scenario. Only an
+  // explicit list replaces the alternatives; [] removes all of them.
+  if (scenario.alternativeTriggers === undefined) {
+    const current = await db.prepare(`SELECT json_extract(scenario_json, '$.alternativeTriggers') AS triggers
+      FROM shared_scenarios WHERE id=? AND revision=? AND deleted_at IS NULL`).bind(id, revision).first();
+    if (current?.triggers) scenario = {...scenario, alternativeTriggers:JSON.parse(current.triggers)};
+  }
+  const data = fields({...body, scenario}); const now = Date.now();
   // One compare-and-swap statement closes the race between two users saving.
   // An unchanged save retains its last-edited date and revision.
   const row = await db.prepare(`UPDATE shared_scenarios SET name=?, description=?, scenario_json=?,

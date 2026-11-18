@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {createHash,randomBytes} from 'node:crypto';
+import {readFileSync} from 'node:fs';
 import {handleScenarioRequest} from './scenarios-api.js';
 import {createSqliteD1} from './sqlite-d1.js';
 import {PLANS} from '../tests/fixtures/published-plans.js';
@@ -159,6 +160,63 @@ test('saving unchanged content keeps its original revision and last-edited date'
   const saved = await send(db,'PUT','/' + entry.id,{...draft(),revision:entry.revision});
   assert.equal(saved.status,200); assert.deepEqual(saved.data.entry,entry);
   assert.equal(db.sqlite.prepare('SELECT count(*) AS n FROM shared_scenario_versions').get().n,1);
+});
+
+test('alternative triggers persist without changing primary conditions or movements and support legacy editors', async t => {
+  const db = context(t);
+  const alt = {failedPoints:['P08','P10'],ra:[1,5],tp:[9],blockedTracks:[{station:'3F1',track:1}]};
+  const input = {...scenario(),alternativeTriggers:[{failedPoints:['P06']},alt,
+    {...alt,failedPoints:['P10','P08'],ra:[5,1,5]}, {tp:[2]}]};
+  const created = await send(db,'POST','',draft({id:'multiple-triggers',scenario:input}));
+  assert.equal(created.status,201);
+  const saved = created.data.entry;
+  assert.deepEqual(saved.scenario,{...scenario(),alternativeTriggers:[alt,{failedPoints:[],ra:[],tp:[2],blockedTracks:[]}]});
+  assert.deepEqual((await send(db,'GET','/multiple-triggers',undefined,{anonymous:true})).data.entry,saved);
+  assert.equal((await send(db,'POST','',draft({id:saved.id,scenario:input}))).status,200);
+  const copied = await send(db,'POST','/multiple-triggers/duplicate',{id:'copy-with-triggers'});
+  assert.deepEqual(copied.data.entry.scenario,saved.scenario);
+
+  const legacy = await send(db,'PUT','/multiple-triggers',{...draft(),revision:1});
+  assert.deepEqual(legacy.data.entry,saved);
+  const cleared = await send(db,'PUT','/multiple-triggers',{...draft({scenario:{...scenario(),alternativeTriggers:[]}}),revision:1});
+  assert.equal(cleared.data.entry.revision,2);
+  assert.equal(cleared.data.entry.scenario.alternativeTriggers,undefined);
+  assert.equal((await send(db,'PUT','/multiple-triggers',{...draft({scenario:input}),revision:1})).status,409);
+  assert.deepEqual((await send(db,'GET','/copy-with-triggers')).data.entry.scenario,saved.scenario);
+});
+
+test('rejects empty, malformed and noncondition trigger groups before saving', async t => {
+  const db = context(t);
+  for (const invalid of [null,{},[{}],[{tp:[]}],[{tp:[99]}],[{failedPoints:['P00']}],
+    [{ra:['1']}],[{blockedTracks:[{station:'3F1',track:3}]}],[{movements:[],tp:[1]}],
+    [{blockedTracks:[{station:'3F1',track:1,extra:true}]}],[{ra:[1],alternativeTriggers:[]}]]) {
+    assert.equal((await send(db,'POST','',draft({scenario:{...scenario(),alternativeTriggers:invalid}}))).status,400);
+  }
+  assert.deepEqual((await send(db,'GET')).data.items,[]);
+});
+
+test('Test 13A migration preserves original movements, discriminates its two triggers and runs only once', async t => {
+  const sql = readFileSync(new URL('../migrations/0003_test13a_alternative_trigger.sql',import.meta.url),'utf8');
+  const id = 'a99a5194-077f-46e9-9dd5-e74e10f3402f';
+  const point = {failedPoints:['P15'],ra:[],tp:[],blockedTracks:[]};
+  const platform = {failedPoints:[],ra:[],tp:[],blockedTracks:[{station:'3F1',track:1}]};
+  for (const [primary,expected] of [[point,platform], [platform,point], [{...point,ra:[1]},null],
+    [{...point,blockedTracks:platform.blockedTracks},null]]) {
+    const db = context(t), original = {...scenario(),...primary};
+    const initial = (await send(db,'POST','',draft({id,scenario:original}))).data.entry;
+    db.sqlite.exec(sql);
+    db.sqlite.exec(sql);
+    const read = async () => (await send(db,'GET','/'+id)).data.entry;
+    const migrated = await read();
+    assert.equal(migrated.updatedAt,initial.updatedAt);
+    if (!expected) { assert.deepEqual(migrated,initial); continue; }
+    assert.deepEqual(migrated.scenario,{...initial.scenario,alternativeTriggers:[expected]});
+    assert.equal(migrated.revision,2);
+    const cleared = (await send(db,'PUT','/'+id,{...draft({scenario:{...original,alternativeTriggers:[]}}),revision:2})).data.entry;
+    assert.equal(cleared.revision,3);
+    db.sqlite.exec(sql);
+    assert.deepEqual(await read(),cleared);
+  }
 });
 
 test('ordinary creation retries reuse the retained ID without duplicating or overwriting records',async t => {

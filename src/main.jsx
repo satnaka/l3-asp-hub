@@ -3,7 +3,9 @@ import {createRoot} from 'react-dom/client';
 import {MotionConfig} from 'motion/react';
 import {EASE_OUT} from './components/beui/lib/ease';
 import {Activity,ArrowLeft,FilePenLine,BookOpen,CircleDot,Layers3,MonitorPlay,Route,Save,ShieldCheck,SlidersHorizontal,Trash2} from 'lucide-react';
-import {ActionButton,ScenarioMetrics,TipProvider} from './components/ProUI';
+import {ActionButton,TipProvider} from './components/ProUI';
+import {AlternativeTriggers} from './components/AlternativeTriggers';
+import {normalizeAlternativeTriggers} from './domain/scenarioTriggers.js';
 import {StudioHeader} from './components/StudioHeader';
 import {LoginPanel,AccountPanel} from './components/AccountAccess';
 import LiveCursorOverlay from './components/LiveCursorOverlay';
@@ -44,6 +46,7 @@ function validScenario(raw) {
  if(!raw||typeof raw!=='object')return defaults;
  const list=(v,pass)=>[...new Set((Array.isArray(v)?v:[]).filter(pass))];
  const movements=normaliseMovements(raw.movements);
+ const alternativeTriggers=normalizeAlternativeTriggers(raw.alternativeTriggers);
  // Older working copies stored some explicit platform selections in a separate field.
  const selectedBlocks = Array.isArray(raw.blockedTracks) ? raw.blockedTracks : [];
  const oldBlocks = raw.planTrackOverrides?.[4];
@@ -61,6 +64,7 @@ function validScenario(raw) {
    ra:list(raw.ra,n=>Number.isInteger(n)&&n>0&&n<18),
    tp:list(raw.tp,n=>Number.isInteger(n)&&n>0&&n<18),
    blockedTracks:[...platforms.values()],plan:null,
+   ...(alternativeTriggers.length?{alternativeTriggers}:{}),
    movements,strandedTrains:normaliseStrandedTrains(raw.strandedTrains),includeSuggested:movements.length>0&&raw.includeSuggested===true,emptyStart:raw.emptyStart===true || raw.plan!=null || raw.sourcePlan!=null,...(raw.movementsEdited===true?{movementsEdited:true}:{}),
  };
 }
@@ -138,6 +142,8 @@ function Shell(){
  const [saving,setSaving]=useState(false),[importing,setImporting]=useState(false);
  const operation=useRef(false),pendingCreates=useRef(new Map());
  const [name,setName]=useState(''),[description,setDescription]=useState(''),[saveIntent,setSaveIntent]=useState(null);
+ const [draftTriggers,setDraftTriggers]=useState([]);
+ const [editingTrigger,setEditingTrigger]=useState(false);
  const [catalog,setCatalog]=useState({key:0,q:'',detail:null});
  const [hiddenPresets,setHiddenPresets]=useState(()=>{const ids=read('hiddenPresets',[]);return Array.isArray(ids)?ids.filter(id=>PRESETS.some(p=>p.id===id)):[];});
  const [activeSavedId,setActiveSavedId]=useState(()=>sharedRevisionNumber(initialEditing()?.revision)!==null?initialEditing()?.activeId??null:null);
@@ -282,6 +288,8 @@ function Shell(){
  function addArea(kind,id){const k=kind.toLowerCase();if(!set(s=>({...s,[k]:[...new Set([...s[k],id])]})))return;go('simulator');notify(kind+id+' added to scenario');}
  function saveDialog(copy=false,after=null){
    if(!requireLogin(()=>saveDialog(copy,after)))return;
+   setDraftTriggers(normalizeAlternativeTriggers(scenario.alternativeTriggers,scenario));
+   setEditingTrigger(false);
    setName((activeSaved?.name||titleCase(preset?.label||'New Scenario'))+(copy?' Copy':''));
    setDescription(activeSaved?.description||'');setSaveIntent({kind:'current',id:copy?null:activeSaved?.id,revision:copy?null:activeRevision,createId:crypto.randomUUID(),after});setModal('save');
  }
@@ -291,22 +299,21 @@ function Shell(){
    if(!requireLogin(saveFromDiagram))return;
    if(readOnly||operation.current)return;
    if(activeSavedId&&!activeSaved){saveDialog(true);notify('Save a new copy to preserve this working scenario.');return;}
-   if(!activeSaved){saveDialog();return;}
-   save(null,{name:activeSaved.name,description:activeSaved.description,
-     intent:{kind:'current',id:activeSaved.id,revision:activeRevision}});
+   saveDialog();
  }
- async function save(e,details){
+ async function save(e){
    e?.preventDefault();
-   if(operation.current)return;
-   const {name:saveName=name,description:saveDescription=description,intent=saveIntent}=details||{};
-   if(!requireLogin(()=>save(null,details)))return;
-   if(!saveName.trim())return;
+   const intent=saveIntent;
+   if(operation.current||!intent||!name.trim()||(intent.kind!=='metadata'&&editingTrigger))return;
+   if(!requireLogin(()=>save()))return;
    operation.current=true;setSaving(true);let after;
    try{
      const original=intent?.kind==='metadata'?await getSharedScenario(intent.id):null;
-     const savedConfiguration=original?.scenario??validScenario({...scenario,
-       movements:managedMovements.map(entry=>entry.spec),movementsEdited:true,includeSuggested:false});
-     const data={name:saveName,description:saveDescription,scenario:savedConfiguration};
+     const savedConfiguration=original?.scenario??{
+       ...validScenario({...scenario,movements:managedMovements.map(entry=>entry.spec),movementsEdited:true,includeSuggested:false}),
+       alternativeTriggers:normalizeAlternativeTriggers(draftTriggers,scenario),
+     };
+     const data={name,description,scenario:savedConfiguration};
      const returned=intent?.id
        ?await updateSharedScenario(intent.id,{...data,revision:sharedRevisionNumber(intent.revision)})
        :await createSharedScenario({...data,id:intent?.createId??crypto.randomUUID()});
@@ -422,7 +429,19 @@ function Shell(){
  {drawer&&!readOnly&&!saving&&!importing&&<Controls scenario={scenario} update={set} initial={drawer} close={()=>setDrawer(null)}/>}
  {modal==='delete'&&deleteTarget&&<Dialog title="Delete Scenario?" close={()=>setModal(null)}><div className="dialog-body"><p>{deleteTarget.kind==='saved'?'Remove “'+deleteTarget.name+'” from Unpublished Scenarios for everyone?':'Hide “'+deleteTarget.name+'” on this browser?'}</p><p className="subcopy">{deleteTarget.kind==='preset'?'You can restore built-in scenarios from the library.':'The current diagram will stay open.'}</p><div className="form-actions"><ActionButton variant="outline" onClick={()=>setModal(null)}>Cancel</ActionButton><ActionButton variant="outline" className="scenario-delete-confirm" disabled={saving} onClick={deleteScenario}><Trash2 size={15} aria-hidden/>Delete Scenario</ActionButton></div></div></Dialog>}
  {modal==='unsaved'&&<Dialog title="Unsaved Changes" eyebrow="UNPUBLISHED SCENARIOS" close={()=>{pendingSwitch.current=null;setModal(null);}}><div className="dialog-body"><p>{auth.user?'Save your changes before opening another scenario?':'Discard your simulator changes before opening another scenario?'}</p><div className="form-actions scenario-switch-actions"><ActionButton variant="ghost" onClick={()=>{pendingSwitch.current=null;setModal(null);}}>Cancel</ActionButton><ActionButton variant="outline" onClick={()=>{const next=pendingSwitch.current;pendingSwitch.current=null;setModal(null);next?.();}}>Discard Changes</ActionButton><ActionButton onClick={()=>saveDialog(false,pendingSwitch.current)}>{auth.user?'Save and Continue':'Sign In to Save'}</ActionButton></div></div></Dialog>}
- {modal==='save'&&auth.user&&<Dialog title={saveIntent?.kind==='metadata'?'Edit Scenario Details':saveIntent?.id?'Save Changes':'Save Scenario'} eyebrow="UNPUBLISHED SCENARIOS" close={()=>{pendingSwitch.current=null;setModal(null);}}><form onSubmit={save} className="dialog-body"><label className="form-field">Scenario Name<input autoFocus required maxLength={90} value={name} onChange={e=>setName(e.target.value)} placeholder="Name this scenario"/></label><label className="form-field scenario-description-field">Notes <span className="subcopy">Optional</span><textarea maxLength={600} rows={3} value={description} onChange={e=>setDescription(e.target.value)} placeholder="Add context for your team or your next session"/></label>{saveIntent?.kind!=='metadata'&&<ScenarioMetrics className="save-metrics" title="Configuration" metrics={[{id:'points',label:'Failed Points',value:scenario.failedPoints.length,displayValue:[...scenario.failedPoints].sort((a,b)=>a.localeCompare(b,undefined,{numeric:true})).join(', ')||'None'},{id:'ra',label:'RA Keys',value:scenario.ra.length,displayValue:[...scenario.ra].sort((a,b)=>a-b).map(id=>'RA'+id).join(', ')||'None'},{id:'tp',label:'TP Keys',value:scenario.tp.length,displayValue:[...scenario.tp].sort((a,b)=>a-b).map(id=>'TP'+id).join(', ')||'None'}]}/>}<p className="subcopy">Saved online for everyone to view. Signed-in editors can update, rename, or delete this scenario.</p><div className="form-actions"><ActionButton variant="ghost" type="button" onClick={()=>{pendingSwitch.current=null;setModal(null);}}>Cancel</ActionButton><ActionButton type="submit" disabled={!name.trim()||saving}><Save size={15}/>{saving?'Saving…':saveIntent?.id?'Save Changes':'Save'}</ActionButton></div></form></Dialog>}
+ {modal==='save'&&auth.user&&<Dialog title={saveIntent?.kind==='metadata'?'Edit Scenario Details':saveIntent?.id?'Save Changes':'Save Scenario'}
+   eyebrow="UNPUBLISHED SCENARIOS" close={()=>{pendingSwitch.current=null;setModal(null);}}>
+   <form onSubmit={save} className="dialog-body">
+     <label className="form-field">Scenario Name<input autoFocus required maxLength={90} value={name} onChange={e=>setName(e.target.value)} placeholder="Name this scenario"/></label>
+     <label className="form-field scenario-description-field">Notes <span className="subcopy">Optional</span><textarea maxLength={600} rows={3} value={description} onChange={e=>setDescription(e.target.value)} placeholder="Add context for your team or your next session"/></label>
+     {saveIntent?.kind!=='metadata'&&<AlternativeTriggers scenario={scenario} value={draftTriggers} onChange={setDraftTriggers} onEditingChange={setEditingTrigger} disabled={saving}/>}
+     <p className="subcopy">Saved online for everyone to view. Signed-in editors can update, rename, or delete this scenario.</p>
+     <div className="form-actions">
+       <ActionButton variant="ghost" type="button" onClick={()=>{pendingSwitch.current=null;setModal(null);}}>Cancel</ActionButton>
+       <ActionButton type="submit" disabled={!name.trim()||saving||(saveIntent?.kind!=='metadata'&&editingTrigger)}><Save size={15}/>{saving?'Saving…':saveIntent?.id?'Save Changes':'Save'}</ActionButton>
+     </div>
+   </form>
+ </Dialog>}
  {modal==='guide'&&<Dialog title="Workspace Guide" eyebrow="LINE 3 STUDIO" close={()=>setModal(null)}><div className="dialog-body fields"><Guide n="1" title="Choose the disruption" copy="Click a point on the diagram, or use the inspector to select failures, RA and TP Keys, and station track blockages."/><Guide n="2" title="Inspect the movement" copy="Switch between compact and full line. Use workspace search to open Service Assessment for the suggested service, excluded missions and source evidence."/><Guide n="3" title="Keep or share the scenario" copy="Sign in to save a scenario to Unpublished Scenarios. Choose Download GIF, then Compact GIF or Full-Line GIF to save a looping animation. You can export while the simulator is paused."/><p className="notice">Possession limits, stopping clearances and mission availability require operational confirmation.</p></div></Dialog>}
  {auth.canSignIn?<LoginPanel open={loginOpen} onClose={()=>{pendingLogin.current=null;setLoginOpen(false);}} onLogin={signIn}/>:loginOpen&&<Dialog title="Sign In" close={()=>setLoginOpen(false)}><div className="dialog-body"><p>Open the dashboard to sign in and manage unpublished scenarios.</p><a className="plain-button" href={secureDashboard} target="_blank" rel="noreferrer">Open Dashboard</a></div></Dialog>}
  <AccountPanel open={accountOpen&&!!auth.user} onClose={()=>setAccountOpen(false)} user={auth.user} onlineUsers={auth.onlineUsers}

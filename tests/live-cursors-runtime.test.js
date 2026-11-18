@@ -17,7 +17,7 @@ const password = 'Local-Cursor-Test-Password';
 const modulePaths = [
   'server/auth-api.js','server/auth-crypto.js','server/scenario-validation.js',
   'server/cursor-protocol.js','server/cursor-room.js','server/cursors-api.js',
-  'src/domain/catalog.js','src/domain/network.js','src/domain/strandedTrains.js',
+  'src/domain/catalog.js','src/domain/network.js','src/domain/scenarioTriggers.js','src/domain/strandedTrains.js',
 ];
 const dependencies = modulePaths.map(path=>({type:'ESModule',path:root+path}));
 const pagesEntry = `

@@ -4,28 +4,32 @@ import { EASE_OUT } from '../components/beui/lib/ease';
 import { ArrowLeft, Check, Clock3, Cloud, CloudOff, Copy, FilePenLine, FolderOpen, LoaderCircle, Pencil, Plus, RefreshCw, Search, ShieldCheck, TrainFront, Trash2, UploadCloud } from 'lucide-react';
 import { ActionButton, ScenarioMetrics, SearchInput } from '../components/ProUI';
 import { formatScenarioTime } from '../domain/scenarioLibrary.js';
+import { triggerSummary } from '../domain/scenarioTriggers.js';
 import './ScenarioManager.css';
 
 function searchText(entry) {
   const scenario = entry.scenario;
   return [entry.name, entry.description,
-    ...scenario.failedPoints, ...scenario.ra.map(id => `RA${id}`), ...scenario.tp.map(id => `TP${id}`),
-    ...scenario.blockedTracks.map(item => `${item.station} Track ${item.track}`),
+    ...[scenario, ...(scenario.alternativeTriggers || [])].flatMap(group => [
+      triggerSummary(group), ...group.blockedTracks.map(item => `${item.station} Track ${item.track}`),
+    ]),
     ...(scenario.movements || []).map(item => item.kind === 'mission' ? `DID ${item.mission}` : `${item.from} ${item.to} Track ${item.track} Shuttle`),
   ].join(' ').toLowerCase();
 }
 
 function ScenarioSummary({ scenario }) {
   const movements = scenario.movements || [];
-  const conditions = [
-    scenario.failedPoints.length ? scenario.failedPoints.join(', ') : null,
-    scenario.ra.length ? scenario.ra.map(id => `RA${id}`).join(', ') : null,
-    scenario.tp.length ? scenario.tp.map(id => `TP${id}`).join(', ') : null,
-    scenario.blockedTracks.length ? `${scenario.blockedTracks.length} Blocked ${scenario.blockedTracks.length === 1 ? 'Track' : 'Tracks'}` : null,
-  ].filter(Boolean);
+  const alternatives = scenario.alternativeTriggers || [];
   return <div className="scenario-manager-summary">
     <span><TrainFront size={12} aria-hidden />{movements.length} Selected {movements.length === 1 ? 'Movement' : 'Movements'}</span>
-    <span><ShieldCheck size={12} aria-hidden />{conditions.length ? conditions.join(' · ') : 'No Added Restrictions'}</span>
+    <span><ShieldCheck size={12} aria-hidden />{triggerSummary(scenario)}</span>
+    {alternatives.length > 0 && <details className="scenario-manager-triggers">
+      <summary>{alternatives.length} alternative {alternatives.length === 1 ? 'trigger' : 'triggers'}</summary>
+      <ul>{alternatives.map(group => {
+        const summary = triggerSummary(group);
+        return <li key={summary}>{summary}</li>;
+      })}</ul>
+    </details>}
   </div>;
 }
 
@@ -49,7 +53,8 @@ export function ScenarioManager({ items, activeId, dirty, readOnly=false, onCrea
         || a.name.localeCompare(b.name));
   }, [items, query, sort]);
   const withMovements = items.filter(item => item.scenario.movements?.length > 0).length;
-  const withProtection = items.filter(item => item.scenario.ra.length + item.scenario.tp.length > 0).length;
+  const withProtection = items.filter(({scenario}) => [scenario,...(scenario.alternativeTriggers || [])]
+    .some(group => group.ra.length || group.tp.length)).length;
 
   return <div className="scenario-manager">
     <header className="scenario-manager-head">

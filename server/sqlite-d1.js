@@ -8,6 +8,7 @@ export function createSqliteD1(filename = ':memory:') {
   sqlite.exec('PRAGMA foreign_keys=ON');
   sqlite.exec(readFileSync(new URL('../migrations/0001_shared_scenarios.sql', import.meta.url), 'utf8'));
   sqlite.exec(readFileSync(new URL('../migrations/0002_editor_accounts.sql', import.meta.url), 'utf8'));
+  sqlite.exec(readFileSync(new URL('../migrations/0003_test13a_alternative_trigger.sql', import.meta.url), 'utf8'));
   return {
     sqlite,
     prepare(sql) {
