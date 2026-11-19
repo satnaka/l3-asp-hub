@@ -23,13 +23,14 @@ function IconButton({label,children,...props}) {
 
 function EditableScenarioTitle({heading,editor}) {
   const [draft,setDraft]=useState(null);
-  const input=useRef(null),button=useRef(null),submitting=useRef(false);
+  const input=useRef(null),button=useRef(null),submitting=useRef(false),sourceSuggestion=useRef(null);
   const editing=draft!==null;
   useLayoutEffect(()=>{
     if(editing){input.current.focus({preventScroll:true});input.current.select();}
   },[editing]);
 
   function close(returnFocus){
+    sourceSuggestion.current=null;
     setDraft(null);
     if(returnFocus)requestAnimationFrame(()=>button.current?.focus({preventScroll:true}));
   }
@@ -39,14 +40,19 @@ function EditableScenarioTitle({heading,editor}) {
     if(!value||editor.saving||submitting.current)return;
     submitting.current=true;
     try {
-      if(await editor.onSave(value))close(true);
+      if(await editor.onSave(value,sourceSuggestion.current))close(true);
     } finally {
       submitting.current=false;
     }
   }
+  if(!editing&&!editor.available)return <h2>{heading}</h2>;
   if(!editing)return <h2 aria-label={heading}>
     <button type="button" ref={button} className="l3-title-button" aria-label="Rename scenario title"
-      disabled={editor.saving} onClick={()=>setDraft(editor.value)}><span>{heading}</span><Pencil aria-hidden/></button>
+      disabled={editor.saving} onClick={()=>{
+        // The library may refresh and select another match while the user types.
+        sourceSuggestion.current=editor.sourceSuggestion;
+        setDraft(editor.value);
+      }}><span>{heading}</span><Pencil aria-hidden/></button>
   </h2>;
   return <form className="l3-title-form" aria-busy={editor.saving} onSubmit={submit}
     onKeyDown={event=>{
@@ -55,7 +61,7 @@ function EditableScenarioTitle({heading,editor}) {
     }}
     onBlur={event=>{
       if(submitting.current||event.currentTarget.contains(event.relatedTarget))return;
-      if(draft.trim()&&draft.trim()!==editor.value)editor.onBlur?.(draft.trim());
+      if(!sourceSuggestion.current&&draft.trim()&&draft.trim()!==editor.value)editor.onBlur?.(draft.trim());
       close(false);
     }}>
     <input aria-label="Scenario title" ref={input} maxLength={90} required pattern=".*\S.*"

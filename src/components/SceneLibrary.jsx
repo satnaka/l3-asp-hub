@@ -65,7 +65,7 @@ function TerminalThumbnail({ scenario }) {
   );
 }
 
-export function SceneLibrary({ presets=PRESETS, activeId, activeSaved, workingTitle, dirty, canManage=false, canSave=false, savedCount=0, onSelect, onNew, onSaveCopy, onManage,
+export function SceneLibrary({ presets=PRESETS, activeId, activeSaved, workingTitle, dirty, canManage=false, canSave=false, savedCount=0, onSelect, onNew, onResumeDraft, onSaveCopy, onManage,
   onDeletePreset, hiddenPresetCount=0, onRestorePresets, libraryLoading=false, libraryError='' }) {
   const [category, setCategory] = useState('All');
   const reduceMotion = useReducedMotion();
@@ -84,6 +84,9 @@ export function SceneLibrary({ presets=PRESETS, activeId, activeSaved, workingTi
           <ActionButton variant="outline" className="scene-library-action" onClick={onNew}>
             <FilePlus2 size={14} aria-hidden /> New Scenario
           </ActionButton>
+          {onResumeDraft&&<ActionButton variant="outline" className="scene-library-action" onClick={onResumeDraft}>
+            <RotateCcw size={14} aria-hidden /> Resume Draft
+          </ActionButton>}
         </div>
         <div className="scene-working-copy" aria-label="Current Scenario">
           <strong>{workingTitle || activeSaved?.name || 'New Scenario'}</strong>

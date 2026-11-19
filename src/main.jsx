@@ -83,21 +83,35 @@ function redirectLegacyLibrary(){
  history.replaceState(history.state,'',url);
 }
 const defaultPage=()=>pages.find(p=>p[0]===location.hash.slice(1))?.[0]||'simulator';
-function initialScenario(){
+function initialWorkspace(){
  if(defaultPage()==='simulator'){
    const params=new URLSearchParams(location.search);
    const point=params.get('point')?.toUpperCase();
    const selectedPoint=POINTS.some(p=>p.id===point);
    const keyList=family=>(params.get(family)||'').split(',').filter(n=>/^\d+$/.test(n)).map(Number);
-   if(selectedPoint)return validScenario({failedPoints:[point],ra:keyList('ra'),tp:keyList('tp')});
+   if(selectedPoint)return {scenario:validScenario({failedPoints:[point],ra:keyList('ra'),tp:keyList('tp')})};
    const preset=PRESETS.find(item=>item.id===params.get('scenario'));
-   if(preset)return validScenario(preset.scenario);
+   if(preset)return {scenario:validScenario(preset.scenario)};
  }
- return validScenario(read('current',null));
+ // A refresh or history traversal continues this tab. A newly opened URL
+ // starts normal service even if the browser has a draft from another visit.
+ const navigation=performance.getEntriesByType('navigation')[0]?.type;
+ if(navigation==='reload'||navigation==='back_forward'){
+   try{
+     const tab=JSON.parse(sessionStorage.getItem('line3-studio:workspace'));
+     if(tab?.scenario)return {...tab,scenario:validScenario(tab.scenario)};
+   }catch{ /* Browser storage is optional. */ }
+ }
+ return {scenario:validScenario(null)};
 }
-function initialEditing(){
- const params=new URLSearchParams(location.search);
- return ['scenario','point','plan'].some(key=>params.has(key))?null:read('editing',null);
+function recoverableDraft(){
+ // Older versions saved the diagram and editing context in separate keys.
+ const draft=read('lastDraft',{scenario:read('current',null),editing:read('editing',null)});
+ if(!draft?.scenario||!draft.editing?.baseline)return null;
+ const scenario=validScenario(draft.scenario);
+ const editing=draft.editing;
+ if(!editing.draftTitle&&scenarioSnapshot(scenario)===scenarioSnapshot(validScenario(editing.baseline)))return null;
+ return {scenario,editing};
 }
 function clearPresetLink(){
  const url=new URL(location.href);
@@ -115,7 +129,10 @@ function Shell(){
  const [loginOpen,setLoginOpen]=useState(false),[accountOpen,setAccountOpen]=useState(false);
  const pendingLogin=useRef(null);
  const [page,setPage]=useState(defaultPage);
- const scenarioHistory=useScenarioHistory(initialScenario,validScenario);
+ const [startup]=useState(initialWorkspace);
+ const [previousDraft,setPreviousDraft]=useState(recoverableDraft);
+ const lastDraftWritten=useRef(null);
+ const scenarioHistory=useScenarioHistory(startup.scenario,validScenario);
  const workspaceScenario=scenarioHistory.scenario;
  const [exploration,setExploration]=useState(null);
  const [capture,setCapture]=useState(null);
@@ -146,7 +163,7 @@ function Shell(){
  const [name,setName]=useState(''),[description,setDescription]=useState(''),[saveIntent,setSaveIntent]=useState(null);
  const [catalog,setCatalog]=useState({key:0,q:'',detail:null});
  const [hiddenPresets,setHiddenPresets]=useState(()=>{const ids=read('hiddenPresets',[]);return Array.isArray(ids)?ids.filter(id=>PRESETS.some(p=>p.id===id)):[];});
- const [activeSavedId,setActiveSavedId]=useState(()=>sharedRevisionNumber(initialEditing()?.revision)!==null?initialEditing()?.activeId??null:null);
+ const [activeSavedId,setActiveSavedId]=useState(()=>sharedRevisionNumber(startup.editing?.revision)!==null?startup.editing.activeId??null:null);
  const [editMode,setEditMode]=useState(false);
  const viewMode=Boolean(activeSavedId)&&!editMode;
  const exploring=viewMode&&exploration!==null;
@@ -154,12 +171,12 @@ function Shell(){
  const scenario=capturing?capture.scenario:exploring?exploration.scenario:workspaceScenario;
  const viewingSavedAlternative=exploring&&exploration.savedAlternative===true;
  const useSavedMovements=capturing||(Boolean(activeSavedId)&&(!exploring||viewingSavedAlternative));
- const [activeRevision,setActiveRevision]=useState(()=>initialEditing()?.revision??scenarioRecordRevision(saved.find(item=>item.id===activeSavedId)));
+ const [activeRevision,setActiveRevision]=useState(()=>startup.editing?.revision??null);
  const [draftTitle,setDraftTitle]=useState(()=>{
-   const value=initialEditing()?.draftTitle;
+   const value=startup.editing?.draftTitle;
    return typeof value==='string'&&value.trim()&&value.length<=90?value.trim():null;
  });
- const [draftBaseline,setDraftBaseline]=useState(()=>scenarioSnapshot(validScenario(initialEditing()?.baseline??workspaceScenario)));
+ const [draftBaseline,setDraftBaseline]=useState(()=>scenarioSnapshot(validScenario(startup.editing?.baseline??workspaceScenario)));
  const [deleteTarget,setDeleteTarget]=useState(null);
  const pendingSwitch=useRef(null);
  const {notify}=useNotifications();
@@ -181,7 +198,7 @@ function Shell(){
  }},[auth.user?.id]);
  useEffect(()=>{function updatePage(){redirectLegacyLibrary();setPage(defaultPage());setDrawer(null);setModal(null);}window.addEventListener('hashchange',updatePage);return()=>window.removeEventListener('hashchange',updatePage);},[]);
  useEffect(()=>{if(page!=='simulator'){setCapture(null);setExploration(null);}},[page]);
- useEffect(()=>{write('current',workspaceScenario);},[workspaceScenario]);useEffect(()=>{document.documentElement.dataset.theme=theme;document.documentElement.classList.toggle('dark',theme==='dark');document.documentElement.style.colorScheme=theme;write('appearance',appearance);document.querySelector('meta[name=theme-color]')?.setAttribute('content',theme==='dark'?'#000000':'#fff');},[theme,appearance]);
+ useEffect(()=>{document.documentElement.dataset.theme=theme;document.documentElement.classList.toggle('dark',theme==='dark');document.documentElement.style.colorScheme=theme;write('appearance',appearance);document.querySelector('meta[name=theme-color]')?.setAttribute('content',theme==='dark'?'#000000':'#fff');},[theme,appearance]);
  const baseAssessment=useMemo(()=>evaluate(scenario),[scenario]);
  const hasIncident=Boolean(scenario.failedPoints.length||scenario.ra.length||scenario.tp.length||scenario.blockedTracks.length);
  const [preferredSuggestion,setPreferredSuggestion]=useState(null);
@@ -258,7 +275,28 @@ function Shell(){
    clearPresetLink();
    setDraftTitle(next===defaultTitle?null:next);
  }
- useEffect(()=>{write('editing',{activeId:activeSavedId,baseline:JSON.parse(draftBaseline),revision:activeRevision,draftTitle});},[activeSavedId,draftBaseline,activeRevision,draftTitle]);
+ useEffect(()=>{
+   const workspace={scenario:workspaceScenario,editing:{activeId:activeSavedId,baseline:JSON.parse(draftBaseline),revision:activeRevision,draftTitle}};
+   const serialized=JSON.stringify(workspace);
+   try{sessionStorage.setItem('line3-studio:workspace',serialized);}catch{ /* Keep the simulator usable without storage. */ }
+   if(dirty){
+     if(write('lastDraft',workspace)){
+       lastDraftWritten.current=serialized;
+       setPreviousDraft(null);
+     }
+   }else if(lastDraftWritten.current){
+     // Saving or discarding this draft must not clear a newer one in another tab.
+     if(JSON.stringify(read('lastDraft',false))===lastDraftWritten.current)write('lastDraft',false);
+     lastDraftWritten.current=null;
+   }
+ },[workspaceScenario,activeSavedId,draftBaseline,activeRevision,draftTitle,dirty]);
+ useEffect(()=>{
+   if(dirty)return;
+   const changes=new Set(['line3-studio:lastDraft','line3-studio:current','line3-studio:editing']);
+   const sync=event=>{if(event.key===null||changes.has(event.key))setPreviousDraft(recoverableDraft());};
+   window.addEventListener('storage',sync);
+   return()=>window.removeEventListener('storage',sync);
+ },[dirty]);
  useEffect(()=>{if(!dirty)return;const warn=event=>{event.preventDefault();event.returnValue='';};window.addEventListener('beforeunload',warn);return()=>window.removeEventListener('beforeunload',warn);},[dirty]);
  const libraryPresets=PRESETS.filter(item=>!hiddenPresets.includes(item.id));
  const movements=useMemo(()=>scenario.movements.map(spec=>evaluateMovement(spec,scenario,result)),[scenario,result]);
@@ -299,6 +337,20 @@ function Shell(){
    });
  }
  function fresh(){requestSwitch(()=>{switchWorkspace({...emptyScenario(),emptyStart:true});notify('New Scenario · No Train Movements');});}
+ function resumeDraft(){
+   requestSwitch(()=>{
+     // The last draft may have been saved or discarded in a different tab.
+     const draft=recoverableDraft();
+     if(!draft){setPreviousDraft(null);return;}
+     const {scenario,editing}=draft;
+     const id=sharedRevisionNumber(editing.revision)!==null?editing.activeId:null;
+     if(id&&!requireLogin(resumeDraft))return;
+     switchWorkspace(scenario,id,editing.revision??null);
+     setEditMode(true);setDraftBaseline(scenarioSnapshot(validScenario(editing.baseline)));
+     setDraftTitle(typeof editing.draftTitle==='string'?editing.draftTitle.trim().slice(0,90)||null:null);
+     setPreviousDraft(null);
+   });
+ }
  function togglePoint(point){setConditions(s=>({...s,failedPoints:s.failedPoints.includes(point)?s.failedPoints.filter(p=>p!==point):[...s.failedPoints,point]}));}
  function toggleStation(station,track){setConditions(s=>toggleTrackBlock(s,station,track));}
  function addStrandedTrain(location){
@@ -340,10 +392,17 @@ function Shell(){
    if(!id&&!copy&&!draftCreateId.current)draftCreateId.current=crypto.randomUUID();
    return {kind:'current',id,revision:id?activeRevision:null,createId:copy?crypto.randomUUID():id?null:draftCreateId.current,configuration,titleOnly};
  }
- function saveInlineTitle(value){
+ async function saveInlineTitle(value,sourceSuggestion){
    const next=value.trim();
-   if(!next||next.length>90||!auth.userRef.current||operation.current||capturing||alt||
-     (exploring&&!viewingSavedAlternative))return false;
+   if(!next||next.length>90||!auth.userRef.current||operation.current||capturing||alt)return false;
+   if(sourceSuggestion){
+     if(next===sourceSuggestion.name)return true;
+     const intent={kind:'metadata',id:sourceSuggestion.id,revision:scenarioRecordRevision(sourceSuggestion)};
+     const updated=await save(null,{intent,name:next,description:sourceSuggestion.description});
+     if(updated)setPreferredSuggestion(sourceSuggestion.id);
+     return updated;
+   }
+   if(exploring&&!viewingSavedAlternative)return false;
    if(activeSavedId&&!activeSaved){notify('This scenario is no longer in the library. Use Save to save a copy.','error');return false;}
    if(viewMode&&next===activeSaved.name)return true;
    // Viewing a saved record (including its alternative) only changes its name.
@@ -452,13 +511,14 @@ function Shell(){
  const actions=[...(page==='simulator'?[assessmentAction]:[]),...pages.map(([id,label,icon])=>({id,label,icon,group:'Workspace',onSelect:()=>go(id)})),...libraryPresets.map(p=>({id:'preset-'+p.id,label:titleCase(p.label),icon:SlidersHorizontal,group:'Load Scenario',onSelect:()=>loadPreset(p.id)})),...saved.map(entry=>({id:'saved-'+entry.id,label:entry.name,icon:FilePenLine,group:'Unpublished Scenarios',onSelect:()=>loadSaved(entry)})),...POINTS.map(p=>({id:'point-'+p.id,label:p.id+' · '+p.station,description:'Toggle point failure',group:'Points',icon:CircleDot,onSelect:()=>{go('simulator');togglePoint(p.id);}})),...MISSIONS.map(m=>({id:'mission-'+m.id,label:'DID '+m.id,description:m.description,group:'Missions',icon:Route,onSelect:()=>go('missions',{detail:m})}))];
  const alt=preview?result.options.find(option=>option.status==='candidate'&&option.service?.id===preview):null;
  const explicitOnly=useSavedMovements||scenario.movementsEdited||(scenario.emptyStart&&!hasIncident);
+ const usesIncidentTitle=hasIncident&&!movements.length&&!scenario.movementsEdited;
  const workingDisplay=useMemo(()=>{
    const display=movementPreview(result,movements,!useSavedMovements&&scenario.includeSuggested,explicitOnly);
-   if(useSavedMovements||(!movements.length&&!scenario.movementsEdited&&hasIncident)){
+   if(useSavedMovements||usesIncidentTitle){
      return {...display,title:result.title,movementContext:result.movementContext,manualPreview:true};
    }
    return display;
- },[result,movements,scenario.includeSuggested,explicitOnly,hasIncident,useSavedMovements,scenario.movementsEdited]);
+ },[result,movements,scenario.includeSuggested,explicitOnly,usesIncidentTitle,useSavedMovements]);
  const managedMovements=useMemo(()=>managedMovementEntries(movements,workingDisplay.services),[movements,workingDisplay.services]);
  const displayed=useMemo(()=>alt?{...result,status:'candidate',services:[alt.service],manualPreview:true,
    title:'Independent Mission Preview · '+(alt.mission?'DID '+alt.mission:alt.label),movementContext:'',summary:alt.reason}:workingDisplay,[alt,result,workingDisplay]);
@@ -501,8 +561,10 @@ function Shell(){
    onToggleArea:(family,id)=>{if(capturing&&(family==='ra'||family==='tp'))setConditions(s=>({...s,[family]:s[family].includes(id)?s[family].filter(key=>key!==id):[...s[family],id]}));},
  };
  const titleOverride=!viewMode&&!capturing&&!alt?draftTitle:null;
- const titleEditor=auth.user&&!capturing&&!alt&&!importing&&(!viewMode||activeSaved)&&(!exploring||viewingSavedAlternative)
-   ?{value:viewMode?activeSaved.name:workingTitle,saving,onSave:saveInlineTitle,onBlur:viewMode?null:stageTitle}:null;
+ const titleSuggestion=usesIncidentTitle&&!useSavedMovements&&!titleOverride?suggestion:null;
+ const titleEditor=auth.user&&!capturing&&!alt&&!importing&&(!viewMode||activeSaved||titleSuggestion)
+   ?{available:!exploring||viewingSavedAlternative||!!titleSuggestion,sourceSuggestion:titleSuggestion,
+     value:titleSuggestion?.name??(viewMode?activeSaved?.name:workingTitle),saving,onSave:saveInlineTitle,onBlur:viewMode?null:stageTitle}:null;
  const scenarioName=titleOverride||activeSaved?.name||preset?.label||'Custom Scenario';
  function previewMission(route){setPreview(route.id);setModal(null);setMobilePane('canvas');}
  return <TipProvider><LiveCursorOverlay user={auth.user} page={page}/><a className="skip" href="#content" onClick={e=>{e.preventDefault();document.querySelector('main')?.focus();}}>Skip to main content</a>
@@ -513,7 +575,7 @@ function Shell(){
      <nav className="mobile-panes" aria-label="Studio panels">{[['canvas','Canvas',MonitorPlay],['library','Scenarios',Layers3],['inspector','Configure',SlidersHorizontal]].map(([id,label,Icon])=><ActionButton variant="ghost" size="sm" key={id} aria-pressed={mobilePane===id} onClick={()=>setMobilePane(id)}><Icon size={13}/>{label}</ActionButton>)}</nav>
      <StudioPanels scenario={scenario} mobilePane={mobilePane} onNew={fresh} onManage={()=>go('saved')}
        library={<SceneLibrary presets={libraryPresets} activeId={activeSaved?null:preset?.id} activeSaved={activeSaved} workingTitle={viewMode?null:draftTitle} canManage={!!auth.user} canSave={!!auth.user&&!exploring&&!capturing} dirty={dirty} savedCount={saved.length} libraryLoading={library.loading} libraryError={library.error}
-         onSelect={loadPreset} onNew={fresh} onSaveCopy={()=>saveDialog(true)} onManage={()=>go('saved')}
+         onSelect={loadPreset} onNew={fresh} onResumeDraft={previousDraft?resumeDraft:null} onSaveCopy={()=>saveDialog(true)} onManage={()=>go('saved')}
          onDeletePreset={entry=>requestDelete('preset',entry)}
          hiddenPresetCount={hiddenPresets.length} onRestorePresets={restorePresets}/>}
        inspector={<ScenarioInspector key={timerSession} capturingTrigger={capturing} readOnly={saving||importing} movements={managedMovements} onUpdateMovement={updateMovement} onAddMovements={addMovements} onRemoveMovement={removeMovement}
