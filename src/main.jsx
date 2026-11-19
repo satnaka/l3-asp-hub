@@ -142,7 +142,7 @@ function Shell(){
  const [publishedLocal,setPublishedLocal]=useState(()=>read('publishedLocal',{}));
  const localPending=localSaved.filter(entry=>!publishedLocal[entry.id]?.done);
  const [saving,setSaving]=useState(false),[importing,setImporting]=useState(false);
- const operation=useRef(false),pendingCreates=useRef(new Map());
+ const operation=useRef(false),pendingCreates=useRef(new Map()),draftCreateId=useRef(null);
  const [name,setName]=useState(''),[description,setDescription]=useState(''),[saveIntent,setSaveIntent]=useState(null);
  const [catalog,setCatalog]=useState({key:0,q:'',detail:null});
  const [hiddenPresets,setHiddenPresets]=useState(()=>{const ids=read('hiddenPresets',[]);return Array.isArray(ids)?ids.filter(id=>PRESETS.some(p=>p.id===id)):[];});
@@ -251,7 +251,7 @@ function Shell(){
  const workingTitle=draftTitle??defaultTitle;
  const titleChanged=draftTitle!==null&&draftTitle!==defaultTitle;
  const dirty=configurationDirty||titleChanged;
- function confirmTitle(value){
+ function stageTitle(value){
    if(!auth.userRef.current||viewMode||capturing||operation.current)return;
    const next=value.trim();
    if(!next||next.length>90)return;
@@ -281,6 +281,7 @@ function Shell(){
  }
  function go(id,options={}){setMobilePane('canvas');setCatalog({key:Date.now(),q:options.q||'',detail:options.detail||null});setPage(id);setModal(null);setDrawer(null);if(location.hash!=='#'+id)location.hash=id;window.scrollTo({top:0});}
  function switchWorkspace(next,id=null,revision=scenarioRecordRevision(saved.find(item=>item.id===id))){
+   draftCreateId.current=null;
    setDraftTitle(null);setCapture(null);setExploration(null);setPreferredSuggestion(null);resetAspTimer();setTimerSession(i=>i+1);applyScenario(next,'reset');setActiveSavedId(id);setEditMode(!id);
    setDraftBaseline(scenarioSnapshot(validScenario(next)));setActiveRevision(revision);go('simulator');
  }
@@ -326,7 +327,7 @@ function Shell(){
    if(set(s=>({...s,strandedTrains:normaliseStrandedTrains(s.strandedTrains.map(train=>train.id===id?{...train,trainId}:train))})))notify('Train ID Saved');
  }
  function addArea(kind,id){const k=kind.toLowerCase();if(!setConditions(s=>({...s,[k]:[...new Set([...s[k],id])]})))return;go('simulator');notify(kind+id+' added to scenario');}
- function diagramSaveIntent(copy=false){
+ function diagramSaveIntent(copy=false,saveName=workingTitle){
    const id=copy?null:activeSaved?.id;
    const movements=snapshotDiagramMovements(workspaceScenario.movements,displayed.services);
    const configuration={
@@ -335,8 +336,20 @@ function Shell(){
    };
    // A pure rename may preserve legacy stored fields. A newly drawn mission
    // still needs to be written, even if the only other change was the title.
-   const titleOnly=Boolean(id&&titleChanged&&!configurationDirty&&movements.length===workspaceScenario.movements.length);
-   return {kind:'current',id,revision:id?activeRevision:null,createId:id?null:crypto.randomUUID(),configuration,titleOnly};
+   const titleOnly=Boolean(id&&saveName!==defaultTitle&&!configurationDirty&&movements.length===workspaceScenario.movements.length);
+   if(!id&&!copy&&!draftCreateId.current)draftCreateId.current=crypto.randomUUID();
+   return {kind:'current',id,revision:id?activeRevision:null,createId:copy?crypto.randomUUID():id?null:draftCreateId.current,configuration,titleOnly};
+ }
+ function saveInlineTitle(value){
+   const next=value.trim();
+   if(!next||next.length>90||!auth.userRef.current||operation.current||capturing||alt||
+     (exploring&&!viewingSavedAlternative))return false;
+   if(activeSavedId&&!activeSaved){notify('This scenario is no longer in the library. Use Save to save a copy.','error');return false;}
+   if(viewMode&&next===activeSaved.name)return true;
+   // Viewing a saved record (including its alternative) only changes its name.
+   // An editor submitting a working diagram also saves the current movements.
+   const intent=viewMode?{kind:'metadata',id:activeSaved.id,revision:activeRevision}:diagramSaveIntent(false,next);
+   return save(null,{intent,name:next,description:activeSaved?.description||''});
  }
  function saveDialog(copy=false,after=null){
    if(!requireLogin(()=>saveDialog(copy,after)))return;
@@ -358,7 +371,7 @@ function Shell(){
    e?.preventDefault();
    const intent=direct?.intent??saveIntent;
    const saveName=direct?.name??name;
-   if(operation.current||!intent||!saveName.trim()||capturing||exploring)return;
+   if(operation.current||!intent||!saveName.trim()||capturing||(exploring&&intent.kind!=='metadata'))return false;
    if(!requireLogin(()=>save(null,direct)))return;
    operation.current=true;setSaving(true);let after;
    try{
@@ -370,6 +383,7 @@ function Shell(){
        :await createSharedScenario({...data,id:intent?.createId??crypto.randomUUID()});
      const entry=library.accept(returned);
      if(intent?.kind!=='metadata'){
+       draftCreateId.current=null;
        const alternative=newAlternativeAfterSave(JSON.parse(draftBaseline),entry.scenario);
        setExploration(alternative?{savedAlternative:true,selectingConditions:false,scenario:{...entry.scenario,...alternative}}:null);
        setDraftTitle(null);setCapture(null);applyScenario(entry.scenario,'replace');setActiveSavedId(entry.id);setDraftBaseline(scenarioSnapshot(entry.scenario));
@@ -377,9 +391,10 @@ function Shell(){
      }else if(entry.id===activeSavedId&&activeRevision===intent.revision)setActiveRevision(scenarioRecordRevision(entry));
      setModal(null);notify(intent?.id?'Scenario updated':'Saved to Unpublished Scenarios');
      after=intent?.after;pendingSwitch.current=null;
-   }catch(error){notify(error.message||'Could not save this scenario. Your draft is still on this device.','error');library.refresh();}
+   }catch(error){notify(error.message||'Could not save this scenario. Your draft is still on this device.','error');library.refresh();return false;}
    finally{operation.current=false;setSaving(false);}
    after?.();
+   return true;
  }
  async function duplicateScenario(entry){
    if(operation.current)return;
@@ -486,7 +501,8 @@ function Shell(){
    onToggleArea:(family,id)=>{if(capturing&&(family==='ra'||family==='tp'))setConditions(s=>({...s,[family]:s[family].includes(id)?s[family].filter(key=>key!==id):[...s[family],id]}));},
  };
  const titleOverride=!viewMode&&!capturing&&!alt?draftTitle:null;
- const titleEditor=auth.user&&!viewMode&&!capturing&&!alt&&!saving&&!importing?{value:workingTitle,onConfirm:confirmTitle}:null;
+ const titleEditor=auth.user&&!capturing&&!alt&&!importing&&(!viewMode||activeSaved)&&(!exploring||viewingSavedAlternative)
+   ?{value:viewMode?activeSaved.name:workingTitle,saving,onSave:saveInlineTitle,onBlur:viewMode?null:stageTitle}:null;
  const scenarioName=titleOverride||activeSaved?.name||preset?.label||'Custom Scenario';
  function previewMission(route){setPreview(route.id);setModal(null);setMobilePane('canvas');}
  return <TipProvider><LiveCursorOverlay user={auth.user} page={page}/><a className="skip" href="#content" onClick={e=>{e.preventDefault();document.querySelector('main')?.focus();}}>Skip to main content</a>

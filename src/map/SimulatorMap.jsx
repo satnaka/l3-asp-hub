@@ -23,36 +23,46 @@ function IconButton({label,children,...props}) {
 
 function EditableScenarioTitle({heading,editor}) {
   const [draft,setDraft]=useState(null);
-  const input=useRef(null),button=useRef(null);
+  const input=useRef(null),button=useRef(null),submitting=useRef(false);
   const editing=draft!==null;
   useLayoutEffect(()=>{
     if(editing){input.current.focus({preventScroll:true});input.current.select();}
   },[editing]);
 
-  function close(apply,returnFocus){
-    const value=draft.trim();
-    if(apply&&value&&value!==editor.value)editor.onConfirm(value);
+  function close(returnFocus){
     setDraft(null);
     if(returnFocus)requestAnimationFrame(()=>button.current?.focus({preventScroll:true}));
   }
+  async function submit(event){
+    event.preventDefault();
+    const value=draft.trim();
+    if(!value||editor.saving||submitting.current)return;
+    submitting.current=true;
+    try {
+      if(await editor.onSave(value))close(true);
+    } finally {
+      submitting.current=false;
+    }
+  }
   if(!editing)return <h2 aria-label={heading}>
     <button type="button" ref={button} className="l3-title-button" aria-label="Rename scenario title"
-      onClick={()=>setDraft(editor.value)}><span>{heading}</span><Pencil aria-hidden/></button>
+      disabled={editor.saving} onClick={()=>setDraft(editor.value)}><span>{heading}</span><Pencil aria-hidden/></button>
   </h2>;
-  return <form className="l3-title-form"
-    onSubmit={event=>{event.preventDefault();close(true,true);}}
+  return <form className="l3-title-form" aria-busy={editor.saving} onSubmit={submit}
     onKeyDown={event=>{
-      if(event.nativeEvent.isComposing)return;
-      if(event.key==='Escape'){event.preventDefault();event.stopPropagation();close(false,true);}
+      if(event.nativeEvent.isComposing||submitting.current)return;
+      if(event.key==='Escape'){event.preventDefault();event.stopPropagation();close(true);}
     }}
     onBlur={event=>{
-      if(!event.currentTarget.contains(event.relatedTarget))close(true,false);
+      if(submitting.current||event.currentTarget.contains(event.relatedTarget))return;
+      if(draft.trim()&&draft.trim()!==editor.value)editor.onBlur?.(draft.trim());
+      close(false);
     }}>
     <input aria-label="Scenario title" ref={input} maxLength={90} required pattern=".*\S.*"
-      value={draft} onChange={event=>setDraft(event.target.value)} />
-    <button type="submit" aria-label="Apply title" onPointerDown={event=>event.preventDefault()}><Check size={16} aria-hidden/></button>
-    <button type="button" aria-label="Cancel rename" onPointerDown={event=>event.preventDefault()}
-      onClick={()=>close(false,true)}><X size={16} aria-hidden/></button>
+      enterKeyHint="done" readOnly={editor.saving} value={draft} onChange={event=>setDraft(event.target.value)} />
+    <button type="submit" aria-label="Save scenario title" disabled={editor.saving} onPointerDown={event=>event.preventDefault()}><Check size={16} aria-hidden/></button>
+    <button type="button" aria-label="Cancel rename" disabled={editor.saving} onPointerDown={event=>event.preventDefault()}
+      onClick={()=>close(true)}><X size={16} aria-hidden/></button>
   </form>;
 }
 
