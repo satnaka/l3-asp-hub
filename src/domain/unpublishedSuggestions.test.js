@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {evaluate} from './simulatorEngine.js';
-import {matchingUnpublishedScenarios, unpublishedSuggestion} from './unpublishedSuggestions.js';
+import {emptyScenario, evaluate} from './simulatorEngine.js';
+import {matchingUnpublishedScenarios, startConditionQuery, unpublishedSuggestion, updateSimulationConditions} from './unpublishedSuggestions.js';
 import {evaluateMovement} from './manualMovements.js';
 import {snapshotDiagramMovements} from './movementEditing.js';
 import {movementPreview} from '../map/movementPreview.js';
@@ -9,6 +9,75 @@ import {movementPreview} from '../map/movementPreview.js';
 const mission = id => ({kind:'mission', mission:id});
 const shuttle = (from,to,track) => ({kind:'shuttle', from, to, track});
 const record = (id,scenario,updatedAt=1) => ({id, name:id, updatedAt, scenario});
+
+test('each incident replaces normal service with matching movements until the final condition is cleared', () => {
+  const alternatives = [
+    {ra:[6]}, {tp:[6]}, {blockedTracks:[{station:'3C2',track:1}]},
+  ];
+  const saved = record('western incident', {failedPoints:['P06'], alternativeTriggers:alternatives,
+    movements:[mission(1554),shuttle('3A1','3A2',1)]});
+  for (const trigger of [{failedPoints:['P06']}, ...alternatives]) {
+    const start = {...emptyScenario(),movements:[mission(1539)],movementsEdited:true};
+    const active = updateSimulationConditions(start, s => ({...s,...trigger}));
+    assert.deepEqual(active.movements,[]);
+    assert.ok(!active.movementsEdited);
+    const [match] = matchingUnpublishedScenarios(active,[saved]);
+    assert.equal(match,saved);
+    const {services} = unpublishedSuggestion(match,active,evaluate(active));
+    assert.deepEqual(services.map(route => route.mission ?? route.id),[1554,'sh-3A1-3A2-1']);
+    const combined = updateSimulationConditions(active, s => ({...s,failedPoints:[...s.failedPoints,'P31']}));
+    assert.deepEqual(matchingUnpublishedScenarios(combined,[saved]),[]);
+    assert.deepEqual(evaluate(combined).services,[]);
+    const clear = updateSimulationConditions(combined, s => ({...s,...emptyScenario()}));
+    assert.deepEqual(evaluate(clear).services.map(route => route.mission),[1539]);
+  }
+});
+
+test('an empty New Scenario stays blank until a selection changes and authored movements survive condition edits', () => {
+  const blank = {...emptyScenario(),emptyStart:true,movements:[]};
+  const noop = updateSimulationConditions(blank, s => ({...s,tp:[]}));
+  assert.deepEqual(evaluate(noop).services,[]);
+  const active = updateSimulationConditions(blank, s => ({...s,ra:[6]}));
+  const cleared = updateSimulationConditions(active, s => ({...s,ra:[]}));
+  assert.deepEqual(evaluate(cleared).services.map(route => route.mission),[1539]);
+
+  const moves = [mission(1554),shuttle('3A1','3A2',1)];
+  const authored = {...blank,movements:moves,movementsEdited:true};
+  const changed = updateSimulationConditions(authored, s => ({...s,tp:[6]}));
+  assert.deepEqual(changed.movements,moves);
+  assert.equal(changed.movementsEdited,true);
+});
+
+test('a selected shuttle stays alongside the replacement mission and the returning normal service', () => {
+  const ownShuttle = shuttle('3A1','3A2',1);
+  const start = {...emptyScenario(),emptyStart:true,movementsEdited:true,movements:[mission(1539),ownShuttle]};
+  const saved = record('P06 response',{failedPoints:['P06'],movements:[mission(1554)]});
+  const active = updateSimulationConditions(start, s => ({...s,failedPoints:['P06']}));
+  const clear = updateSimulationConditions(active, s => ({...s,failedPoints:[]}));
+  for (const [scenario,expectedMission] of [[active,1554],[clear,1539]]) {
+    assert.deepEqual(scenario.movements,[ownShuttle]);
+    const assessment = evaluate(scenario);
+    const [match] = matchingUnpublishedScenarios(scenario,[saved]);
+    const services = match ? unpublishedSuggestion(match,scenario,assessment).services : assessment.services;
+    const entries = scenario.movements.map(spec => evaluateMovement(spec,scenario,assessment));
+    const preview = movementPreview({...assessment,services},entries,scenario.includeSuggested,scenario.movementsEdited);
+    assert.deepEqual(preview.services.map(route => route.mission ?? route.id),[expectedMission,'sh-3A1-3A2-1']);
+  }
+});
+
+test('the first saved-view click can remove a visible condition or start an independent query', () => {
+  const visible = {...emptyScenario(),failedPoints:['P06'],tp:[6],movements:[mission(1554)],movementsEdited:true};
+  const remaining = startConditionQuery(visible, s => ({...s,failedPoints:s.failedPoints.includes('P06')?[]:['P06']}));
+  assert.deepEqual(remaining.failedPoints,[]);
+  assert.deepEqual(remaining.tp,[6]);
+  const cleared = startConditionQuery(remaining, s => ({...s,tp:s.tp.includes(6)?[]:[6]}));
+  assert.deepEqual(evaluate(cleared).services.map(route => route.mission),[1539]);
+  const fresh = startConditionQuery(visible, s => ({...s,ra:[...s.ra,7]}));
+  assert.deepEqual(fresh.ra,[7]);
+  assert.deepEqual(fresh.failedPoints,[]);
+  assert.deepEqual(fresh.tp,[]);
+  assert.deepEqual(visible.failedPoints,['P06']);
+});
 
 test('diagram conditions match all four sets exactly and offer the latest save first', () => {
   const conditions = {failedPoints:['P10','P17'], ra:[7], tp:[6], blockedTracks:[{station:'3A1',track:1}]};

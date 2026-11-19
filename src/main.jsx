@@ -19,7 +19,7 @@ import {evaluateMovement,movementKey,normaliseMovements} from './domain/manualMo
 import {MAX_STRANDED_TRAINS,normaliseStrandedTrains,normaliseTrainId} from './domain/strandedTrains';
 import {buildScene,strandedTrainPlacement} from './map/geometry';
 import {movementPreview} from './map/movementPreview';
-import {matchingUnpublishedScenarios, unpublishedSuggestion} from './domain/unpublishedSuggestions.js';
+import {matchingUnpublishedScenarios, startConditionQuery, unpublishedSuggestion, updateSimulationConditions} from './domain/unpublishedSuggestions.js';
 import {managedMovementEntries,editScenarioMovement,snapshotDiagramMovements} from './domain/movementEditing';
 import {useSharedScenarios} from './useSharedScenarios';
 import {useScenarioHistory} from './useScenarioHistory';
@@ -226,12 +226,11 @@ function Shell(){
    clearScenarioPreview();
    if(capturing)setCapture(previous=>previous&&({...previous,scenario:validScenario(update(previous.scenario))}));
    else if(viewMode)setExploration(previous=>{
-     // A condition click starts a new suggestion query, even after trying a saved train.
-     const incident=previous?.selectingConditions?previous.scenario:emptyScenario();
-     const clean={...incident,emptyStart:true,movements:[],movementsEdited:false,includeSuggested:false};
-     return {selectingConditions:true,scenario:validScenario(update(clean))};
+     const incident=previous?.selectingConditions?update(previous.scenario)
+       :startConditionQuery(previous?.scenario??workspaceScenario,update);
+     return {selectingConditions:true,scenario:validScenario({...incident,emptyStart:false,movements:[],movementsEdited:false,includeSuggested:false})};
    });
-   else scenarioHistory.edit(update);
+   else scenarioHistory.edit(activeSavedId?update:current=>updateSimulationConditions(current,update));
    return true;
  }
  function set(update){
