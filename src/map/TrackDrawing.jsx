@@ -95,11 +95,6 @@ export function TrackDrawing({scene,colors:c,onPointClick,onStationClick,onInter
         </g>)}
 
       </g>}
-      {scene.routes.map(r=><g key={r.service.id} {...layers} data-service-route={r.service.id}
-        data-mission-glance={r.service.glance?r.service.mission:undefined}>
-        {r.path?<><path className={r.service.glance?'l3-glance-route':undefined} d={svgPath(r.path.points)} stroke={c[r.color]} strokeWidth={r.service.glance?3.6:4.8} strokeDasharray={r.service.glance?'9 7':undefined} strokeLinejoin="round" strokeLinecap="round" fill="none"/>{!r.service.glance&&chevrons(r,avoid,c[r.color])}</>:
-          (r.service.spans||[]).map((s,i)=><line key={i} x1={x(s.start)} x2={x(s.end)} y1={railY(s.track)} y2={railY(s.track)} stroke={c[r.color]} strokeWidth="4" strokeDasharray="5 7"/>)}
-      </g>)}
       {scene.breaks.map(v=><g key={v} {...layers}><text {...mono} x={v} y="150" fontSize="16" letterSpacing="2">···</text><title>Intermediate stations omitted in compact view</title></g>)}
       {onInterstationContextMenu&&scene.interstationSegments.map(segment=>{
         const openMenu=event=>{
@@ -117,6 +112,31 @@ export function TrackDrawing({scene,colors:c,onPointClick,onStationClick,onInter
             }
           }}/>;
       })}
+      {scene.points.map(p=>{
+        const px=x(p.x),py=railY(p.track),selected=failed.has(p.id);
+        const neighbor=compactLabel&&scene.points.some(q=>q.track===p.track&&q.x<p.x&&px-x(q.x)<19);
+        const labelY=(p.track===1?py+22:py-13)+(neighbor?(p.track===1?9:-9):0);
+        return <g key={p.id} data-point={studio?p.id:undefined} role={onPointClick?'button':undefined} tabIndex={onPointClick?0:undefined}
+          className={'l3-point'+(selected?' is-failed':'')} aria-pressed={onPointClick?selected:undefined} aria-label={onPointClick?p.id+' '+(selected?'failed, remove failure':'mark point failed')+' at '+p.station:p.id+(selected?' Failed':'')+' at '+p.station}
+          onClick={onPointClick?()=>onPointClick(p.id):undefined}
+          onKeyDown={onPointClick?e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();onPointClick(p.id);}}:undefined}>
+          <title>{p.id+' · '+p.station+(onPointClick?' · '+(selected?'Remove Failure':'Mark Point Failed'):selected?' · Failed':'')}</title>
+          {onPointClick&&<>
+            <circle className="l3-point-hit" cx={px} cy={py} r="12" fill="transparent"/>
+            {(showPoints||selected)&&<rect x={px-12} y={labelY-10} width="24" height="13" fill="transparent"/>}
+          </>}
+          {selected&&<circle className={studio?'l3-alert-pulse':undefined} cx={px} cy={py} r="12" fill="none" stroke={c.fail} strokeWidth="3" opacity={pulseStrength}/>}
+          <circle className="l3-point-ring" cx={px} cy={py} r="9" fill={selected?c.failBg:c.badge} stroke={selected?c.fail:c.route} strokeWidth="1.7" opacity={selected?1:0}/>
+          <circle className="l3-point-dot" cx={px} cy={py} r={selected?4.3:3.4} fill={selected?c.fail:activePoint.get(p.id)||c.rail} />
+          {(showPoints||selected)&&<text {...mono} x={px} y={labelY} className="l3-point-label" fontSize={compactLabel?9.5:10.5} fontWeight={selected?800:600} fill={selected?c.fail:c.subtle}>{p.id}</text>}
+        </g>;
+      })}
+      {/* Paint service paths over the turnout markers. Pointer events pass through to the point controls. */}
+      {scene.routes.map(r=><g key={r.service.id} {...layers} data-service-route={r.service.id}
+        data-mission-glance={r.service.glance?r.service.mission:undefined}>
+        {r.path?<><path className={r.service.glance?'l3-glance-route':undefined} d={svgPath(r.path.points)} stroke={c[r.color]} strokeWidth={r.service.glance?3.6:4.8} strokeDasharray={r.service.glance?'9 7':undefined} strokeLinejoin="round" strokeLinecap="round" fill="none"/>{!r.service.glance&&chevrons(r,avoid,c[r.color])}</>:
+          (r.service.spans||[]).map((s,i)=><line key={i} x1={x(s.start)} x2={x(s.end)} y1={railY(s.track)} y2={railY(s.track)} stroke={c[r.color]} strokeWidth="4" strokeDasharray="5 7"/>)}
+      </g>)}
       {scene.stations.map(s=><g key={s} {...layers}>
         {stationBadges(s).map(b=>{
           const central=!!b.central,bx=x(b.x)+(b.offsetX||0),by=b.y,t=b.tracks[0];
@@ -153,25 +173,6 @@ export function TrackDrawing({scene,colors:c,onPointClick,onStationClick,onInter
           {block&&<title>{s+' Track '+t+' Out of Service'}</title>}
         </g>;
       })}</g>)}
-      {scene.points.map(p=>{
-        const px=x(p.x),py=railY(p.track),selected=failed.has(p.id);
-        const neighbor=compactLabel&&scene.points.some(q=>q.track===p.track&&q.x<p.x&&px-x(q.x)<19);
-        const labelY=(p.track===1?py+22:py-13)+(neighbor?(p.track===1?9:-9):0);
-        return <g key={p.id} data-point={studio?p.id:undefined} role={onPointClick?'button':undefined} tabIndex={onPointClick?0:undefined}
-          className={'l3-point'+(selected?' is-failed':'')} aria-pressed={onPointClick?selected:undefined} aria-label={onPointClick?p.id+' '+(selected?'failed, remove failure':'mark point failed')+' at '+p.station:p.id+(selected?' Failed':'')+' at '+p.station}
-          onClick={onPointClick?()=>onPointClick(p.id):undefined}
-          onKeyDown={onPointClick?e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();onPointClick(p.id);}}:undefined}>
-          <title>{p.id+' · '+p.station+(onPointClick?' · '+(selected?'Remove Failure':'Mark Point Failed'):selected?' · Failed':'')}</title>
-          {onPointClick&&<>
-            <circle className="l3-point-hit" cx={px} cy={py} r="12" fill="transparent"/>
-            {(showPoints||selected)&&<rect x={px-12} y={labelY-10} width="24" height="13" fill="transparent"/>}
-          </>}
-          {selected&&<circle className={studio?'l3-alert-pulse':undefined} cx={px} cy={py} r="12" fill="none" stroke={c.fail} strokeWidth="3" opacity={pulseStrength}/>}
-          <circle className="l3-point-ring" cx={px} cy={py} r="9" fill={selected?c.failBg:c.badge} stroke={selected?c.fail:c.route} strokeWidth="1.7" opacity={selected?1:0}/>
-          <circle cx={px} cy={py} r={selected?4.3:3.4} fill={selected?c.fail:activePoint.get(p.id)||c.rail} />
-          {(showPoints||selected)&&<text {...mono} x={px} y={labelY} className="l3-point-label" fontSize={compactLabel?9.5:10.5} fontWeight={selected?800:600} fill={selected?c.fail:c.subtle}>{p.id}</text>}
-        </g>;
-      })}
       {(scene.strandedTrains||[]).map(marker=>{
         const trainId=typeof marker.trainId==='string'?marker.trainId.trim().slice(0,24):'';
         const trainName=trainId?'Train '+trainId:'Stranded Train';
