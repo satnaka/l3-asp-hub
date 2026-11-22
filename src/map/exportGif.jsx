@@ -28,6 +28,17 @@ function serviceCaption(s) {
   if(s.kind==='shuttle')return (s.mission?'DID '+s.mission+' · ':'')+'Track '+s.fromTrack+' Shuttle '+s.from+'–'+s.to;
   return 'DID '+s.mission+' '+s.label;
 }
+function platformCaptions(platforms) {
+  const tracksByStation=new Map();
+  for(const {station,track} of platforms){
+    if(!tracksByStation.has(station))tracksByStation.set(station,[]);
+    tracksByStation.get(station).push(track);
+  }
+  return Array.from(tracksByStation,([station,tracks])=>{
+    const labels=tracks.sort((a,b)=>a-b).map(track=>'PF'+track);
+    return station+' '+labels.join(' & ')+' - Out Of Service';
+  });
+}
 function wrapCaption(text, width) {
   const ctx=document.createElement('canvas').getContext('2d');
   ctx.font='12px Inter, -apple-system, BlinkMacSystemFont, Arial, sans-serif';
@@ -72,7 +83,7 @@ export async function exportGif({scenario,result,titleOverride,view,theme,onProg
   const conditions=[
     ...failedPoints.map(id=>'Point '+id.slice(1)+' Failure'),
     ...protectionKeys,
-    ...platforms.map(({station,track})=>station+' PF'+track+' - Out Of Service'),
+    ...platformCaptions(platforms),
     ...stranded,
   ];
   const detail=[conditions.join(' · '),scene.routes.length?'':'No route plotted'].filter(Boolean).join('   /   ');
