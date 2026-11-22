@@ -28,6 +28,12 @@ function serviceCaption(s) {
   if(s.kind==='shuttle')return (s.mission?'DID '+s.mission+' · ':'')+'Track '+s.fromTrack+' Shuttle '+s.from+'–'+s.to;
   return 'DID '+s.mission+' '+s.label;
 }
+function pointFailureCaption(failedPoints) {
+  const numbers=[...new Set(failedPoints)].map(id=>id.slice(1)).sort();
+  if(!numbers.length)return '';
+  if(numbers.length===1)return 'Point '+numbers[0]+' Failure';
+  return 'Points '+numbers.slice(0,-1).join(', ')+' & '+numbers.at(-1)+' Failed';
+}
 function platformCaptions(platforms) {
   const tracksByStation=new Map();
   for(const {station,track} of platforms){
@@ -81,12 +87,12 @@ export async function exportGif({scenario,result,titleOverride,view,theme,onProg
   const planning=scene.routes.filter(r=>r.path&&!r.service.glance);
   if(!planning.length&&!scene.alerts.length&&!scene.areas.length)throw new Error('No movement or alerts to animate.');
   const conditions=[
-    ...failedPoints.map(id=>'Point '+id.slice(1)+' Failure'),
+    pointFailureCaption(failedPoints),
     ...protectionKeys,
     ...platformCaptions(platforms),
     ...stranded,
   ];
-  const detail=[conditions.join(' · '),scene.routes.length?'':'No route plotted'].filter(Boolean).join('   /   ');
+  const detail=[conditions.filter(Boolean).join(' · '),scene.routes.length?'':'No route plotted'].filter(Boolean).join('   /   ');
   const westernTrain=scene.routes.find(r=>r.service.trainMovementNote)?.service;
   const note=westernTrain?'DID '+westernTrain.mission+' · '+westernTrain.trainMovementNote:'';
   const detailLines=detail?wrapCaption(detail,scene.width-40):[];
