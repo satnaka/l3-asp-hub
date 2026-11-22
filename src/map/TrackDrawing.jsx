@@ -70,7 +70,7 @@ export function TrackDrawing({scene,colors:c,onPointClick,onStationClick,onInter
           <text {...mono} x={(x(a.start)+x(a.end))/2} y={a.type==='ra'?13:281} fontSize="10" fontWeight="700" fill={color}>{a.type.toUpperCase()}{a.id}</text>
         </g>;
       })}
-      {preview&&<g {...layers} data-area-preview={preview.type.toUpperCase()+preview.id} role="img" aria-label={preview.type.toUpperCase()+preview.id+' Coverage Preview'}>
+      {preview&&<g {...layers} data-area-preview={preview.type.toUpperCase()+preview.id} data-command-preview={scene.commandPreview?.type===preview.type||undefined} role="img" aria-label={preview.type.toUpperCase()+preview.id+' Coverage Preview'}>
         <rect {...protectionAreaBounds(preview,x)} fill={previewColor} fillOpacity=".06" stroke={previewColor} strokeWidth="1.2" strokeDasharray="6 4"/>
         {!scene.areas.some(area=>area.type===preview.type&&area.id===preview.id)&&<text {...mono} x={(x(preview.start)+x(preview.end))/2} y={preview.type==='ra'?13:281} fontSize="10" fontWeight="700" fill={previewColor}>{preview.type.toUpperCase()+preview.id}</text>}
         <title>Coverage Preview · Click the Key to Activate</title>
@@ -116,7 +116,7 @@ export function TrackDrawing({scene,colors:c,onPointClick,onStationClick,onInter
         const px=x(p.x),py=railY(p.track),selected=failed.has(p.id);
         const neighbor=compactLabel&&scene.points.some(q=>q.track===p.track&&q.x<p.x&&px-x(q.x)<19);
         const labelY=(p.track===1?py+22:py-13)+(neighbor?(p.track===1?9:-9):0);
-        return <g key={p.id} data-point={studio?p.id:undefined} role={onPointClick?'button':undefined} tabIndex={onPointClick?0:undefined}
+        return <g key={p.id} data-point={studio?p.id:undefined} data-command-preview={scene.commandPreview?.type==='point'&&scene.commandPreview.id===p.id||undefined} role={onPointClick?'button':undefined} tabIndex={onPointClick?0:undefined}
           className={'l3-point'+(selected?' is-failed':'')} aria-pressed={onPointClick?selected:undefined} aria-label={onPointClick?p.id+' '+(selected?'failed, remove failure':'mark point failed')+' at '+p.station:p.id+(selected?' Failed':'')+' at '+p.station}
           onClick={onPointClick?()=>onPointClick(p.id):undefined}
           onKeyDown={onPointClick?e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();onPointClick(p.id);}}:undefined}>
@@ -145,7 +145,7 @@ export function TrackDrawing({scene,colors:c,onPointClick,onStationClick,onInter
           const selected=selectedPlatforms.has(s+'-'+t);
           const handler=onStationClick;
           const activate=()=>handler?.(s,t);
-          return <g key={t} data-station-badge={s} data-platform-badge={s+'-'+t} data-central-station={central||undefined}
+          return <g key={t} data-station-badge={s} data-platform-badge={s+'-'+t} data-command-preview={scene.commandPreview?.type==='platform'&&scene.commandPreview.station===s&&scene.commandPreview.track===t||undefined} data-central-station={central||undefined}
             className={handler?'l3-station-button':undefined} role={handler?'button':undefined}
             tabIndex={handler?0:undefined} style={handler?{pointerEvents:'all'}:undefined}
             aria-label={handler?s+' Track '+t+', '+(selected?'Remove Track Blockage':'Block Track'):undefined}
@@ -230,7 +230,7 @@ export function TrackDrawing({scene,colors:c,onPointClick,onStationClick,onInter
 }
 
 export function Train({pose,color,variant,routeId}) {
-  return <g transform={'translate('+pose.x+' '+pose.y+') rotate('+pose.angle+')'} data-service-train={routeId} aria-label={variant} pointerEvents="none">
+  return <g transform={'translate('+pose.x+' '+pose.y+') rotate('+pose.angle+')'} display={pose.visible===false?'none':undefined} data-service-train={routeId} aria-label={variant} pointerEvents="none">
     <rect x="-12.5" y="-5.6" width="25" height="11.2" rx="4.4" fill={color} stroke="#fff" strokeWidth="1.4"/>
     <path d="M-9 -3.8H8" stroke="#fff" strokeOpacity=".62" strokeWidth="1" strokeLinecap="round"/>
     <path d="M-9 3.7H8" stroke="#102938" strokeOpacity=".32" strokeWidth="1" strokeLinecap="round"/>

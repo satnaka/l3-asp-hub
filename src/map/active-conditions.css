@@ -1,0 +1,32 @@
+.l3-map-header {position:relative}
+.l3-condition-control {display:inline-flex}
+.l3-map .l3-condition-toggle {
+  min-height:26px;height:26px;gap:5px;padding:0 8px;border:1px solid var(--border);
+  color:var(--foreground);background:var(--card);font-size:11px;font-weight:500;
+}
+.l3-map .l3-condition-toggle:is(:hover,[aria-expanded=true]) {background:var(--muted)}
+.l3-condition-count {
+  min-width:16px;padding:1px 3px;border-radius:6px;background:var(--muted);color:var(--primary);
+  font-size:10px;font-weight:600;font-variant-numeric:tabular-nums;text-align:center;
+}
+.l3-condition-panel {
+  position:absolute;z-index:8;top:calc(100% + 4px);right:8px;width:min(300px,calc(100% - 16px));
+  max-height:min(42dvh,280px);overflow:auto;overscroll-behavior:contain;
+  border:1px solid var(--border);border-radius:13px;background:var(--card);color:var(--foreground);
+  box-shadow:0 5px 18px rgb(0 0 0 / 15%);padding:10px;
+}
+.l3-condition-tray-heading {display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.l3-map .l3-condition-tray-heading button {min-height:24px;height:24px;padding:0 7px;color:var(--primary);font-size:11px}
+.l3-condition-chips {position:relative;display:flex;flex-wrap:wrap;gap:5px;list-style:none;padding:0;margin:0}
+.l3-condition-chip {
+  display:inline-flex;align-items:center;gap:3px;padding:1px 1px 1px 8px;
+  border:1px solid var(--border);border-radius:12px;background:var(--muted);font-size:11px;font-weight:550;
+}
+.l3-condition-chip::before {content:"";width:5px;height:5px;margin-right:2px;border-radius:50%;background:var(--control-danger)}
+.l3-condition-chip[data-family=tp]::before {background:var(--control-warning)}
+.l3-condition-chip[data-family=blockedTracks]::before {background:var(--primary)}
+.l3-map .l3-condition-chip button {min-height:24px;height:24px;min-width:24px;width:24px;padding:0;color:var(--muted-foreground)}
+@container (max-width:560px) {
+  .l3-condition-toggle-label {display:none}
+  .l3-map .l3-condition-toggle {padding-inline:5px}
+}

@@ -27,19 +27,19 @@ export function Tip({ label, children, side = 'top' }: {
   return <MorphicTooltip content={label} side={side}>{children}</MorphicTooltip>;
 }
 
-export function CommandLauncher({ actions, className }: {
-  actions: readonly MorphicCommandItem[]; className?: string;
+export function CommandLauncher({ actions, className, onHighlightChange, previewingLocation }: {
+  actions: readonly MorphicCommandItem[]; className?: string; previewingLocation?: boolean; onHighlightChange?: (id:string | null) => void;
 }) {
   const shortcut = typeof navigator !== 'undefined' && /Mac|iPad|iPhone/i.test(navigator.platform) ? '⌘ K' : 'Ctrl K';
   return (
-    <MorphicCommandPalette items={actions} shortcut="k">
+    <MorphicCommandPalette items={actions} shortcut="k" onHighlightChange={onHighlightChange}>
       <MorphicCommandPaletteTrigger aria-label="Search workspace" className={cn('studio-search-trigger', className)}>
         <Search size={15} aria-hidden />
         <span className="studio-search-caption">Search Workspace</span>
         <kbd aria-hidden>{shortcut}</kbd>
       </MorphicCommandPaletteTrigger>
-      <MorphicCommandPaletteContent title="Search Workspace" placeholder="Search points, plans and missions…"
-        emptyMessage="No matches. Try a station, mission number or action." className="studio-command-panel" />
+      <MorphicCommandPaletteContent title="Search Workspace" placeholder="Search P12, RA6, 3F1 PF1 or a mission…"
+        emptyMessage="No matches. Try a station, mission number or action." clearBackdrop={previewingLocation} className={cn("studio-command-panel", previewingLocation && "is-location-preview")} />
     </MorphicCommandPalette>
   );
 }

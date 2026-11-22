@@ -1,6 +1,6 @@
 import { Children, cloneElement, useEffect, useId, useRef, useState } from 'react';
 import { ArrowLeftRight, ChevronLeft, ChevronRight, FilePenLine, FilePlus2, GitBranch, PanelLeftClose, PanelLeftOpen, PanelRightOpen, PanelsLeftBottom, Route, Shield, Building2, Zap } from 'lucide-react';
-import { ActionButton } from './ProUI';
+import { ActionButton, Tip } from './ProUI';
 import { getEditableTrackBlocks } from '../domain/simulatorEngine.js';
 import './StudioPanels.css';
 
@@ -251,8 +251,8 @@ export function StudioPanels({ library, inspector, children, mobilePane, onNew, 
         })}
         {!inspector.props.capturingTrigger && <>
           <span className="studio-rail-divider" />
-          <ActionButton variant="ghost" size="icon" className="studio-pane-icon" data-tone="violet" aria-label="Add Shuttle Train" aria-haspopup="dialog" disabled={inspector.props.readOnly} onClick={event => openMovement('shuttle', event)}><ArrowLeftRight size={17} aria-hidden/></ActionButton>
-          <ActionButton variant="ghost" size="icon" className="studio-pane-icon" aria-label="Mission ID" aria-haspopup="dialog" disabled={inspector.props.readOnly} onClick={event => openMovement('mission', event)}><Route size={17} aria-hidden/></ActionButton>
+          <Tip label="Add Shuttle Train" side="left"><ActionButton variant="ghost" size="icon" className="studio-pane-icon" data-tone="violet" aria-label="Add Shuttle Train" aria-haspopup="dialog" disabled={inspector.props.readOnly} onClick={event => openMovement('shuttle', event)}><ArrowLeftRight size={17} aria-hidden/></ActionButton></Tip>
+          <Tip label="Mission ID" side="left"><ActionButton variant="ghost" size="icon" className="studio-pane-icon" aria-label="Mission ID" aria-haspopup="dialog" disabled={inspector.props.readOnly} onClick={event => openMovement('mission', event)}><Route size={17} aria-hidden/></ActionButton></Tip>
         </>}
       </nav>
       <ActionButton variant="ghost" size="icon" className="studio-pane-collapse" aria-label="Collapse Tune the Scenario" aria-expanded={true} aria-controls={id + '-right'} onClick={() => toggle('right')}><ChevronRight size={15} aria-hidden/></ActionButton>

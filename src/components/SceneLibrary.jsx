@@ -65,7 +65,7 @@ function TerminalThumbnail({ scenario }) {
   );
 }
 
-export function SceneLibrary({ presets=PRESETS, activeId, activeSaved, workingTitle, dirty, canManage=false, canSave=false, savedCount=0, onSelect, onNew, onResumeDraft, onSaveCopy, onManage,
+export function SceneLibrary({ presets=PRESETS, activeId, activeSaved, previewTitle, workingTitle, dirty, canManage=false, canSave=false, savedCount=0, onSelect, onNew, onResumeDraft, onSaveCopy, onManage,
   onDeletePreset, hiddenPresetCount=0, onRestorePresets, libraryLoading=false, libraryError='' }) {
   const [category, setCategory] = useState('All');
   const reduceMotion = useReducedMotion();
@@ -89,9 +89,9 @@ export function SceneLibrary({ presets=PRESETS, activeId, activeSaved, workingTi
           </ActionButton>}
         </div>
         <div className="scene-working-copy" aria-label="Current Scenario">
-          <strong>{workingTitle || activeSaved?.name || 'New Scenario'}</strong>
-          <span className={dirty?'scene-unsaved':''}>{dirty?'Unsaved Changes':activeSaved?'All Changes Saved':'Not Saved Yet'}</span>
-          {activeSaved&&<small>Last Edited · {formatScenarioTime(activeSaved.updatedAt)}</small>}
+          <strong>{previewTitle || workingTitle || activeSaved?.name || 'New Scenario'}</strong>
+          <span className={!previewTitle&&dirty?'scene-unsaved':''}>{previewTitle?'Preview only':dirty?'Unsaved Changes':activeSaved?'All Changes Saved':'Not Saved Yet'}</span>
+          {!previewTitle&&activeSaved&&<small>Last Edited · {formatScenarioTime(activeSaved.updatedAt)}</small>}
           {activeSaved&&canSave&&<ActionButton variant="ghost" size="sm" onClick={onSaveCopy}><Copy size={12} aria-hidden/>Save As Copy</ActionButton>}
         </div>
         <ActionButton variant="outline" className="scene-manager-link" onClick={onManage}><FilePenLine size={14} aria-hidden/><span className="scene-manager-label">Unpublished Scenarios</span><span className="scene-manager-count">{libraryLoading?'…':savedCount}</span></ActionButton>

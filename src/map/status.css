@@ -26,13 +26,16 @@
   .l3-station-button:focus-visible .l3-station-hover {animation:none;opacity:.7}
 }
 
+.l3-point[data-command-preview] .l3-point-ring,
 .l3-point[data-inspector-preview] .l3-point-ring {
   fill:var(--red-soft);
   stroke:var(--red);
   stroke-width:2;
   opacity:1;
 }
+.l3-point[data-command-preview] .l3-point-label,
 .l3-point[data-inspector-preview] .l3-point-label {fill:var(--red)}
+.l3-station-button[data-command-preview] .l3-station-hover {opacity:.8}
 @media (prefers-reduced-motion:no-preference) {
   .l3-point[data-inspector-preview] .l3-point-ring {animation:l3-turnout-preview 1.4s ease-in-out infinite}
   @keyframes l3-turnout-preview {50% {opacity:.4}}

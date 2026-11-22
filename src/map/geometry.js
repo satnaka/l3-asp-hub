@@ -3,6 +3,9 @@ import { getEditableTrackBlocks } from '../domain/simulatorEngine.js';
 import { assignMovementColors, withMovementColors } from './routeColors.js';
 import { interstationSegments as sourceInterstationSegments, normaliseStrandedTrains } from '../domain/strandedTrains.js';
 
+import { scheduleTrains } from './trafficAnimation.js';
+export { trainPose, routePose } from './trafficAnimation.js';
+
 export const HEIGHT = 294;
 export const railY = track => track === 2 ? 104 : track === 1 ? 192 : 148;
 const START = 8, END = 1886, LEFT = 86, RIGHT = 26;
@@ -71,12 +74,16 @@ const diagramPosition=raw=>raw+clearances.reduce((extra,[from,to,space])=>
   extra+Math.max(0,Math.min(1,(raw-from)/(to-from)))*space,0);
 const diagramSpan=(from,to)=>diagramPosition(to)-diagramPosition(from);
 
-function compactRanges(scenario,services,serviceGap,blockedPlatforms,areaPreview,strandedTrains) {
+function compactRanges(scenario,services,serviceGap,blockedPlatforms,areaPreview,strandedTrains,commandPreview) {
   const selected = new Set(serviceGap?['3A1','3A2','3B1','3D1','3K1']:['3A1','3K1']);
   if(serviceGap)for(const station of STATIONS.slice(STATIONS.indexOf(serviceGap.from),STATIONS.indexOf(serviceGap.to)+1))selected.add(station);
   for (const id of scenario.failedPoints || []) if (pointById[id]) selected.add(pointById[id].station);
   for (const block of blockedPlatforms)selected.add(block.station);
   const intervals = [];
+  if(commandPreview?.station){
+    selected.add(commandPreview.station);
+    intervals.push([Math.max(START,commandPreview.location-8),Math.min(END,commandPreview.location+8)]);
+  }
   for(const train of strandedTrains){
     selected.add(train.from);selected.add(train.to);
     // Keep a marker's entire interstation gap visible instead of compressing
@@ -168,17 +175,10 @@ function measure(points,steps) {
     const dwell=steps[i].x===steps[i-1].x&&steps[i].track===steps[i-1].track;
     pixels.push(length);lengths.push(lengths.at(-1)+length+(dwell?30:0));
   }
-  return {points,lengths,pixels,total:lengths.at(-1)};
-}
-
-export function trainPose(path, phase) {
-  const pos=((phase%1+1)%1)*path.total;let i=1;
-  while(i<path.lengths.length-1&&pos>=path.lengths[i])i++;
-  const a=path.points[i-1],b=path.points[i],d=path.pixels[i-1];
-  const u=d?(pos-path.lengths[i-1])/d:0;
-  const prev=path.points[Math.max(0,i-2)];
-  return {x:a[0]+(b[0]-a[0])*u,y:a[1]+(b[1]-a[1])*u,
-    angle:Math.atan2(d?b[1]-a[1]:a[1]-prev[1],d?b[0]-a[0]:a[0]-prev[0])*180/Math.PI};
+  const total=lengths.at(-1);
+  // A queued movement can re-enter at an actual platform or its own departure.
+  const platformPhases=[...new Set([0,...steps.flatMap((step,i)=>step.station?[lengths[i]/total%1]:[])])];
+  return {points,lengths,pixels,total,platformPhases};
 }
 
 // Resolve a drag against the captured display axis, including compressed gaps.
@@ -289,8 +289,15 @@ export function buildScene(scenario={},result={},view='compact',availableWidth,f
   const blocked=[...getEditableTrackBlocks(scenario),...(result.blockedPlatforms||[])];
   const area=previewArea&&AREAS[previewArea.type]?.find(item=>item.id===previewArea.id);
   const areaPreview=area?{...area,type:previewArea.type}:null;
+  let commandPreview=null;
+  if(previewArea?.source==='command'){
+    const {type,id,station,track}=previewArea;
+    const location=area?(area.start+area.end)/2:
+      type==='point'?pointById[id]?.x:type==='platform'?displayStationX(station,track):null;
+    if(Number.isFinite(location))commandPreview={...previewArea,location};
+  }
   const stranded=normaliseStrandedTrains(scenario.strandedTrains);
-  const ranges=view==='full'?[[START,END]]:compactRanges(scenario,services,serviceGap,blocked,areaPreview,stranded);
+  const ranges=view==='full'?[[START,END]]:compactRanges(scenario,services,serviceGap,blocked,areaPreview,stranded,commandPreview);
   // Fit the focus stations before scaling the labels. The export keeps its native source scale.
   const rangeLength=ranges.reduce((total,[a,b])=>total+diagramSpan(a,b),0);
   const condensed=fitOverview&&view==='compact'&&availableWidth<690;
@@ -315,16 +322,7 @@ export function buildScene(scenario={},result={},view='compact',availableWidth,f
     return {service,color:movementColors[i],...movement};
   });
   const moving=routes.filter(r=>r.path&&!r.service.glance);
-  const max=Math.max(1,...moving.map(r=>r.path.total));
-  const pathCounts=new Map();
-  for(const route of moving){
-    route.repeats=Math.min(6,Math.max(1,Math.round(max/route.path.total)));
-    // Distinct DIDs can trace exactly the same path. Stagger their preview icons.
-    const key=JSON.stringify(route.path.points);
-    const count=pathCounts.get(key)||0;
-    route.phaseOffset=result.manualPreview?(count*0.382)%1:0;
-    pathCounts.set(key,count+1);
-  }
+  const playbackWindows=scheduleTrains(moving);
   const areas=[];
   for(const type of ['ra','tp']) for(const id of scenario[type]||[]) {
     const a=AREAS[type].find(area=>area.id===id);if(a)areas.push({...a,type});
@@ -346,9 +344,8 @@ export function buildScene(scenario={},result={},view='compact',availableWidth,f
   }
   for(const p of pts)if((scenario.failedPoints||[]).includes(p.id))alerts.push({kind:'point',id:p.id,x:axis.x(p.x),y:railY(p.track)});
   for(const train of strandedTrains)alerts.push({kind:'stranded-train',id:train.id,x:train.x,y:train.y});
-  return {...axis,points:pts,stations,routes,areas,areaPreview,serviceGap,scenario,view,alerts,outages,strandedTrains,interstationSegments,cycleSeconds:view==='full'?32:20};
+  return {...axis,points:pts,stations,routes,areas,areaPreview,commandPreview,serviceGap,scenario,view,alerts,outages,strandedTrains,interstationSegments,cycleSeconds:(view==='full'?32:20)*playbackWindows};
 }
 
-export const routePose = (route,phase) => trainPose(route.path,phase*route.repeats+route.phaseOffset);
 export const trainColor = (route,colors) => colors[route.color];
 export const svgPath = coords => coords.map(([x,y],i)=>(i?'L':'M')+x.toFixed(2)+' '+y.toFixed(2)).join(' ');

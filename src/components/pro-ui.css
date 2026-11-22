@@ -30,3 +30,8 @@
 .studio-drawer-viewport { inset: 0; }
 .studio-drawer-viewport > div { justify-content: flex-end; align-items: stretch; }
 .studio-drawer-viewport .studio-dialog.drawer { margin: 0; max-height: 100dvh; height: 100dvh; border-radius: 16px 0 0 16px; }
+
+/* Keep the location visible behind the workspace search while comparing results. */
+.studio-command-panel.is-location-preview [role=listbox] {
+  max-height:min(24dvh,12rem);
+}

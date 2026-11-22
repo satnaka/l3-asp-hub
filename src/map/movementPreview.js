@@ -31,7 +31,7 @@ export function movementPreview(assessment, entries, includeSuggested, emptyStar
   const sharedTrack = services.some((service, i) => services.slice(0, i).some(other =>
     service.spans.some(a => other.spans.some(b => a.track === b.track && a.start <= b.end && b.start <= a.end))));
   const context = [includeSuggested && assessment.services.length ? 'With Suggested Trains' : 'Selected Trains Only',
-    sharedTrack && 'Shared Track · Independent Previews']
+    sharedTrack && 'Shared Track']
     .filter(Boolean).join(' · ');
   const feedback = unavailable.length
     ? unavailable[0].title + ' · ' + unavailable[0].reason +

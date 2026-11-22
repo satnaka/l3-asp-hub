@@ -112,7 +112,7 @@ export function MovementControls({movements, onAddMovements, onRemoveMovement, o
       <ActionButton ref={shuttleTrigger} variant="outline" size="sm" disabled={readOnly} aria-haspopup="dialog" aria-expanded={mode==='shuttle'&&!readOnly} onClick={openShuttle}><ArrowLeftRight size={14} aria-hidden/>Add Shuttle Train</ActionButton>
       <ActionButton variant="outline" size="sm" data-open-missions disabled={readOnly} onClick={() => {if(!readOnly)onBrowseMissions();}}><Route size={14} aria-hidden/>Mission ID</ActionButton>
     </div>
-    {movements.some(item=>!item.suggested) && <Checkbox className="si-include [&>button]:size-3.5 [&>span>span]:text-[11px] [&>span>span]:leading-4"
+    {onIncludeSuggestedChange && movements.some(item=>!item.suggested) && <Checkbox className="si-include [&>button]:size-3.5 [&>span>span]:text-[11px] [&>span>span]:leading-4"
       checked={includeSuggested} disabled={readOnly} label="Include Suggested Trains"
       onCheckedChange={checked => {if(!readOnly)onIncludeSuggestedChange(checked);}}/>}
     <ShuttlePanel open={mode==='shuttle'&&!readOnly} triggerRef={panelCollapsed ? movementTrigger : shuttleTrigger} onClose={close} title={editing?'Edit Shuttle Train':'Add Shuttle Train'}>

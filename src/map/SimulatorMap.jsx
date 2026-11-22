@@ -10,6 +10,7 @@ import { titleCase } from '../titleCase.js';
 import { HEIGHT, buildScene, colorsFor, routePose, strandedTrainPlacement, strandedTrainLocationInSegment } from './geometry.js';
 import { TrackDrawing, MovingTrains } from './TrackDrawing.jsx';
 import { AspTimer } from './AspTimer.jsx';
+import { ActiveConditions } from './ActiveConditions.jsx';
 import { StrandedTrainMenu } from './StrandedTrainMenu.jsx';
 import { useStrandedTrainDrag } from './useStrandedTrainDrag.js';
 import { canvasViewport, viewportAnchor, viewportPosition } from './viewport.js';
@@ -79,7 +80,13 @@ function Playback({scene,colors,playing,speed,slider,clock,resetKey}) {
     const current=live.current;if(!current)return;
     for(let i=0;i<current.routes.length;i++){
       const p=routePose(current.routes[i],clock.current);
-      current.cars[i]?.setAttribute('transform','translate('+p.x+' '+p.y+') rotate('+p.angle+')');
+      const car=current.cars[i];if(!car)continue;
+      if(p.visible===false){
+        if(!car.hasAttribute('display'))car.setAttribute('display','none');
+      }else{
+        if(car.hasAttribute('display'))car.removeAttribute('display');
+        car.setAttribute('transform','translate('+p.x+' '+p.y+') rotate('+p.angle+')');
+      }
     }
     if(slider.current)slider.current.value=String(Math.round(clock.current*1000));
   },[clock,slider]);
@@ -109,10 +116,11 @@ function Playback({scene,colors,playing,speed,slider,clock,resetKey}) {
 }
 
 export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession=timerSession,result,onPointClick,onPoint,onStationClick,onAddStrandedTrain,onRemoveStrandedTrain,onMoveStrandedTrain,onUpdateStrandedTrainId,theme='light',view:outerView,onViewChange,scenarioName,titleOverride,titleEditor,
-  canUndo=false,canRedo=false,onUndo,onRedo,
-  independentPreview,onReturn,suggestions,suggestionId,onSuggestionChange,missionGlance,areaPreview,onEditScenario,onSaveScenario,scenarioSaved=false,readOnly=false,viewMode=readOnly,showEditAction=true,
+  canUndo=false,canRedo=false,onUndo,onRedo,onConditionsChange,
+  independentPreview,onReturn,onModifyPreview,onExitAspPreview,suggestions,suggestionId,onSuggestionChange,missionGlance,areaPreview,onEditScenario,onSaveScenario,scenarioSaved=false,readOnly=false,viewMode=readOnly,showEditAction=true,
   exploring=false,onResetExploration,triggerAuthoring}) {
   const reduceMotion=useReducedMotion();
+  const activeViewButton=useRef(null);
   const capturing=Boolean(triggerAuthoring?.active);
   const [localView,setView]=useState('compact'),[triggerView,setTriggerView]=useState('full');
   const view=capturing?triggerView:outerView||localView;
@@ -129,7 +137,7 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
   const [trainMenu,setTrainMenu]=useState(null),trainMenuTarget=useRef(null);
   const {notify,beginExport,updateExport,endExport}=useNotifications();
   const viewportHost=useRef(null),scroll=useRef(null),dropdown=useRef(null),trigger=useRef(null),active=useRef(null),slider=useRef(null),clock=useRef(0),pan=useRef(null);
-  const viewportSnapshot=useRef(null),viewportSession=useRef(workspaceSession);
+  const viewportSnapshot=useRef(null),viewportSession=useRef(workspaceSession),beforeCommandPreview=useRef(null);
   const id=useId().replace(/:/g,'');
   const closeTrainMenu=useCallback((restore=false)=>{
     if(restore)(trainMenuTarget.current?.isConnected?trainMenuTarget.current:scroll.current)?.focus({preventScroll:true});
@@ -179,11 +187,17 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
     const opened=viewportSession.current!==workspaceSession;
     viewportSession.current=workspaceSession;
     if(opened){
-      viewportSnapshot.current=null;setFixedScale(null);setZoom(1);el.scrollTo(0,0);
+      beforeCommandPreview.current=null;viewportSnapshot.current=null;setFixedScale(null);setZoom(1);el.scrollTo(0,0);
     }
     const next={scene,width,clientWidth:el.clientWidth,clientHeight:el.clientHeight,left:0,top:0};
     const previous=wasCapturing.current&&!capturing?savedViewport.current:viewportSnapshot.current;
-    if(!opened&&fixedScale!==null&&previous){
+    if(!opened&&scene.commandPreview){
+      if(!beforeCommandPreview.current&&previous)beforeCommandPreview.current=viewportAnchor(previous);
+      el.scrollTo(viewportPosition({location:scene.commandPreview.location,y:HEIGHT/2},next));
+    }else if(beforeCommandPreview.current){
+      el.scrollTo(viewportPosition(beforeCommandPreview.current,next));
+      beforeCommandPreview.current=null;
+    }else if(!opened&&fixedScale!==null&&previous){
       const position=viewportPosition(viewportAnchor(previous),next);
       el.scrollTo(position);
     }else if(fixedScale===null)el.scrollTo(0,0);
@@ -260,8 +274,8 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
   const clampZoom=n=>{setFixedScale(fixedScale??width/scene.width/zoom);setZoom(Math.max(.2,Math.min(2.5,n)));};
   const primary=committedRoutes.find(r=>r.service.kind==='loop')?.service||committedRoutes[0]?.service;
   const statusLabel={normal:'Normal Service',candidate:'Suggested Option',review:'Review Required',suspended:'Suspended'}[result.status]||'Route Review';
-  const heading=titleOverride??(result.manualPreview?result.title:primary?primary.from+' ↔ '+primary.to:titleCase(scenarioName||result.title||'Line 3 Mainline'));
-  const context=result.manualPreview?result.movementContext:statusLabel!==heading?statusLabel:'';
+  const heading=(titleOverride??(result.manualPreview?result.title:primary?primary.from+' ↔ '+primary.to:titleCase(scenarioName||result.title||'Line 3 Mainline'))).toUpperCase();
+  const context=result.manualPreview?result.movementContext:statusLabel.toUpperCase()!==heading?statusLabel:'';
   const loopsWithTurnbacks=committedRoutes.filter(({service:s,path})=>path&&s.kind==='loop'&&s.westPoints?.length&&s.eastPoints?.length);
   return <section className={'l3-map'+(expanded?' l3-map-expanded':'')} data-theme={theme}
     data-movement-preview={result.manualPreview || undefined} aria-label="Network Canvas">
@@ -270,8 +284,10 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
         <i/>Preview · {missionGlance.title}{missionGlance.service?' · Dashed Route':' · Unavailable'}
       </span>}
       <div className="l3-tools">
+        {onConditionsChange&&<ActiveConditions scenario={scenario} onChange={onConditionsChange}
+          readOnly={readOnly} returnFocus={activeViewButton}/>}
         <div className="l3-tabs" role="group" aria-label="Diagram View">
-          {['compact','full'].map(v=><ActionButton key={v} size="sm" variant="ghost" aria-pressed={v===view} className="l3-tab" onClick={()=>changeView(v)}>{v==='compact'?'Compact':'Full Line'}</ActionButton>)}
+          {['compact','full'].map(v=><ActionButton key={v} ref={v===view?activeViewButton:null} size="sm" variant="ghost" aria-pressed={v===view} className="l3-tab" onClick={()=>changeView(v)}>{v==='compact'?'Compact':'Full Line'}</ActionButton>)}
         </div>
         <IconButton label={expanded?'Exit Expanded View':'Expand Canvas'} className="l3-expand" onClick={()=>setExpanded(!expanded)}>{expanded?<Minimize2 size={14}/>:<Expand size={14}/>}</IconButton>
       </div>
@@ -285,16 +301,20 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
       }}>
         <div className="l3-stage-heading">
           {capturing?<div className="l3-trigger-heading">
-            <h2>Alternative Trigger</h2>
+            <h2>ALTERNATIVE TRIGGER</h2>
             <p className="l3-trigger-selection" role="status">{triggerAuthoring.summary}</p>
           </div>:<>
           {titleEditor?<EditableScenarioTitle key={workspaceSession} heading={heading} editor={titleEditor}/>:<h2>{heading}</h2>}
+          <div className="l3-heading-context">
           {suggestions?.length>1?<label className="l3-suggestion-picker">
             <span>Suggested ASP</span>
             <select aria-label="Suggested ASP" value={suggestionId} onChange={event=>onSuggestionChange(event.target.value)}>
               {suggestions.map((record,index)=><option value={record.id} key={record.id}>{index+1} of {suggestions.length} · {record.name}</option>)}
             </select>
           </label>:context&&<p>{context}</p>}
+          {onModifyPreview&&<ActionButton size="sm" variant="ghost" className="l3-preview-action" onClick={onModifyPreview}><Pencil size={12} aria-hidden/>Modify preview</ActionButton>}
+          {onExitAspPreview&&<ActionButton size="sm" variant="ghost" className="l3-preview-action" onClick={onExitAspPreview}><X size={12} aria-hidden/>Exit preview</ActionButton>}
+          </div>
           {committedRoutes.length>0&&<ul className="l3-pattern" aria-label="Service Routes">{committedRoutes.map(({service:s,color,path})=>{
             const label=(s.mission?s.mission+(s.kind==='shuttle'?' · T'+s.fromTrack:''):'T'+s.fromTrack+' Shuttle')+' · '+s.from+' ↔ '+s.to;
             return <li key={s.id}><span className="l3-route-label" style={{'--route-color':c[color]}}>

@@ -9,7 +9,7 @@ import { movementPreview } from '../map/movementPreview.js';
 const trip = (from, to, track) => ({kind:'shuttle', from, to, track});
 const did = mission => ({kind:'mission', mission});
 
-test('overlay draws a selected DID once and keeps distinct numbered shuttles visible on the same path', () => {
+test('overlay draws a selected DID once and gives each numbered shuttle a turn on a shared single track', () => {
   const base = evaluate(emptyScenario());
   const normal = evaluateMovement(did(1539));
   assert.equal(movementPreview(base, [normal], true).services.length, 1);
@@ -20,7 +20,8 @@ test('overlay draws a selected DID once and keeps distinct numbered shuttles vis
   for (const view of ['compact', 'full']) {
     const {routes:[a, b]} = buildScene({}, preview, view);
     assert.equal(a.color, b.color,'All shuttles use the shared shuttle color');
-    assert.notEqual(routePose(a, 0).x, routePose(b, 0).x);
+    assert.deepEqual([a,b].map(r=>routePose(r,0).visible),[true,false]);
+    assert.deepEqual([a,b].map(r=>routePose(r,0.5).visible),[false,true]);
   }
 });
 

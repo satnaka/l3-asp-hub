@@ -2,29 +2,48 @@ import {useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {motion, useReducedMotion} from 'motion/react';
 import {ArrowLeft, Eye, GripHorizontal, Plus, X} from 'lucide-react';
 import {MISSIONS} from '../domain/catalog';
+import {evaluateMovement} from '../domain/manualMovements';
 import {missionClarifications, missionDescription} from '../domain/missionClarifications';
 import {searchMissions} from '../domain/missionSearch';
 import {STATIONS} from '../domain/network';
 import {ActionButton} from './ProUI';
 import {Checkbox} from './beui/motion/checkbox';
+import {AnimatedSelect} from './beui/premium/animated-select/animated-select';
+import {useAnimatedSelect} from './beui/premium/animated-select/animated-select-context';
 import {EASE_OUT} from './beui/lib/ease';
 
-export function MissionBrowser({titleId,movements,onAdd,onClose,onPreview,glance,onShowCanvas,replacing=null,floating=false}) {
+function AvailabilityChoices({resultsId}) {
+  const {value,choose}=useAnimatedSelect('Mission availability');
+  return <div role="group" aria-label="Mission availability" className="si-mission-availability">
+    {[['all','All missions'],['available','Available for this scenario']].map(([id,label])=>
+      <ActionButton key={id} type="button" size="sm" variant="ghost" aria-controls={resultsId}
+        aria-pressed={value===id} onClick={()=>choose(id)}>{label}</ActionButton>)}
+  </div>;
+}
+
+export function MissionBrowser({titleId,scenario,assessment,movements,onAdd,onClose,onPreview,glance,onShowCanvas,replacing=null,floating=false}) {
   const reduceMotion=useReducedMotion();
   const entryMotion={initial:reduceMotion?false:{opacity:0},animate:{opacity:1},transition:{duration:reduceMotion?0:0.14,ease:EASE_OUT}};
   const [query,setQuery]=useState('');
   const [scope,setScope]=useState('start');
   const [from,setFrom]=useState('');
   const [to,setTo]=useState('');
+  const [availability,setAvailability]=useState('all');
   const [selected,setSelected]=useState([]);
   const search=useRef(null);
   const results=useRef(null);
   const added=new Set(movements.filter(item=>item.spec.kind==='mission'&&item.key!==replacing?.key).map(item=>item.spec.mission));
-  const pending=selected.filter(id=>!added.has(id));
-  const {matches,station,exactId}=useMemo(()=>searchMissions(query,scope,{from,to}),[query,scope,from,to]);
-  const canApplyTypedId=exactId!==null&&!added.has(exactId);
+  const screened=useMemo(()=>new Map(MISSIONS.map(({id})=>[id,
+    evaluateMovement({kind:'mission',mission:id},scenario,assessment)])),[scenario,assessment]);
+  const onlyAvailable=availability==='available';
+  const pending=selected.filter(id=>!added.has(id)&&(!onlyAvailable||screened.get(id)?.service));
+  const searchResult=useMemo(()=>searchMissions(query,scope,{from,to}),[query,scope,from,to]);
+  const {station,exactId}=searchResult;
+  const matches=useMemo(()=>onlyAvailable?searchResult.matches.filter(item=>screened.get(item.id)?.service)
+    :searchResult.matches,[onlyAvailable,screened,searchResult]);
+  const canApplyTypedId=exactId!==null&&!added.has(exactId)&&(!onlyAvailable||Boolean(screened.get(exactId)?.service));
   const submitIds=pending.length?pending:canApplyTypedId?[exactId]:[];
-  useLayoutEffect(()=>{if(results.current)results.current.scrollTop=0;},[query,scope,from,to]);
+  useLayoutEffect(()=>{if(results.current)results.current.scrollTop=0;},[query,scope,from,to,availability]);
   useEffect(()=>{search.current?.focus();return()=>onPreview(null);},[onPreview]);
   useEffect(()=>{onPreview(query.trim()||from||to?matches[0]?.id??null:null);},[query,from,to,matches,onPreview]);
   const record=MISSIONS.find(item=>item.id===glance?.spec?.mission);
@@ -76,6 +95,12 @@ export function MissionBrowser({titleId,movements,onAdd,onClose,onPreview,glance
         <ActionButton variant="ghost" size="sm" aria-pressed={scope==='start'} onClick={()=>setScope('start')}>Starts At {station}</ActionButton>
         <ActionButton variant="ghost" size="sm" aria-pressed={scope==='anywhere'} onClick={()=>setScope('anywhere')}>Anywhere</ActionButton>
       </div>}
+      <AnimatedSelect value={availability} onValueChange={value=>{
+        setAvailability(value);
+        if(value==='available')setSelected(ids=>ids.filter(id=>screened.get(id)?.service));
+      }}>
+        <AvailabilityChoices resultsId={titleId+'-results'}/>
+      </AnimatedSelect>
       <small className="si-mission-count" role="status" aria-atomic="true">{matches.length} {matches.length===1?'match':'matches'} · {pending.length} selected{added.size?' · '+added.size+' added':''}</small>
       {pending.length>0&&<ul className="si-mission-picks" aria-label={replacing?'Replacement Mission':'Missions to Add'}>{pending.map(id=><motion.li key={id} {...entryMotion}>
         <ActionButton variant="outline" size="sm" aria-label={'Remove DID '+id+' from selection'} onClick={()=>setSelected(ids=>ids.filter(value=>value!==id))}>DID {id}<X size={11}/></ActionButton>
@@ -87,17 +112,22 @@ export function MissionBrowser({titleId,movements,onAdd,onClose,onPreview,glance
         <Checkbox checked={pending.includes(item.id)||added.has(item.id)} disabled={added.has(item.id)}
           aria-label={'DID '+item.id} label={'DID '+item.id+(added.has(item.id)?' · Added':'')}
           description={missionDescription(item)} className="si-mission-choice" onCheckedChange={checked=>toggle(item.id,checked)}/>
-        <div className="si-mission-row-meta"><small>{item.type} · Workbook Row {item.row}</small>
+        <div className="si-mission-row-meta">
+          {!screened.get(item.id).service&&<small>{screened.get(item.id).reason.replace(/^Workbook row \d+\. (?:The register lists this movement\. )?/,'')}</small>}
           <ActionButton variant="ghost" size="icon" aria-label={'Preview DID '+item.id} onClick={()=>onPreview(item.id)}><Eye size={13}/></ActionButton>
         </div>
       </motion.div>)}
-      {!matches.length&&<p className="si-mission-empty">{from||to?'No missions match these stations and search. Change a station or clear the search.':station&&scope==='start'?'No missions start here. Try Anywhere or another station.':'No matching missions. Try another DID or station.'}</p>}
+      {!matches.length&&<p className="si-mission-empty">{onlyAvailable&&searchResult.matches.length
+        ?'No available missions match. Choose All missions to see why.'
+        :from||to?'No missions match these stations and search. Change a station or clear the search.':station&&scope==='start'?'No missions start here. Try Anywhere or another station.':'No matching missions. Try another DID or station.'}</p>}
     </div>
     {record&&<div className="si-mission-glance-info" aria-live="polite">
       <strong>Preview · DID {record.id}</strong>
       <p>{glance.service?glance.service.from+' ↔ '+glance.service.to+' · Dashed Route':glance.reason}</p>
-      {clarification?<details><summary>Mission Notes</summary><p>{clarification.note}</p><p>{clarification.sourceDifference}</p><p>Original Workbook: {record.description}</p></details>:
-        record.notes&&<details><summary>Mission Notes</summary><p>{record.notes}</p></details>}
+      <details key={record.id}><summary>Mission Notes</summary><p>{record.type} · Workbook Row {record.row}</p>
+        {clarification&&<><p>{clarification.note}</p><p>{clarification.sourceDifference}</p><p>Original Workbook: {record.description}</p></>}
+        {record.notes&&<p>{record.notes}</p>}
+      </details>
       {glance.service&&<ActionButton variant="ghost" size="sm" className="si-mobile-preview" onClick={onShowCanvas}><Eye size={13}/>View Route</ActionButton>}
     </div>}
     </div>

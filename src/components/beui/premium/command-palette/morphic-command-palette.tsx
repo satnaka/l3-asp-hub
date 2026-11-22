@@ -68,6 +68,7 @@ export type MorphicCommandPaletteProps = {
   defaultOpen?: boolean;
   onOpenChange?: (open: boolean) => void;
   onSelect?: (item: MorphicCommandItem) => void;
+  onHighlightChange?: (id: string | null) => void;
   /** Cmd/Ctrl + this key. Pass false to disable the global shortcut. */
   shortcut?: string | false;
 };
@@ -106,6 +107,7 @@ export function MorphicCommandPalette({
   defaultOpen = false,
   onOpenChange,
   onSelect,
+  onHighlightChange,
   shortcut = "k",
 }: MorphicCommandPaletteProps) {
   const id = useId();
@@ -166,6 +168,11 @@ export function MorphicCommandPalette({
   }, [items, query]);
   const rows = useMemo(() => grouped.flatMap(([, list]) => list), [grouped]);
   const { activeIndex, moveTo, moveActive } = useRowCursor(rows, query);
+
+  const highlightedId = open ? rows[activeIndex]?.id ?? null : null;
+  useEffect(() => {
+    onHighlightChange?.(highlightedId);
+  }, [onHighlightChange, highlightedId]);
 
   useOnOpen(open, () => {
     setQuery("");
@@ -296,6 +303,7 @@ export type MorphicCommandPaletteContentProps = {
   placeholder?: string;
   emptyMessage?: string;
   footer?: ReactNode;
+  clearBackdrop?: boolean;
   className?: string;
 };
 
@@ -306,6 +314,7 @@ export function MorphicCommandPaletteContent({
   title = "Command palette",
   placeholder = "Search commands…",
   emptyMessage = "No commands found.",
+  clearBackdrop = false,
   footer,
   className,
 }: MorphicCommandPaletteContentProps) {
@@ -351,12 +360,13 @@ export function MorphicCommandPaletteContent({
               inert={!isPresent}
             >
               <MotionBackdrop
+                data-command-backdrop=""
                 {...gate}
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
                 transition={{ duration: reduce ? 0 : 0.15, ease: EASE_OUT }}
-                className="fixed inset-0 bg-foreground/10 backdrop-blur-md"
+                className={cn("fixed inset-0", !clearBackdrop && "bg-foreground/10 backdrop-blur-md")}
               />
               <div className="pointer-events-none fixed inset-0 flex items-start justify-center px-3 pb-3 pt-[min(16vh,6rem)] sm:px-6 sm:pb-6">
                 <MotionPanel
@@ -490,6 +500,7 @@ export function MorphicCommandPaletteContent({
                                   data-index={index}
                                   key={item.id}
                                   tabIndex={-1}
+                                  onFocus={() => moveTo(item.id)}
                                   onPointerMove={(event) => {
                                     if (
                                       canHover &&

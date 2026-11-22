@@ -1,0 +1,22 @@
+import {createScenarioHistory, reduceScenarioHistory} from './scenarioHistory.js';
+import {normaliseMovements} from './manualMovements.js';
+
+// A preview owns its copy of the selected incident. It never replaces the
+// workspace snapshot used by draft recovery, the library, or Save.
+export function openAspPreview(record, incident) {
+  const history = createScenarioHistory({...incident,
+    movements:normaliseMovements(record.scenario.movements),
+    movementsEdited:true, includeSuggested:false,
+  });
+  return {name:record.name, original:history.present, history};
+}
+
+export function changeAspPreview(preview, action, normalize) {
+  return {...preview, history:reduceScenarioHistory(preview.history, action, normalize)};
+}
+
+export function aspPreviewTitle(preview) {
+  const name = preview.name.toUpperCase();
+  if (preview.history.present === preview.original || name.endsWith(' WITH MODIFICATION')) return name;
+  return name + ' WITH MODIFICATION';
+}

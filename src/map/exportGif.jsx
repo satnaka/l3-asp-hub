@@ -57,12 +57,12 @@ export async function exportGif({scenario,result,titleOverride,view,theme,onProg
   const scene=buildScene(scenario,result,view),c=colorsFor(theme,scene.routes);
   const scenarioTitle=titleOverride??result.title;
   const figureTitle=result.manualPreview?[scenarioTitle,result.movementContext].filter(Boolean).join(' · '):titleOverride??titleCase(scenarioTitle||'Service Planning');
-  const title=(view==='full'?'Full Line':'Compact View')+'   /   '+figureTitle;
+  const title=((view==='full'?'Full Line':'Compact View')+'   /   '+figureTitle).toUpperCase();
   const inputs=[...(scenario.failedPoints||[]),...(scenario.ra||[]).map(i=>'RA'+i),...(scenario.tp||[]).map(i=>'TP'+i),...(scenario.blockedTracks||[]).map(b=>b.station+' T'+b.track),...scene.strandedTrains.map(train=>{
     const trainId=typeof train.trainId==='string'?train.trainId.trim().slice(0,24):'';
     return 'Stranded Train'+(trainId?' '+trainId:'')+' '+train.from+'–'+train.to+' T'+train.track;
   })];
-  const planning=scene.routes.filter(r=>r.path);
+  const planning=scene.routes.filter(r=>r.path&&!r.service.glance);
   if(!planning.length&&!scene.alerts.length&&!scene.areas.length)throw new Error('No movement or alerts to animate.');
   const detail=(inputs.length?inputs.join(' · ')+'   /   ':'')+(!scene.routes.length?'No route plotted   /   ':'')+'Planning illustration';
   const westernTrain=scene.routes.find(r=>r.service.trainMovementNote)?.service;
@@ -84,7 +84,10 @@ export async function exportGif({scenario,result,titleOverride,view,theme,onProg
   const base=await raster(0),peak=scene.alerts.length||scene.areas.length?await raster(.88):null;
   const {palette,convert}=makePalette(c);const gif=new Gif(width,height,palette);
   const baseIndices=convert(base.getContext('2d').getImageData(0,0,width,height).data);
-  const frames=planning.length?scene.cycleSeconds*20:36;
+  // Scene and GIF share one complete movement cycle. Long schedules use fewer
+  // samples per second while the frame delays preserve their actual duration.
+  const duration=planning.length?Math.round(scene.cycleSeconds*100):180;
+  const frames=Math.min(1200,Math.max(1,Math.round(duration/5)));
   const tileSize=Math.ceil(36*zoom)+2,levels=12;
   const scratch=newCanvas(Math.ceil(58*zoom),Math.ceil(42*zoom)),ctx=scratch.getContext('2d',{willReadFrequently:true});
   function paintTile(r,level){
@@ -114,15 +117,17 @@ export async function exportGif({scenario,result,titleOverride,view,theme,onProg
       else for(let x=0;x<r.w;x++)if(from[src+x]!==prior[src+x])data[dst+x]=from[src+x];
     }
   }
-  const periods=Math.max(1,Math.round(frames/36));
+  const periods=Math.max(1,Math.round(duration/180));
   let previous=[],lastLevel=0;
   for(let f=0;f<frames;f++){
     if(signal?.aborted)throw new DOMException('Canceled','AbortError');
     const level=Math.round(levels*(1-Math.cos(2*Math.PI*f*periods/frames))/2);
-    const trains=planning.map(r=>{
+    const trains=[];
+    for(const r of planning){
       const pose=routePose(r,f/frames);
-      return {pose,color:trainColor(r,c),x:Math.floor(pose.x*zoom-tileSize/2),y:Math.floor((headerHeight+pose.y)*zoom-tileSize/2),w:tileSize,h:tileSize};
-    });
+      if(pose.visible===false)continue;
+      trains.push({pose,color:trainColor(r,c),x:Math.floor(pose.x*zoom-tileSize/2),y:Math.floor((headerHeight+pose.y)*zoom-tileSize/2),w:tileSize,h:tileSize});
+    }
     const changed=level===lastLevel?[]:pulses;
     const dirty=[...previous,...trains,...changed];
     let bounds={x:0,y:0,w:width,h:height},data;
@@ -141,7 +146,8 @@ export async function exportGif({scenario,result,titleOverride,view,theme,onProg
       for(const a of trains)if(Math.abs(a.x-r.x)<tileSize&&Math.abs(a.y-r.y)<tileSize)drawCar(ctx,a.pose,a.color);
       copyPatch(data,bounds,r,pixels(r));
     }
-    gif.frame(data,bounds.x,bounds.y,bounds.w,bounds.h,5,f!==0);
+    const delay=Math.round((f+1)*duration/frames)-Math.round(f*duration/frames);
+    gif.frame(data,bounds.x,bounds.y,bounds.w,bounds.h,delay,f!==0);
     previous=trains;lastLevel=level;
     if(f%8===0||f===frames-1){onProgress?.((f+1)/frames);await wait();}
   }
