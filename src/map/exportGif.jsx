@@ -1,6 +1,7 @@
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server.browser';
 import { titleCase } from '../titleCase.js';
+import { getEditableTrackBlocks } from '../domain/simulatorEngine.js';
 import { TrackDrawing } from './TrackDrawing.jsx';
 import { buildScene, colorsFor, HEIGHT, trainColor, routePose } from './geometry.js';
 import { Gif, makePalette } from './gif.js';
@@ -56,18 +57,28 @@ function exportLegend(routes,colors,width,detailRows) {
 export async function exportGif({scenario,result,titleOverride,view,theme,onProgress,signal,showPoints=true}) {
   const scene=buildScene(scenario,result,view),c=colorsFor(theme,scene.routes);
   const scenarioTitle=titleOverride??result.title;
-  const figureTitle=result.manualPreview?[scenarioTitle,result.movementContext].filter(Boolean).join(' · '):titleOverride??titleCase(scenarioTitle||'Service Planning');
+  const context=result.movementContext==='Preview only'?'':result.movementContext;
+  const figureTitle=result.manualPreview?[scenarioTitle,context].filter(Boolean).join(' · '):titleOverride??titleCase(scenarioTitle||'Service Planning');
   const title=((view==='full'?'Full Line':'Compact View')+'   /   '+figureTitle).toUpperCase();
-  const inputs=[...(scenario.failedPoints||[]),...(scenario.ra||[]).map(i=>'RA'+i),...(scenario.tp||[]).map(i=>'TP'+i),...(scenario.blockedTracks||[]).map(b=>b.station+' T'+b.track),...scene.strandedTrains.map(train=>{
+  const failedPoints=scenario.failedPoints??[];
+  const platforms=getEditableTrackBlocks(scenario);
+  const protectionKeys=[...(scenario.ra||[]).map(i=>'RA'+i),...(scenario.tp||[]).map(i=>'TP'+i)];
+  const stranded=scene.strandedTrains.map(train=>{
     const trainId=typeof train.trainId==='string'?train.trainId.trim().slice(0,24):'';
     return 'Stranded Train'+(trainId?' '+trainId:'')+' '+train.from+'–'+train.to+' T'+train.track;
-  })];
+  });
   const planning=scene.routes.filter(r=>r.path&&!r.service.glance);
   if(!planning.length&&!scene.alerts.length&&!scene.areas.length)throw new Error('No movement or alerts to animate.');
-  const detail=(inputs.length?inputs.join(' · ')+'   /   ':'')+(!scene.routes.length?'No route plotted   /   ':'')+'Planning illustration';
+  const conditions=[
+    ...failedPoints.map(id=>'Point '+id.slice(1)+' Failure'),
+    ...protectionKeys,
+    ...platforms.map(({station,track})=>station+' PF'+track+' - Out Of Service'),
+    ...stranded,
+  ];
+  const detail=[conditions.join(' · '),scene.routes.length?'':'No route plotted'].filter(Boolean).join('   /   ');
   const westernTrain=scene.routes.find(r=>r.service.trainMovementNote)?.service;
   const note=westernTrain?'DID '+westernTrain.mission+' · '+westernTrain.trainMovementNote:'';
-  const detailLines=wrapCaption(detail,scene.width-40);
+  const detailLines=detail?wrapCaption(detail,scene.width-40):[];
   const legend=exportLegend(scene.routes,c,scene.width,detailLines.length);
   const headerHeight=(note?84:62)+(detailLines.length-1+legend.rows)*16;
   const zoom=Math.min(1.6,3000/scene.width);
@@ -153,7 +164,7 @@ export async function exportGif({scenario,result,titleOverride,view,theme,onProg
   }
   signal?.throwIfAborted();
   const blob=gif.finish();const download=URL.createObjectURL(blob);const a=document.createElement('a');a.href=download;
-  const filenameParts=[scenarioTitle,...inputs].filter(Boolean);
+  const filenameParts=[scenarioTitle,...failedPoints,...protectionKeys,...platforms.map(b=>b.station+' T'+b.track),...stranded].filter(Boolean);
   if(result.manualPreview)filenameParts.push(...scene.routes.filter(r=>r.service.manualSelection).map(r=>
     r.service.mission?'DID-'+r.service.mission:r.service.id));
   else if(/preview/i.test(result.title||''))filenameParts.push(...scene.routes.map(r=>r.service.mission?'DID-'+r.service.mission:r.service.id));
