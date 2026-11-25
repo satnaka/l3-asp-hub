@@ -1,5 +1,6 @@
 import {ApiError, allowedKeys, object, validateId, validateRevision, validateScenario, validateText, validateTimestamp} from './scenario-validation.js';
 import {requireAuth,requireSameOrigin} from './auth-api.js';
+import {conditionKey, normalizeTriggerGroup} from '../src/domain/scenarioTriggers.js';
 
 const MAX_BODY_BYTES = 64 * 1024;
 const knownOrigins = new Set([
@@ -9,11 +10,16 @@ const knownOrigins = new Set([
 ]);
 const rowColumns = 'id, name, description, scenario_json, created_at, updated_at, revision';
 const notFound = () => new ApiError(404, 'not_found', 'This scenario is no longer in the unpublished library.');
-const conflict = () => new ApiError(409, 'revision_conflict', 'This scenario changed or was deleted by another user. Reopen it or save your changes as a copy.');
+const conflict = (message = 'This scenario changed or was deleted by another user. Reopen it or save your changes as a copy.') => new ApiError(409, 'revision_conflict', message);
 
 function record(row) {
   return {id:row.id, name:row.name, description:row.description, scenario:JSON.parse(row.scenario_json),
     createdAt:row.created_at, updatedAt:row.updated_at, revision:row.revision};
+}
+async function getScenario(db, id) {
+  const row = await db.prepare(`SELECT ${rowColumns} FROM shared_scenarios WHERE id=? AND deleted_at IS NULL`).bind(id).first();
+  if (!row) throw notFound();
+  return record(row);
 }
 function response(body, status, origin) {
   const headers = new Headers({'Content-Type':'application/json; charset=utf-8', 'Cache-Control':'no-store',
@@ -114,15 +120,40 @@ async function updateScenario(db, id, body) {
   if (!row) throw conflict();
   return {entry:record(row)};
 }
+async function addTrigger(db, id, body) {
+  allowedKeys(body, ['revision', 'trigger'], 'Request');
+  const revision = validateRevision(body.revision);
+  const trigger = normalizeTriggerGroup(body.trigger);
+  if (!trigger) throw new ApiError(400, 'invalid_input', 'Select at least one valid trigger condition.');
+  const source = await getScenario(db, id);
+  const alternatives = source.scenario.alternativeTriggers ?? [];
+  const key = conditionKey(trigger);
+  if (key === conditionKey(source.scenario) || alternatives.some(group => conditionKey(group) === key)) {
+    throw new ApiError(409, 'trigger_exists', 'These conditions already trigger this scenario.');
+  }
+  const changed = 'This scenario changed. Refresh it to continue adding your trigger.';
+  if (source.revision !== revision) throw conflict(changed);
+  const scenario = {...source.scenario, alternativeTriggers:[...alternatives, trigger]};
+  // Keep the updated scenario within the same size limit as a regular edit.
+  const editable = JSON.stringify({name:source.name, description:source.description, scenario, revision:revision + 1});
+  if (new TextEncoder().encode(editable).length > MAX_BODY_BYTES) throw new ApiError(413, 'body_too_large', 'Scenario data is too large.');
+  const row = await db.prepare(`UPDATE shared_scenarios SET scenario_json=?, updated_at=?, revision=revision+1
+    WHERE id=? AND revision=? AND deleted_at IS NULL RETURNING ${rowColumns}`)
+    .bind(JSON.stringify(scenario), Date.now(), id, revision).first();
+  if (!row) {
+    await getScenario(db, id); // A concurrent deletion returns 404.
+    throw conflict(changed);
+  }
+  return {entry:record(row)};
+}
 async function duplicateScenario(db, sourceId, body) {
   allowedKeys(body, ['id'], 'Request');
   const targetId = body.id === undefined ? undefined : validateId(body.id);
   if (targetId === sourceId) throw conflict();
-  const source = await db.prepare(`SELECT ${rowColumns} FROM shared_scenarios WHERE id=? AND deleted_at IS NULL`).bind(sourceId).first();
-  if (!source) throw notFound();
+  const source = await getScenario(db, sourceId);
   // Copy the current server record, never caller-supplied scenario content.
   return createScenario(db, {id:targetId, name:source.name.slice(0,85).trimEnd() + ' Copy',
-    description:source.description, scenario:JSON.parse(source.scenario_json)});
+    description:source.description, scenario:source.scenario});
 }
 async function deleteScenario(db, id, body) {
   allowedKeys(body, ['revision'], 'Request');
@@ -138,7 +169,7 @@ export async function handleScenarioRequest(request, env) {
   const allowedOrigin = suppliedOrigin && (suppliedOrigin === url.origin || knownOrigins.has(suppliedOrigin)) ? suppliedOrigin : null;
   try {
     if (suppliedOrigin && !allowedOrigin) throw new ApiError(403, 'origin_not_allowed', 'This website cannot change the unpublished library.');
-    const match = /^\/api\/scenarios(?:\/([A-Za-z0-9_-]+)(?:\/(duplicate))?)?\/?$/.exec(url.pathname);
+    const match = /^\/api\/scenarios(?:\/([A-Za-z0-9_-]+)(?:\/(duplicate|triggers))?)?\/?$/.exec(url.pathname);
     if (!match) throw notFound();
     const id = match[1] ? validateId(match[1]) : null;
     const action = match[2];
@@ -153,9 +184,7 @@ export async function handleScenarioRequest(request, env) {
     if (!db) throw new ApiError(503, 'library_unavailable', 'The unpublished library is temporarily unavailable. Your draft is still on this device.');
     if (request.method === 'GET' && !action) {
       if (!id) return response(await listScenarios(db, url), 200, allowedOrigin);
-      const row = await db.prepare(`SELECT ${rowColumns} FROM shared_scenarios WHERE id=? AND deleted_at IS NULL`).bind(id).first();
-      if (!row) throw notFound();
-      return response({entry:record(row)}, 200, allowedOrigin);
+      return response({entry:await getScenario(db, id)}, 200, allowedOrigin);
     }
     if (['POST','PUT','DELETE'].includes(request.method)) {
       requireSameOrigin(request);
@@ -167,6 +196,7 @@ export async function handleScenarioRequest(request, env) {
       const {entry, created} = await duplicateScenario(db, id, await jsonBody(request));
       return response({entry}, created ? 201 : 200, allowedOrigin);
     }
+    if (request.method === 'POST' && action === 'triggers') return response(await addTrigger(db, id, await jsonBody(request)), 200, allowedOrigin);
     if (request.method === 'POST' && !id) {
       const {entry, created} = await createScenario(db, await jsonBody(request));
       return response({entry}, created ? 201 : 200, allowedOrigin);

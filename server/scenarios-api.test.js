@@ -214,6 +214,61 @@ test('rejects empty, malformed and noncondition trigger groups before saving', a
   assert.deepEqual((await send(db,'GET')).data.items,[]);
 });
 
+test('one trigger save appends to the addressed record and preserves its original configuration', async t => {
+  const db = context(t);
+  const configuration = {...scenario(), sourcePlan:4, planTrackOverrides:{4:[]},
+    strandedTrains:[{id:'parked',from:'3C2',to:'3D3',track:2,position:.43}],
+    alternativeTriggers:[{tp:[3]}]};
+  const source = (await send(db,'POST','',draft({id:'asp-a',scenario:configuration}))).data.entry;
+  const sameName = (await send(db,'POST','',draft({id:'asp-b',scenario:configuration}))).data.entry;
+  const path = '/asp-a/triggers', trigger = {ra:[4,2,4],blockedTracks:[{station:'3F1',track:1}]};
+  const group = {failedPoints:[],ra:[2,4],tp:[],blockedTracks:trigger.blockedTracks};
+  const body = {trigger,revision:source.revision};
+  const result = await send(db,'POST',path,body);
+  assert.equal(result.status,200);
+  const updated = result.data.entry;
+  assert.deepEqual(updated,{...source,revision:source.revision+1,updatedAt:updated.updatedAt,
+    scenario:{...source.scenario,alternativeTriggers:[...source.scenario.alternativeTriggers,group]}});
+  assert.ok(updated.updatedAt >= source.updatedAt);
+  for (const duplicate of [body,{trigger:{failedPoints:['P06']},revision:updated.revision}]) {
+    const retry = await send(db,'POST',path,duplicate);
+    assert.equal(retry.status,409); assert.equal(retry.data.code,'trigger_exists');
+  }
+  assert.deepEqual((await send(db,'GET','/asp-a')).data.entry,updated);
+  assert.deepEqual((await send(db,'GET','/asp-b')).data.entry,sameName);
+  assert.equal((await send(db,'GET')).data.items.length,2);
+  assert.equal(db.sqlite.prepare("SELECT count(*) AS n FROM shared_scenario_versions WHERE scenario_id='asp-a'").get().n,2);
+});
+
+test('concurrent trigger additions preserve the winner and never recreate a missing or deleted target', async t => {
+  const db = context(t);
+  const {id,revision} = (await send(db,'POST','',draft())).data.entry;
+  const path = '/'+id+'/triggers';
+  const replies = await Promise.all([2,3].map(key=>send(db,'POST',path,{trigger:{tp:[key]},revision})));
+  assert.deepEqual(replies.map(r=>r.status).sort(),[200,409]);
+  assert.equal(replies.find(r=>r.status===409).data.code,'revision_conflict');
+  const winner = replies.find(r=>r.status===200).data.entry;
+  assert.equal(winner.scenario.alternativeTriggers.length,1);
+  assert.deepEqual((await send(db,'GET','/'+id)).data.entry,winner);
+  assert.equal((await send(db,'DELETE','/'+id,{revision:winner.revision})).status,200);
+  for (const target of [path,'/missing-asp/triggers']) {
+    const reply = await send(db,'POST',target,{trigger:{ra:[5]},revision:1});
+    assert.equal(reply.status,404); assert.equal(reply.data.code,'not_found');
+  }
+  assert.deepEqual((await send(db,'GET')).data.items,[]);
+});
+
+test('adding a trigger requires a valid complete condition group and accepts no replacement scenario data', async t => {
+  const db = context(t);
+  const entry = (await send(db,'POST','',draft())).data.entry;
+  const path = '/'+entry.id+'/triggers', body = {revision:entry.revision,trigger:{tp:[3]}};
+  for (const bad of [{...body,name:'New ASP'}, {...body,id:'replacement'}, {...body,scenario:scenario()},
+    {...body,trigger:{}}, {...body,trigger:{tp:[99]}},{...body,trigger:{ra:[1],movements:[]}},
+    {trigger:{tp:[1]}}]) assert.equal((await send(db,'POST',path,bad)).status,400);
+  assert.equal((await send(db,'POST',path,body,{headers:{Origin:'https://riyadh-line3-asp-studio.thrivingrobin.chatgpt.site'}})).status,403);
+  assert.deepEqual((await send(db,'GET','/'+entry.id)).data.entry,entry);
+});
+
 test('Test 13A migration preserves original movements, discriminates its two triggers and runs only once', async t => {
   const sql = readFileSync(new URL('../migrations/0003_test13a_alternative_trigger.sql',import.meta.url),'utf8');
   const id = 'a99a5194-077f-46e9-9dd5-e74e10f3402f';
@@ -335,6 +390,7 @@ test('anonymous clients can read but cannot create, import, duplicate, rename, r
     ['POST','',draft({id})],
     ['POST','',draft({id,name:'Replacement Attempt'})],
     ['POST','/' + id + '/duplicate',{id:'anonymous-duplicate'}],
+    ['POST','/' + id + '/triggers',{trigger:{tp:[3]},revision:1}],
     ['PUT','/' + id,{...draft({name:'Unauthorized'}),revision:1}],['DELETE','/' + id,{revision:1}],
   ]) {
     const result = await send(db,method,path,body,{anonymous:true});
@@ -362,6 +418,7 @@ test('every scenario write requires a current enabled editor session',async t =>
       ['POST','',draft({id:'denied-save'})],
       ['POST','',draft({id:'denied-import',imported:true})],
       ['POST','/' + id + '/duplicate',{id:'denied-copy'}],
+      ['POST','/' + id + '/triggers',{trigger:{tp:[3]},revision:1}],
       ['PUT','/' + id,{...draft({name:'Denied Update'}),revision:1}],
       ['DELETE','/' + id,{revision:1}],
     ]) {

@@ -22,6 +22,31 @@ function IconButton({label,children,...props}) {
   return <Tip label={label}><ActionButton variant="ghost" size="icon" aria-label={label} title={label} {...props}>{children}</ActionButton></Tip>;
 }
 
+function SavedTriggerStrip({scenario,authoring,busy,headingRef}) {
+  const conditions=[
+    ...scenario.failedPoints.map(point=>point+' failed'),
+    ...scenario.ra.map(key=>'RA'+key+' active'),
+    ...scenario.tp.map(key=>'TP'+key+' active'),
+    ...scenario.blockedTracks.map(({station,track})=>station+' PF'+track+' out of service'),
+  ];
+  const message=authoring.summary!==triggerSummary(scenario)?authoring.summary:'';
+  return <div className="l3-saved-trigger">
+    <h2 ref={headingRef} tabIndex={-1}>Also suggest <strong>{authoring.directTargetName}</strong> when…</h2>
+    <div className="l3-trigger-conditions" role="status" aria-live="polite" aria-atomic="true">
+      {conditions.map(label=><span className="l3-trigger-chip" key={label}>{label}</span>)}
+      {!conditions.length&&!message&&<span>Select points, platforms, RA or TP.</span>}
+      {message&&<span className="l3-trigger-message">{message}</span>}
+    </div>
+    <fieldset className="l3-trigger-actions" aria-label="Alternative trigger" disabled={busy}>
+      <TriggerProtectionPicker scenario={scenario} onToggle={authoring.onToggleArea}/>
+      <IconButton label="Cancel trigger" onClick={authoring.onCancel}><X size={15} aria-hidden/></IconButton>
+      <ActionButton size="sm" className="l3-trigger-apply" disabled={!authoring.canApply} onClick={authoring.onApply}>
+        {busy?<LoaderCircle size={14} className="l3-spin" aria-hidden/>:<Check size={14} aria-hidden/>}{busy?'Saving…':'Save trigger'}
+      </ActionButton>
+    </fieldset>
+  </div>;
+}
+
 function EditableScenarioTitle({heading,editor}) {
   const [draft,setDraft]=useState(null);
   const input=useRef(null),button=useRef(null),submitting=useRef(false),sourceSuggestion=useRef(null);
@@ -122,10 +147,11 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
   const reduceMotion=useReducedMotion();
   const activeViewButton=useRef(null);
   const capturing=Boolean(triggerAuthoring?.active);
+  const directTargetName=triggerAuthoring?.directTargetName;
   const [localView,setView]=useState('compact'),[triggerView,setTriggerView]=useState('full');
   const view=capturing?triggerView:outerView||localView;
   const trainReadOnly=readOnly||capturing;
-  const addTriggerButton=useRef(null),wasCapturing=useRef(false),savedViewport=useRef(null);
+  const addTriggerButton=useRef(null),triggerHeading=useRef(null),wasCapturing=useRef(false),savedViewport=useRef(null);
   const [playing,setPlaying]=useState(()=>!window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const [speed,setSpeed]=useState(1);
   const [workspaceZoom,setWorkspaceZoom]=useState(1),[captureZoom,setCaptureZoom]=useState(1);
@@ -211,7 +237,7 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
   },[signature]);
   useEffect(()=>{closeTrainMenu();},[signature,view,zoom,expanded,trainReadOnly,closeTrainMenu]);
   useLayoutEffect(()=>{
-    if(capturing)scroll.current?.focus({preventScroll:true});
+    if(capturing)(triggerHeading.current??scroll.current)?.focus({preventScroll:true});
     else if(wasCapturing.current)addTriggerButton.current?.focus({preventScroll:true});
     wasCapturing.current=capturing;
   },[capturing]);
@@ -243,11 +269,11 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
     if(capturing)setTriggerView(v);
     else {setView(v);onViewChange?.(v);}
   }
-  function startTrigger(){
+  function startTrigger(start){
     // The full schematic needs its native scale for touchable point and platform targets.
     savedViewport.current=viewportSnapshot.current&&{...viewportSnapshot.current};
     setCaptureScale(1);setCaptureZoom(1);
-    setMenu(false);setTriggerView('full');triggerAuthoring.onStart();
+    setMenu(false);setTriggerView('full');start();
   }
   async function download(v) {
     active.current?.abort();setMenu(false);
@@ -296,14 +322,17 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
       <AspTimer key={scenarioKey + ':' + timerSession} scenarioKey={scenarioKey}/>
       <div className="l3-stage" data-capturing={capturing||undefined} onKeyDown={event=>{
         if(capturing&&event.key==='Escape'&&!event.target.closest('select')){
-          event.preventDefault();event.stopPropagation();triggerAuthoring.onCancel();
+          event.preventDefault();event.stopPropagation();
+          if(!readOnly)triggerAuthoring.onCancel();
         }
       }}>
         <div className="l3-stage-heading">
-          {capturing?<div className="l3-trigger-heading">
+          {capturing&&directTargetName&&<SavedTriggerStrip scenario={scenario} authoring={triggerAuthoring} busy={readOnly} headingRef={triggerHeading}/>}
+          {capturing&&!directTargetName&&<div className="l3-trigger-heading">
             <h2>ALTERNATIVE TRIGGER</h2>
             <p className="l3-trigger-selection" role="status">{triggerAuthoring.summary}</p>
-          </div>:<>
+          </div>}
+          {!capturing&&<>
           {titleEditor?<EditableScenarioTitle key={workspaceSession} heading={heading} editor={titleEditor}/>:<h2>{heading}</h2>}
           <div className="l3-heading-context">
           {suggestions?.length>1?<label className="l3-suggestion-picker">
@@ -313,6 +342,10 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
             </select>
           </label>:context&&<p>{context}</p>}
           {onModifyPreview&&<ActionButton size="sm" variant="ghost" className="l3-preview-action" onClick={onModifyPreview}><Pencil size={12} aria-hidden/>Modify preview</ActionButton>}
+          {showEditAction&&directTargetName&&<ActionButton size="sm" variant="ghost" className="l3-preview-action l3-saved-trigger-start" ref={addTriggerButton}
+            disabled={readOnly} onClick={()=>startTrigger(triggerAuthoring.onStartDirect)}>
+            <Plus size={12} aria-hidden/><span>Add trigger to {directTargetName}</span>
+          </ActionButton>}
           {onExitAspPreview&&<ActionButton size="sm" variant="ghost" className="l3-preview-action" onClick={onExitAspPreview}><X size={12} aria-hidden/>Exit preview</ActionButton>}
           </div>
           {committedRoutes.length>0&&<ul className="l3-pattern" aria-label="Service Routes">{committedRoutes.map(({service:s,color,path})=>{
@@ -364,7 +397,7 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
             <IconButton label="Undo" disabled={!canUndo} onClick={onUndo}><Undo2 size={14}/></IconButton>
             <IconButton label="Redo" disabled={!canRedo} onClick={onRedo}><Redo2 size={14}/></IconButton>
           </div>}
-          {capturing?<div className="l3-trigger-actions" role="group" aria-label="Alternative Trigger">
+          {capturing&&!directTargetName&&<div className="l3-trigger-actions" role="group" aria-label="Alternative Trigger">
             {triggerAuthoring.alternatives?.length>0&&<select aria-label="Trigger to Edit" value={triggerAuthoring.editingIndex??''}
               onChange={event=>triggerAuthoring.onSelect(event.target.value===''?null:Number(event.target.value))}>
               <option value="">New alternative</option>
@@ -376,11 +409,15 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
             <ActionButton size="sm" className="l3-trigger-apply" disabled={!triggerAuthoring.canApply} onClick={triggerAuthoring.onApply}>
               <Check size={14} aria-hidden/>{triggerAuthoring.editingIndex==null?'Add Trigger':'Update Trigger'}
             </ActionButton>
-          </div>:(showEditAction||exploring)&&<div className="l3-scenario-actions" role="group" aria-label="Diagram Scenario Actions">
+          </div>}
+          {!capturing&&(showEditAction||exploring)&&<div className="l3-scenario-actions" role="group" aria-label="Diagram Scenario Actions">
             <span className="l3-scenario-mode" role="status">{viewMode&&!exploring&&<LockKeyhole size={11} aria-hidden/>}{exploring?'Exploring':viewMode?'View Mode':'Edit Mode'}</span>
             {exploring&&<IconButton label="Return to Saved Scenario" onClick={onResetExploration}><RotateCcw size={15} aria-hidden/></IconButton>}
             {showEditAction&&viewMode&&<IconButton label="Edit Scenario" onClick={()=>{setExpanded(false);onEditScenario?.();}}><Pencil size={15} aria-hidden/></IconButton>}
-            {showEditAction&&!viewMode&&triggerAuthoring?.canStart&&<ActionButton size="sm" variant="ghost" ref={addTriggerButton} className="l3-trigger-start" aria-label="Add Alternative Trigger" title="Add Alternative Trigger" onClick={startTrigger}><Plus size={13} aria-hidden/>Trigger</ActionButton>}
+            {showEditAction&&!viewMode&&triggerAuthoring?.canStart&&(!directTargetName||triggerAuthoring.canManageExisting)&&<ActionButton size="sm" variant="ghost" ref={directTargetName?undefined:addTriggerButton} className="l3-trigger-start"
+              aria-label={directTargetName?'Manage triggers':'Add Alternative Trigger'} onClick={()=>startTrigger(triggerAuthoring.onStart)}>
+              {directTargetName?<><Pencil size={13} aria-hidden/>Manage triggers</>:<><Plus size={13} aria-hidden/>Trigger</>}
+            </ActionButton>}
             {showEditAction&&!viewMode&&<IconButton label="Save Scenario" disabled={readOnly||scenarioSaved} onClick={()=>{setExpanded(false);onSaveScenario?.();}}><Save size={15} aria-hidden/></IconButton>}
           </div>}
       <div className="l3-export-wrap" ref={dropdown}>

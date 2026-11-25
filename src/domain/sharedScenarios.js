@@ -15,6 +15,7 @@ async function request(path = '', options = {}) {
     if (!response.ok) {
       const error = new Error(body.error || 'The unpublished library request failed.');
       error.status = response.status;
+      error.code = body.code;
       if (response.status === 401) window.dispatchEvent(new Event('asp-session-expired'));
       throw error;
     }
@@ -45,5 +46,8 @@ export async function getSharedScenario(id) { return (await request('/' + encode
 export async function createSharedScenario(record) { return (await request('', {method:'POST', body:JSON.stringify(record)})).entry; }
 export async function duplicateSharedScenario(sourceId, id) { return (await request('/' + encodeURIComponent(sourceId) + '/duplicate', {method:'POST', body:JSON.stringify({id})})).entry; }
 export async function updateSharedScenario(id, record) { return (await request('/' + encodeURIComponent(id), {method:'PUT', body:JSON.stringify(record)})).entry; }
+export async function addSharedScenarioTrigger(id, trigger, revision) {
+  return (await request('/' + encodeURIComponent(id) + '/triggers', {method:'POST', body:JSON.stringify({trigger, revision})})).entry;
+}
 export function deleteSharedScenario(id, revision) { return request('/' + encodeURIComponent(id), {method:'DELETE', body:JSON.stringify({revision})}); }
 export const sharedRevisionNumber = revision => typeof revision === 'string' && /^shared:\d+$/.test(revision) ? Number(revision.slice(7)) : null;

@@ -4,7 +4,7 @@ import {
   autoUpdate, flip, FloatingPortal, offset, safePolygon, shift, size,
   useClick, useDelayGroup, useDismiss, useFloating, useFocus, useHover, useInteractions, useRole,
 } from '@floating-ui/react';
-import { ChevronRight, Copy, Ellipsis, FilePenLine, Pencil, Trash2 } from 'lucide-react';
+import { ChevronRight, Copy, Ellipsis, FilePenLine, Pencil, Plus, Trash2 } from 'lucide-react';
 import { ActionButton } from '../components/ProUI';
 import { formatScenarioTime } from '../domain/scenarioLibrary.js';
 import { triggerSummary } from '../domain/scenarioTriggers.js';
@@ -87,7 +87,7 @@ function AlternativeBadge({ alternatives }) {
 }
 
 export function ScenarioRecord({ entry, active, dirty, readOnly, canEdit, busy, error,
-  onLoad, onEdit, onRename, onDuplicate, onDelete }) {
+  onLoad, onEdit, onAddTrigger, onRename, onDuplicate, onDelete }) {
   const [expanded, setExpanded] = useState(false);
   const detailsId = useId();
   const { name, scenario } = entry;
@@ -114,8 +114,12 @@ export function ScenarioRecord({ entry, active, dirty, readOnly, canEdit, busy, 
           </span>}
         </div>
       </th>
-      <td className="sm-trigger"><span title={primary}>{primary}</span>
+      <td className="sm-trigger"><div className="sm-trigger-controls">
+        <span className="sm-trigger-primary" title={primary}>{primary}</span>
         {alternatives.length > 0 && <AlternativeBadge alternatives={alternatives}/>}
+        {canEdit && <ActionButton variant="ghost" size="sm" className="sm-add-trigger" aria-label={'Add trigger to ' + name}
+          disabled={actionsDisabled} onClick={() => onAddTrigger(entry)}><Plus size={13} aria-hidden/>Add trigger</ActionButton>}
+      </div>
       </td>
       <td className="sm-movements">{movements.length ? <MovementSummary missions={missions} shuttles={shuttles} /> : 'None'}</td>
       <td className="sm-edited"><RecordTime value={entry.updatedAt} compact /></td>

@@ -26,7 +26,7 @@ import {useSharedScenarios} from './useSharedScenarios';
 import {useScenarioHistory} from './useScenarioHistory';
 import {scenarioHistoryShortcut} from './domain/scenarioHistory';
 import {openAspPreview, changeAspPreview, aspPreviewTitle} from './domain/aspPreview.js';
-import {getSharedScenario,createSharedScenario,duplicateSharedScenario,updateSharedScenario,deleteSharedScenario,sharedRevisionNumber} from './domain/sharedScenarios';
+import {getSharedScenario,createSharedScenario,duplicateSharedScenario,updateSharedScenario,deleteSharedScenario,addSharedScenarioTrigger,sharedRevisionNumber} from './domain/sharedScenarios';
 import {resetAspTimer} from './map/AspTimer';
 import {Controls} from './ScenarioControls';
 import {ResultPanel} from './Results';
@@ -140,6 +140,7 @@ function Shell(){
  const [aspPreview,setAspPreview]=useState(null);
  const temporaryScenario=useMemo(()=>aspPreview?JSON.parse(aspPreview.history.present):null,[aspPreview]);
  const [capture,setCapture]=useState(null);
+ const directCaptureId=useRef(null);
  const [appearance,setAppearance]=useState(()=>{const value=read('appearance','dark');return ['dark','light','system'].includes(value)?value:'dark';});
  const [systemDark,setSystemDark]=useState(()=>matchMedia('(prefers-color-scheme: dark)').matches);
  const theme=appearance==='system'?(systemDark?'dark':'light'):appearance;
@@ -173,7 +174,10 @@ function Shell(){
  const [editMode,setEditMode]=useState(false);
  const viewMode=Boolean(activeSavedId)&&!editMode;
  const exploring=viewMode&&exploration!==null;
- const capturing=Boolean(capture&&auth.user&&!viewMode);
+ const capturing=Boolean(capture&&auth.user&&(capture.target||!viewMode));
+ useEffect(()=>{
+   directCaptureId.current=page==='simulator'&&auth.user?capture?.target?.id:null;
+ },[page,auth.user?.id,capture?.target?.id]);
  const scenario=temporaryScenario??(capturing?capture.scenario:exploring?exploration.scenario:workspaceScenario);
  const viewingSavedAlternative=exploring&&exploration.savedAlternative===true;
  const useSavedMovements=!!aspPreview||capturing||(Boolean(activeSavedId)&&(!exploring||viewingSavedAlternative));
@@ -240,7 +244,7 @@ function Shell(){
      setAspPreview(null);
      update=s=>({...s,failedPoints:[],ra:[],tp:[],blockedTracks:[]});
    }
-   if(capturing)setCapture(previous=>previous&&({...previous,scenario:validScenario(update(previous.scenario))}));
+   if(capturing)setCapture(previous=>previous&&({...previous,error:'',scenario:validScenario(update(previous.scenario))}));
    else if(viewMode)setExploration(previous=>{
      const incident=previous?.selectingConditions?update(previous.scenario)
        :startConditionQuery(previous?.scenario??workspaceScenario,update);
@@ -407,7 +411,7 @@ function Shell(){
  function addArea(kind,id){const k=kind.toLowerCase();if(!setConditions(s=>({...s,[k]:[...new Set([...s[k],id])]})))return;go('simulator');notify(kind+id+' added to scenario');}
  function diagramSaveIntent(copy=false,saveName=workingTitle){
    if(aspPreview)return null;
-   const id=copy?null:activeSaved?.id;
+   const id=copy?null:activeSavedId;
    const movements=snapshotDiagramMovements(workspaceScenario.movements,displayed.services);
    const configuration={
      ...validScenario({...workspaceScenario,movements,movementsEdited:true,includeSuggested:false}),
@@ -430,7 +434,7 @@ function Shell(){
      return updated;
    }
    if(exploring&&!viewingSavedAlternative)return false;
-   if(activeSavedId&&!activeSaved){notify('This scenario is no longer in the library. Use Save to save a copy.','error');return false;}
+   if(activeSavedId&&!activeSaved){notify('The saved ASP is unavailable. Refresh the library to reopen it.','error');return false;}
    if(viewMode&&next===activeSaved.name)return true;
    // Viewing a saved record (including its alternative) only changes its name.
    // An editor submitting a working diagram also saves the current movements.
@@ -445,11 +449,11 @@ function Shell(){
    setDescription(activeSaved?.description||'');setSaveIntent({...diagramSaveIntent(copy),after});setModal('save');
  }
  function renameScenario(entry){if(!requireLogin(()=>renameScenario(entry)))return;setName(entry.name);setDescription(entry.description||'');setSaveIntent({kind:'metadata',id:entry.id,revision:scenarioRecordRevision(entry)});setModal('save');}
- function beginEdit(tab=null){if(operation.current||aspPreview)return;if(!requireLogin(()=>beginEdit(tab)))return;resetExploration();setCapture(null);setEditMode(true);setModal(null);setDrawer(tab);}
+ function beginEdit(tab=null){if(operation.current||aspPreview||capturing)return;if(!requireLogin(()=>beginEdit(tab)))return;resetExploration();setCapture(null);setEditMode(true);setModal(null);setDrawer(tab);}
  function saveFromDiagram(){
    if(aspPreview||viewMode||!requireLogin(saveFromDiagram))return;
    if(capturing||operation.current)return;
-   if(activeSavedId&&!activeSaved){saveDialog(true);notify('Save a new copy to preserve this working scenario.');return;}
+   if(activeSavedId&&!activeSaved){library.refresh();notify('The saved ASP is unavailable. Refresh the library to reopen it.','error');return;}
    if(activeSaved){
      save(null,{intent:diagramSaveIntent(),name:workingTitle,description:activeSaved.description||''});
    }else saveDialog();
@@ -570,23 +574,65 @@ function Shell(){
    title:'Independent Mission Preview · '+(alt.mission?'DID '+alt.mission:alt.label),movementContext:'',summary:alt.reason}:workingDisplay,[alt,result,workingDisplay]);
  const showSuggestionChoices=!alt&&!useSavedMovements&&matches.length>1&&
    ((!scenario.movementsEdited&&!movements.length)||scenario.includeSuggested);
- const alternatives=workspaceScenario.alternativeTriggers??[];
+ const directTarget=capturing?capture.target:auth.user&&!aspPreview&&!alt
+   ?previewSource??(!exploring&&(viewMode||!dirty)?activeSaved:null):null;
+ const triggerBase=capture?.target?.scenario??workspaceScenario;
+ const alternatives=triggerBase.alternativeTriggers??[];
  const selectedKey=capturing?conditionKey(capture.scenario):null;
- const primaryDuplicate=selectedKey!==null&&selectedKey===conditionKey(workspaceScenario);
+ const primaryDuplicate=selectedKey!==null&&selectedKey===conditionKey(triggerBase);
  const otherDuplicate=selectedKey!==null&&alternatives.some((group,index)=>index!==capture.index&&conditionKey(group)===selectedKey);
- const canApply=Boolean(selectedKey&&!primaryDuplicate&&!otherDuplicate);
+ const canApply=Boolean(selectedKey&&!primaryDuplicate&&!otherDuplicate&&!capture?.missing&&!saving);
+ function startDirectTrigger(entry,origin){
+   if(!entry?.id||!auth.userRef.current||operation.current||capture)return;
+   const scenario=validScenario({...emptyScenario(),emptyStart:true,movementsEdited:true,movements:entry.scenario.movements});
+   clearScenarioPreview();setAspPreview(null);setCapture({index:null,target:entry,origin,scenario});
+   go('simulator');
+ }
+ function cancelTrigger(){
+   if(operation.current)return;
+   clearScenarioPreview();setCapture(null);
+   if(capture?.origin==='library')go('saved');
+ }
+ async function saveDirectTrigger(){
+   if(operation.current||!auth.userRef.current||!capture?.target||!canApply)return;
+   const {target,scenario}=capture;
+   const {failedPoints,ra,tp,blockedTracks}=scenario;
+   const trigger=normalizeTriggerGroup({failedPoints,ra,tp,blockedTracks});
+   operation.current=true;setSaving(true);
+   try{
+     const entry=library.accept(await addSharedScenarioTrigger(target.id,trigger,target.revision));
+     if(directCaptureId.current===target.id&&auth.userRef.current){
+       // A library shortcut can be opened over an unrelated unsaved workspace.
+       if(dirty){lastDraftWritten.current=null;setPreviousDraft(recoverableDraft());}
+       switchWorkspace(entry.scenario,entry.id,scenarioRecordRevision(entry));
+       setExploration({savedAlternative:true,selectingConditions:false,scenario:{...entry.scenario,...trigger}});
+     }
+     notify('Trigger saved to '+entry.name);
+   }catch(error){
+     let latest=target,message=error.message,missing=error.status===404;
+     if(error.status===409){
+       try{
+         latest=library.accept(await getSharedScenario(target.id));
+         message=error.code==='trigger_exists'?'These conditions already trigger this ASP.':'This ASP changed. Review your selection and click Save trigger again.';
+       }catch(refreshError){missing=refreshError.status===404;message=refreshError.message;}
+     }
+     if(missing)library.remove(target.id);
+     setCapture(current=>current?.target?.id===target.id?{...current,target:latest,missing,error:message,
+       scenario:{...current.scenario,movements:latest.scenario.movements}}:current);
+   }finally{operation.current=false;setSaving(false);}
+ }
  function startTrigger(){
    if(operation.current||aspPreview||viewMode||!auth.userRef.current)return;
    clearScenarioPreview();setDrawer(null);setModal(null);setMobilePane('canvas');
    setCapture({index:null,scenario:validScenario({...emptyScenario(),emptyStart:true,movementsEdited:true,movements:managedMovements.map(entry=>entry.spec)})});
  }
  function selectTrigger(index){
-   if(!capturing||(index!==null&&!alternatives[index]))return;
+   if(!capturing||capture.target||(index!==null&&!alternatives[index]))return;
    clearScenarioPreview();
    setCapture(previous=>previous&&({index,scenario:validScenario({...previous.scenario,failedPoints:[],ra:[],tp:[],blockedTracks:[],...alternatives[index]})}));
  }
  function finishTrigger(remove=false){
-   if(!capturing||!auth.userRef.current||operation.current||(!remove&&!canApply))return;
+   if(!capturing||capture.target||!auth.userRef.current||operation.current||(!remove&&!canApply))return;
    const {index}=capture;
    if(remove&&index===null)return;
    const {failedPoints,ra,tp,blockedTracks}=capture.scenario;
@@ -601,9 +647,10 @@ function Shell(){
  }
  const triggerAuthoring={
    active:capturing,canStart:!saving&&!importing,canApply,alternatives,editingIndex:capture?.index,
-   summary:primaryDuplicate?'Already used as the primary trigger':otherDuplicate?'Already used by another alternative':selectedKey?triggerSummary(capture.scenario):'',
-   onStart:startTrigger,onSelect:selectTrigger,onApply:()=>finishTrigger(),onRemove:()=>finishTrigger(true),
-   onCancel:()=>{clearScenarioPreview();setCapture(null);},
+   directTargetName:directTarget?.name,canManageExisting:!!activeSaved&&!viewMode&&alternatives.length>0,
+   summary:capture?.missing?'This ASP was removed from the library.':primaryDuplicate?'Already used as the primary trigger':otherDuplicate?'Already used by another alternative':capture?.error||(selectedKey?triggerSummary(capture.scenario):''),
+   onStart:startTrigger,onStartDirect:()=>startDirectTrigger(directTarget,'diagram'),onSelect:selectTrigger,
+   onApply:capture?.target?saveDirectTrigger:()=>finishTrigger(),onRemove:()=>finishTrigger(true),onCancel:cancelTrigger,
    onToggleArea:(family,id)=>{if(capturing&&(family==='ra'||family==='tp'))setConditions(s=>({...s,[family]:s[family].includes(id)?s[family].filter(key=>key!==id):[...s[family],id]}));},
  };
  const titleOverride=!aspPreview&&!viewMode&&!capturing&&!alt?draftTitle:null;
@@ -612,7 +659,7 @@ function Shell(){
    ?{available:!exploring||viewingSavedAlternative||!!titleSuggestion,sourceSuggestion:titleSuggestion,
      value:titleSuggestion?.name??(viewMode?activeSaved?.name:workingTitle),saving,onSave:saveInlineTitle,onBlur:viewMode?null:stageTitle}:null;
  const scenarioName=titleOverride||activeSaved?.name||preset?.label||'Custom Scenario';
- function previewMission(route){setPreview(route.id);setModal(null);setMobilePane('canvas');}
+ function previewMission(route){if(capturing)return;setPreview(route.id);setModal(null);setMobilePane('canvas');}
  return <TipProvider><LiveCursorOverlay user={auth.user} page={page}/><a className="skip" href="#content" onClick={e=>{e.preventDefault();document.querySelector('main')?.focus();}}>Skip to main content</a>
  <div className={'studio-workspace '+(page==='simulator'?'is-editor':'is-catalog')}>
    <StudioHeader actions={actions} previewingLocation={!!commandPreview} onCommandHighlight={setHighlightedCommand} appearance={appearance} setAppearance={setAppearance}
@@ -640,7 +687,7 @@ function Shell(){
            independentPreview={alt} onReturn={()=>setPreview(null)}/>
        </main>
      </StudioPanels>
-   </>:<main className="reference-page" id="content" tabIndex={-1}><ActionButton variant="ghost" size="icon" className="reference-back" aria-label="Back to Simulator" onClick={()=>go('simulator')}><ArrowLeft size={17} aria-hidden/></ActionButton>{page==='saved'?<ScenarioManager readOnly={viewMode} items={saved} loading={library.loading} error={library.error} busy={saving} onRefresh={library.refresh} localCount={localPending.length} onImportLocal={importLocalScenarios} importing={importing} activeId={activeSaved?.id} dirty={dirty} onCreate={fresh} onLoad={loadSaved} onEdit={entry=>loadSaved(entry,true)} canEdit={!!auth.user} onRename={renameScenario} onDuplicate={duplicateScenario} onDelete={entry=>requestDelete('saved',entry)} onContinue={()=>go('simulator')}/>:<Catalog key={page+'-'+catalog.key} page={page} initialQuery={catalog.q} openDetail={catalog.detail} addArea={addArea}/>}</main>}
+   </>:<main className="reference-page" id="content" tabIndex={-1}><ActionButton variant="ghost" size="icon" className="reference-back" aria-label="Back to Simulator" onClick={()=>go('simulator')}><ArrowLeft size={17} aria-hidden/></ActionButton>{page==='saved'?<ScenarioManager readOnly={viewMode} items={saved} loading={library.loading} error={library.error} busy={saving} onRefresh={library.refresh} localCount={localPending.length} onImportLocal={importLocalScenarios} importing={importing} activeId={activeSaved?.id} dirty={dirty} onCreate={fresh} onLoad={loadSaved} onEdit={entry=>loadSaved(entry,true)} onAddTrigger={entry=>startDirectTrigger(entry,'library')} canEdit={!!auth.user} onRename={renameScenario} onDuplicate={duplicateScenario} onDelete={entry=>requestDelete('saved',entry)} onContinue={()=>go('simulator')}/>:<Catalog key={page+'-'+catalog.key} page={page} initialQuery={catalog.q} openDetail={catalog.detail} addArea={addArea}/>}</main>}
  </div>
  {modal==='assessment'&&<Dialog title="Service assessment" eyebrow={scenarioName} close={()=>setModal(null)} wide><ResultPanel result={workingDisplay} onPreview={previewMission} edit={beginEdit}/></Dialog>}
  {drawer&&!viewMode&&!capturing&&!saving&&!importing&&<Controls scenario={scenario} update={setConditions} initial={drawer} close={()=>setDrawer(null)}/>}

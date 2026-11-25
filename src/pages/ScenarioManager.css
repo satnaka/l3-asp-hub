@@ -56,9 +56,10 @@
 .sm-row[data-expanded] .sm-open { white-space:normal; overflow-wrap:anywhere; }
 .sm-state, .sm-alternatives { flex:none; color:var(--primary); font-size:10px; font-weight:550; }
 .sm-state[data-dirty] { color:var(--control-warning); }
-.sm-trigger > span { display:inline-block; max-width:100%; overflow:hidden; text-overflow:ellipsis; vertical-align:middle; white-space:nowrap; }
-.sm-trigger:has(.sm-alternatives) > span { max-width:calc(100% - 34px); }
-.sm-alternatives { display:inline-grid; place-items:center; min-width:24px; min-height:24px; margin-inline-start:5px; padding:1px 4px; border-radius:5px; background:var(--accent-soft); vertical-align:middle; cursor:help; }
+.sm-trigger-controls { display:flex; align-items:center; flex-wrap:wrap; gap:2px 5px; }
+.sm-trigger-primary { min-width:0; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.sm-trigger-controls .sm-add-trigger { min-height:26px; height:auto; padding:3px 5px; gap:3px; color:var(--primary); font-size:11px; }
+.sm-alternatives { display:inline-grid; place-items:center; min-width:24px; min-height:24px; padding:1px 4px; border-radius:5px; background:var(--accent-soft); cursor:help; }
 .sm-alternatives:is(:hover,:focus-visible,[aria-describedby]) { box-shadow:inset 0 0 0 1px var(--primary); }
 .sm-row .sm-movements, .sm-row .sm-edited { color:var(--muted-foreground); font-size:12px; }
 .sm-row .sm-movements:has(.sm-movement-hint) { padding:0; }
