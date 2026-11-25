@@ -89,7 +89,7 @@ function AlternativeBadge({ alternatives }) {
 }
 
 export function ScenarioRecord({ entry, active, dirty, readOnly, canEdit, busy, error,
-  onLoad, onEdit, onAddTrigger, onManageTrigger, onRename, onDuplicate, onDelete }) {
+  onLoad, onEdit, onAddTrigger, onManageTrigger, onManageMenuOpenChange, onRename, onDuplicate, onDelete }) {
   const [expanded, setExpanded] = useState(false);
   const detailsId = useId();
   const { name, scenario } = entry;
@@ -119,7 +119,8 @@ export function ScenarioRecord({ entry, active, dirty, readOnly, canEdit, busy, 
       <td className="sm-trigger"><div className="sm-trigger-controls">
         <span className="sm-trigger-primary" title={primary}>{primary}</span>
         {alternatives.length > 0 && (canEdit
-          ? <AlternativeTriggerMenu entry={entry} compact disabled={actionsDisabled} onManage={(group, action) => onManageTrigger(entry, group, action)}/>
+          ? <AlternativeTriggerMenu entry={entry} compact disabled={actionsDisabled} onManage={(group, action) => onManageTrigger(entry, group, action)}
+              onMenuOpenChange={onManageMenuOpenChange}/>
           : <AlternativeBadge alternatives={alternatives}/>)}
         {canEdit && <ScenarioActionButton action="add-trigger" variant="ghost" size="sm" className="sm-add-trigger" aria-label={'Add trigger to ' + name}
           disabled={actionsDisabled} onClick={() => onAddTrigger(entry)}><Plus size={13} aria-hidden/>Add trigger</ScenarioActionButton>}

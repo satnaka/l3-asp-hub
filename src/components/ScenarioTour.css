@@ -17,6 +17,8 @@
   max-height:calc(100dvh - 20px); overflow:auto; padding:10px 7px 11px 12px;
 }
 .scenario-tour-hint[data-unanchored] { position:fixed; left:10px; top:62px; }
+.scenario-tour-hint[data-tour-kind="manage"] { pointer-events:none; }
+.scenario-tour-hint[data-tour-kind="manage"] .scenario-tour-dismiss { pointer-events:auto; }
 .scenario-tour-copy { min-width:0; flex:1; font-size:12px; line-height:1.45; overflow-wrap:anywhere; }
 .scenario-tour-step { font-size:10px; font-weight:550; color:var(--primary); }
 .scenario-tour-copy h3 { margin:3px 0 2px; font-size:13px; font-weight:650; }

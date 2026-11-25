@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   autoUpdate, flip, FloatingFocusManager, FloatingPortal, offset, safePolygon, shift, size,
   useClick, useDismiss, useFloating, useHover, useInteractions, useMergeRefs, useRole,
@@ -8,7 +8,7 @@ import { ActionButton } from './ProUI';
 import { normalizeAlternativeTriggers, triggerSummary } from '../domain/scenarioTriggers.js';
 import './AlternativeTriggerMenu.css';
 
-export function AlternativeTriggerMenu({ entry, compact=false, disabled, onManage, buttonRef }) {
+export function AlternativeTriggerMenu({ entry, compact=false, disabled, onManage, onMenuOpenChange, buttonRef }) {
   const [open, setOpen] = useState(false);
   const { refs, context, floatingStyles } = useFloating({
     open, onOpenChange:setOpen, placement:'bottom-start', whileElementsMounted:autoUpdate,
@@ -19,12 +19,18 @@ export function AlternativeTriggerMenu({ entry, compact=false, disabled, onManag
     })],
   });
   const setReference = useMergeRefs([refs.setReference, buttonRef]);
-  const hover = useHover(context, { enabled:compact && !disabled, mouseOnly:true, delay:{open:150,close:80}, handleClose:safePolygon() });
+  const hover = useHover(context, { enabled:compact && !disabled && !onMenuOpenChange, mouseOnly:true, delay:{open:150,close:80}, handleClose:safePolygon() });
   const click = useClick(context, { enabled:!disabled });
   const dismiss = useDismiss(context);
   const role = useRole(context, {role:'dialog'});
   const { getReferenceProps, getFloatingProps } = useInteractions([hover, click, dismiss, role]);
   const alternatives = normalizeAlternativeTriggers(entry.scenario.alternativeTriggers, entry.scenario);
+  const visible = open && !disabled && alternatives.length > 0;
+  useEffect(() => {
+    if (!visible || !onMenuOpenChange) return;
+    onMenuOpenChange(true, entry.id);
+    return () => onMenuOpenChange(false, entry.id);
+  }, [visible, entry.id, onMenuOpenChange]);
   if (!alternatives.length) return null;
 
   function choose(group, action) {
@@ -35,14 +41,15 @@ export function AlternativeTriggerMenu({ entry, compact=false, disabled, onManag
   return <>
     <ActionButton ref={setReference} type="button" size="sm" variant="ghost" disabled={disabled}
       className={compact ? 'sm-alternatives sm-manage-triggers' : 'l3-preview-action'}
-      aria-label={'Manage alternative triggers for ' + entry.name}
+      aria-label={'Manage alternative triggers for ' + entry.name} data-tour="manage-trigger" data-tour-entry={entry.id}
       {...getReferenceProps()}>
       {compact ? '+' + alternatives.length : 'Manage triggers'}<ChevronDown size={12} aria-hidden/>
     </ActionButton>
-    {open && !disabled && <FloatingPortal>
+    {visible && <FloatingPortal>
       <FloatingFocusManager context={context} modal={false} initialFocus={-1}>
         <div ref={refs.setFloating} style={floatingStyles} {...getFloatingProps()}
-          className="alternative-trigger-menu" aria-label={'Alternative triggers for ' + entry.name} tabIndex={-1}>
+          className="alternative-trigger-menu" aria-label={'Alternative triggers for ' + entry.name} tabIndex={-1}
+          data-tour="choose-alternative" data-tour-entry={entry.id}>
           <h3>Alternative triggers</h3>
           <ul>{alternatives.map(group => {
             const summary = triggerSummary(group);

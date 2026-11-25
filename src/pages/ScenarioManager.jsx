@@ -17,7 +17,7 @@ function searchText(entry) {
   ].join(' ').toLowerCase();
 }
 
-export function ScenarioManager({ items, activeId, dirty, readOnly=false, onCreate, onLoad, onEdit, onAddTrigger, onManageTrigger, canEdit=false, onRename, onDuplicate, onDelete, onContinue,
+export function ScenarioManager({ items, activeId, dirty, readOnly=false, onCreate, onLoad, onEdit, onAddTrigger, onManageTrigger, onManageMenuOpenChange, canEdit=false, onRename, onDuplicate, onDelete, onContinue,
   loading=false, error='', busy=false, onRefresh, localCount=0, onImportLocal, importing=false }) {
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState('edited');
@@ -90,7 +90,8 @@ export function ScenarioManager({ items, activeId, dirty, readOnly=false, onCrea
             {canEdit && <th scope="col"><span className="sr-only">Actions</span></th>}</tr></thead>
           <tbody>{visible.map(entry => <ScenarioRecord key={entry.id} entry={entry} active={activeId === entry.id}
             dirty={dirty} readOnly={readOnly} canEdit={canEdit} busy={working} error={error}
-            onLoad={onLoad} onEdit={onEdit} onAddTrigger={onAddTrigger} onManageTrigger={onManageTrigger} onRename={onRename} onDuplicate={onDuplicate} onDelete={onDelete}/>)}</tbody>
+            onLoad={onLoad} onEdit={onEdit} onAddTrigger={onAddTrigger} onManageTrigger={onManageTrigger} onManageMenuOpenChange={onManageMenuOpenChange}
+            onRename={onRename} onDuplicate={onDuplicate} onDelete={onDelete}/>)}</tbody>
         </table></FloatingDelayGroup> : <div className="sm-empty">
           {loading ? <LoaderCircle className="sm-spin" aria-hidden/> : error ? <CloudOff aria-hidden/> : searching ? <Search aria-hidden/> : <FilePenLine aria-hidden/>}
           <h2>{loading ? 'Loading scenarios…' : error ? 'Library unavailable' : searching ? 'No matching scenarios' : 'No unpublished scenarios yet'}</h2>

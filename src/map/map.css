@@ -20,10 +20,10 @@
   color:var(--map-muted);font-size:10px;font-weight:550;
 }
 .l3-map button.l3-tab[aria-pressed=true] {background:var(--map-active);color:var(--map-ink);box-shadow:0 1px 4px #0002}
-.l3-map button.l3-expand,.l3-map .l3-zoom button {
+.l3-map button.l3-expand,.l3-tools button.bar-tool,.l3-map .l3-zoom button {
   width:27px;height:27px;min-height:0;display:inline-grid;place-items:center;flex:none;padding:0;background:transparent;border:0;border-radius:999px;box-shadow:none;color:var(--map-muted);
 }
-.l3-map button.l3-expand:hover {background:var(--map-soft);color:var(--map-ink)}
+.l3-map button.l3-expand:hover,.l3-tools button.bar-tool:is(:hover,[aria-expanded=true]) {background:var(--map-soft);color:var(--map-ink)}
 .l3-map :is(button,input,[role=button]):focus-visible,.l3-scroll:focus-visible {outline:2px solid #529fff;outline-offset:2px}
 .l3-stage-surround {
   --canvas-inset:clamp(12px,3.6cqw,32px);

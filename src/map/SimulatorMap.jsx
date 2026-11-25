@@ -7,6 +7,7 @@ import { useNotifications } from '../components/NotificationIsland';
 import TriggerProtectionPicker from '../components/TriggerProtectionPicker.jsx';
 import { AlternativeTriggerMenu } from '../components/AlternativeTriggerMenu';
 import { ScenarioActionButton } from '../components/ScenarioActionButton';
+import { ScenarioTourMenu } from '../components/ScenarioTour';
 import { triggerSummary } from '../domain/scenarioTriggers.js';
 import { titleCase } from '../titleCase.js';
 import { HEIGHT, buildScene, colorsFor, routePose, strandedTrainPlacement, strandedTrainLocationInSegment } from './geometry.js';
@@ -145,7 +146,7 @@ function Playback({scene,colors,playing,speed,slider,clock,resetKey}) {
 }
 
 export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession=timerSession,result,onPointClick,onPoint,onStationClick,onAddStrandedTrain,onRemoveStrandedTrain,onMoveStrandedTrain,onUpdateStrandedTrainId,theme='light',view:outerView,onViewChange,scenarioName,titleOverride,titleEditor,
-  canUndo=false,canRedo=false,onUndo,onRedo,onConditionsChange,
+  canUndo=false,canRedo=false,onUndo,onRedo,onConditionsChange,onStartTour,
   independentPreview,onReturn,onModifyPreview,onExitAspPreview,suggestions,suggestionId,onSuggestionChange,missionGlance,areaPreview,onEditScenario,onSaveScenario,scenarioSaved=false,readOnly=false,viewMode=readOnly,showEditAction=true,
   exploring=false,onResetExploration,triggerAuthoring}) {
   const reduceMotion=useReducedMotion();
@@ -321,6 +322,10 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
       <div className="l3-tools">
         {onConditionsChange&&<ActiveConditions scenario={scenario} onChange={onConditionsChange}
           readOnly={readOnly} returnFocus={activeViewButton}/>}
+        {onStartTour&&<ScenarioTourMenu onStart={kind=>{
+          if(kind==='create')setExpanded(false);
+          onStartTour(kind);
+        }}/>}
         <div className="l3-tabs" role="group" aria-label="Diagram View">
           {['compact','full'].map(v=><ActionButton key={v} ref={v===view?activeViewButton:null} size="sm" variant="ghost" aria-pressed={v===view} className="l3-tab" onClick={()=>changeView(v)}>{v==='compact'?'Compact':'Full Line'}</ActionButton>)}
         </div>
@@ -355,7 +360,8 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
             disabled={readOnly} onClick={()=>startTrigger(triggerAuthoring.onStartDirect)}>
             <Plus size={12} aria-hidden/><span>Add trigger to {directTargetName}</span>
           </ScenarioActionButton>}
-          {showEditAction&&triggerAuthoring?.directTarget&&<AlternativeTriggerMenu entry={triggerAuthoring.directTarget}
+          {showEditAction&&triggerAuthoring?.directTarget&&<AlternativeTriggerMenu key={triggerAuthoring.directTarget.id} entry={triggerAuthoring.directTarget}
+            onMenuOpenChange={triggerAuthoring.onManageMenuOpenChange}
             buttonRef={manageTriggerButton} disabled={readOnly} onManage={(group,action)=>{
               if(action==='edit'){
                 returnToManage.current=true;

@@ -41,6 +41,12 @@ import './workspace.css';
 import './beui-theme.css';
 import './interaction-motion.css';
 const pages=[['simulator','Service Simulator',Activity],['saved','Unpublished Scenarios',FilePenLine],['missions','Mission Register',Route],['areas','Protection Areas',ShieldCheck]];
+function hasEditableAlternatives(entry){
+ return !!entry&&normalizeAlternativeTriggers(entry.scenario.alternativeTriggers,entry.scenario).length>0;
+}
+function tourFollowsAction(kind,action){
+ return (kind==='trigger'&&action==='add')||(kind==='manage'&&(action==='edit'||action==='remove'));
+}
 const read=(k,fallback)=>{try{return JSON.parse(localStorage.getItem('line3-studio:'+k))??fallback;}catch{return fallback;}};
 const write=(k,v)=>{try{localStorage.setItem('line3-studio:'+k,JSON.stringify(v));return true;}catch{return false;}};
 function validScenario(raw) {
@@ -142,6 +148,13 @@ function Shell(){
  const temporaryScenario=useMemo(()=>aspPreview?JSON.parse(aspPreview.history.present):null,[aspPreview]);
  const [capture,setCapture]=useState(null);
  const [tour,setTour]=useState(null);
+ const onManageMenuOpenChange=useCallback((open,entryId)=>{
+   setTour(current=>{
+     if(current?.kind!=='manage'||current.started||(!open&&current.menuId!==entryId))return current;
+     const menuId=open?entryId:null;
+     return current.menuId===menuId?current:{...current,menuId};
+   });
+ },[]);
  const directCaptureId=useRef(null);
  const [appearance,setAppearance]=useState(()=>{const value=read('appearance','dark');return ['dark','light','system'].includes(value)?value:'dark';});
  const [systemDark,setSystemDark]=useState(()=>matchMedia('(prefers-color-scheme: dark)').matches);
@@ -213,7 +226,11 @@ function Shell(){
  useEffect(()=>{function updatePage(){redirectLegacyLibrary();setPage(defaultPage());setDrawer(null);setModal(null);}window.addEventListener('hashchange',updatePage);return()=>window.removeEventListener('hashchange',updatePage);},[]);
  useEffect(()=>{
    if(page!=='simulator'){setAspPreview(null);setExploration(null);}
-   if(page!=='simulator')setTour(current=>page==='saved'&&!current?.started?current:null);
+   setTour(current=>{
+     if(!current||(page!=='simulator'&&page!=='saved'))return null;
+     if(current.started)return page===(current.page??'simulator')?current:null;
+     return current.menuId?{...current,menuId:null}:current;
+   });
    setCapture(current=>{
      const targetPage=current?.action==='remove'&&current.origin==='library'?'saved':'simulator';
      return page===targetPage?current:null;
@@ -595,29 +612,46 @@ function Shell(){
  const originalKey=conditionKey(capture?.original);
  const primaryDuplicate=selectedKey!==null&&selectedKey===conditionKey(triggerBase);
  const otherDuplicate=selectedKey!==null&&alternatives.some((group,index)=>index!==capture.index&&selectedKey!==originalKey&&conditionKey(group)===selectedKey);
- const canApply=Boolean(selectedKey&&selectedKey!==originalKey&&!primaryDuplicate&&!otherDuplicate&&!capture?.unavailable&&!saving);
+ const validTrigger=Boolean(selectedKey&&selectedKey!==originalKey&&!primaryDuplicate&&!otherDuplicate&&!capture?.unavailable);
+ const canApply=validTrigger&&!saving;
  function startTour(kind){
    if(!auth.userRef.current||operation.current)return;
    if(capture||aspPreview){
-     if(kind==='trigger'&&capture?.action==='add'){
-       setMobilePane('canvas');setTour({kind,started:true});
+     if(tourFollowsAction(kind,capture?.action)){
+       setMobilePane('canvas');setTour({kind,started:true,page});
      }else notify('Finish or close the current preview or trigger editor to start this tour.');
      return;
    }
-   if(kind==='trigger'&&(page!=='simulator'||!directTarget))go('saved');
+   if(kind==='manage'&&page==='simulator'&&!hasEditableAlternatives(directTarget))go('saved');
+   else if(kind==='trigger'&&(page!=='simulator'||!directTarget))go('saved');
    else if(page!=='simulator'&&page!=='saved')go('saved');
    else if(page==='simulator')setMobilePane(kind==='create'?'library':'canvas');
    setTour({kind,started:false});
  }
  function currentTourStep(){
-   if(!tour.started)return 'start';
-   if(tour.kind==='trigger')return canApply?'save':'conditions';
+   if(!tour.started)return tour.menuId?'choose':'start';
+   if(tour.kind==='manage'){
+     if(capture?.unavailable)return 'unavailable';
+     if(removingTrigger)return 'confirm';
+   }
+   if(tour.kind!=='create')return validTrigger?'save':'conditions';
    if(modal==='save')return 'name';
    return hasIncident||scenario.movements.length||scenario.strandedTrains.length?'save':'conditions';
  }
- const showTour=auth.user&&tour&&!loginOpen&&!accountOpen&&!removingTrigger&&(!modal||modal==='save'&&tour.kind==='create'&&tour.started);
- const tourHint=showTour?{kind:tour.kind,step:currentTourStep(),targetName:directTarget?.name,
-   libraryState:page==='saved'&&tour.kind==='trigger'?(library.loading?'loading':library.error?'error':!saved.length?'empty':null):null}:null;
+ function tourLibraryState(){
+   if(page!=='saved'||tour.started||tour.kind==='create')return null;
+   if(library.loading)return 'loading';
+   if(library.error)return 'error';
+   if(!saved.length)return 'empty';
+   if(tour.kind==='manage'&&!saved.some(hasEditableAlternatives))return 'no-alternatives';
+   return null;
+ }
+ const manageTour=tour?.kind==='manage';
+ const showTour=auth.user&&tour&&!loginOpen&&!accountOpen&&(!removingTrigger||manageTour)&&(!modal||modal==='save'&&tour.kind==='create'&&tour.started);
+ const tourTarget=capture?.target??(tour?.menuId?saved.find(entry=>entry.id===tour.menuId):directTarget);
+ const tourHint=showTour?{kind:tour.kind,step:currentTourStep(),targetName:tourTarget?.name,
+   targetId:capture?.target?.id??tour?.menuId,action:capture?.action,
+   originalSummary:capture?.original?triggerSummary(capture.original):null,libraryState:tourLibraryState()}:null;
  function startDirectTrigger(entry,origin,group=null,action='add'){
    if(!entry?.id||!auth.userRef.current||operation.current||capture)return;
    const key=conditionKey(group);
@@ -625,13 +659,17 @@ function Shell(){
    if(action!=='add'&&(!original||key===conditionKey(entry.scenario)))return;
    const scenario=validScenario({...emptyScenario(),...original,emptyStart:true,movementsEdited:true,movements:entry.scenario.movements});
    setCapture({index:null,target:entry,origin,action,original,scenario});
-   setTour(current=>current?.kind==='trigger'&&action==='add'?{...current,started:true}:null);
+   setTour(current=>tourFollowsAction(current?.kind,action)
+     ?{kind:current.kind,started:true,page:action==='remove'&&origin==='library'?'saved':'simulator'}:null);
    if(action!=='remove'){clearScenarioPreview();setAspPreview(null);go('simulator');}
  }
  function cancelTrigger(){
    if(operation.current)return;
    clearScenarioPreview();setCapture(null);setTour(null);
    if(capture?.origin==='library')go('saved');
+ }
+ function closeTriggerRemoval(){
+   setCapture(null);setTour(null);
  }
  async function saveDirectTrigger(){
    if(operation.current||!auth.userRef.current||!capture?.target||capture.unavailable||(!removingTrigger&&!canApply))return;
@@ -647,7 +685,7 @@ function Shell(){
      const entry=library.accept(updated);
      if(directCaptureId.current===target.id&&auth.userRef.current){
        if(action==='remove'){
-         setCapture(null);
+         closeTriggerRemoval();
          // Live suggestions follow the selected incident. A saved view of a removed alternative returns to its primary.
          if(activeSavedId===entry.id&&!dirty){
            applyScenario(entry.scenario,'reset');
@@ -710,6 +748,7 @@ function Shell(){
    directTarget,directTargetName:directTarget?.name,directAction:capture?.action,canStartDraft:!activeSavedId,
    summary:capture?.unavailable||(primaryDuplicate?'Already used as the primary trigger':otherDuplicate?'Already used by another alternative':capture?.error||(selectedKey?triggerSummary(capture.scenario):'')),
    onManageDirect:(group,action)=>startDirectTrigger(directTarget,'diagram',group,action),
+   onManageMenuOpenChange:manageTour?onManageMenuOpenChange:undefined,
    onStart:startTrigger,onStartDirect:()=>startDirectTrigger(directTarget,'diagram'),onSelect:selectTrigger,
    onApply:capture?.target?saveDirectTrigger:()=>finishTrigger(),onRemove:()=>finishTrigger(true),onCancel:cancelTrigger,
    onToggleArea:(family,id)=>{if(capturing&&(family==='ra'||family==='tp'))setConditions(s=>({...s,[family]:s[family].includes(id)?s[family].filter(key=>key!==id):[...s[family],id]}));},
@@ -723,7 +762,7 @@ function Shell(){
  function previewMission(route){if(capturing)return;setPreview(route.id);setModal(null);setMobilePane('canvas');}
  return <TipProvider><LiveCursorOverlay user={auth.user} page={page}/><a className="skip" href="#content" onClick={e=>{e.preventDefault();document.querySelector('main')?.focus();}}>Skip to main content</a>
  <div className={'studio-workspace '+(page==='simulator'?'is-editor':'is-catalog')}>
-   <StudioHeader actions={actions} onStartTour={startTour} previewingLocation={!!commandPreview} onCommandHighlight={setHighlightedCommand} appearance={appearance} setAppearance={setAppearance}
+   <StudioHeader actions={actions} onStartTour={page==='simulator'?undefined:startTour} previewingLocation={!!commandPreview} onCommandHighlight={setHighlightedCommand} appearance={appearance} setAppearance={setAppearance}
      user={auth.user} onlineUsers={auth.onlineUsers} authLoading={auth.loading} onAccount={()=>{if(auth.user){setAccountOpen(true);auth.refreshUsers();}else{pendingLogin.current=null;setLoginOpen(true);}}}/>
    {page==='simulator'?<>
      <nav className="mobile-panes" aria-label="Studio panels">{[['canvas','Canvas',MonitorPlay],['library','Scenarios',Layers3],['inspector','Configure',SlidersHorizontal]].map(([id,label,Icon])=><ActionButton variant="ghost" size="sm" key={id} aria-pressed={mobilePane===id} onClick={()=>setMobilePane(id)}><Icon size={13}/>{label}</ActionButton>)}</nav>
@@ -738,7 +777,7 @@ function Shell(){
          scenario={scenario} update={setConditions} resultTitle={result.title} onPreviewPoint={previewPoint} onPreviewArea={previewArea} onShowCanvas={()=>setMobilePane('canvas')}/>}
      >
        <main className="artboard-slot" id="content" tabIndex={-1} ref={canvasRef}><h1 className="sr-only">Line 3 Service Simulator</h1>
-         <SimulatorMap titleOverride={titleOverride} titleEditor={titleEditor} scenarioKey={scenarioKey} timerSession={timerSession} workspaceSession={timerSession} scenario={scenario} result={displayed} missionGlance={missionGlance} areaPreview={commandPreview??areaPreview} scenarioName={displayed.title} onPointClick={togglePoint} onStationClick={toggleStation} theme={theme}
+         <SimulatorMap titleOverride={titleOverride} titleEditor={titleEditor} onStartTour={auth.user?startTour:undefined} scenarioKey={scenarioKey} timerSession={timerSession} workspaceSession={timerSession} scenario={scenario} result={displayed} missionGlance={missionGlance} areaPreview={commandPreview??areaPreview} scenarioName={displayed.title} onPointClick={togglePoint} onStationClick={toggleStation} theme={theme}
            onConditionsChange={setConditions} onModifyPreview={previewSource?()=>editAspPreview():undefined} onExitAspPreview={aspPreview?leaveAspPreview:undefined}
            canUndo={canUndo} canRedo={canRedo} onUndo={undoScenario} onRedo={redoScenario}
            onAddStrandedTrain={addStrandedTrain} onRemoveStrandedTrain={removeStrandedTrain} onMoveStrandedTrain={moveStrandedTrain} onUpdateStrandedTrainId={updateStrandedTrainId}
@@ -748,18 +787,18 @@ function Shell(){
            independentPreview={alt} onReturn={()=>setPreview(null)}/>
        </main>
      </StudioPanels>
-   </>:<main className="reference-page" id="content" tabIndex={-1}><ActionButton variant="ghost" size="icon" className="reference-back" aria-label="Back to Simulator" onClick={()=>go('simulator')}><ArrowLeft size={17} aria-hidden/></ActionButton>{page==='saved'?<ScenarioManager readOnly={viewMode} items={saved} loading={library.loading} error={library.error} busy={saving} onRefresh={library.refresh} localCount={localPending.length} onImportLocal={importLocalScenarios} importing={importing} activeId={activeSaved?.id} dirty={dirty} onCreate={fresh} onLoad={loadSaved} onEdit={entry=>loadSaved(entry,true)} onAddTrigger={entry=>startDirectTrigger(entry,'library')} onManageTrigger={(entry,group,action)=>startDirectTrigger(entry,'library',group,action)} canEdit={!!auth.user} onRename={renameScenario} onDuplicate={duplicateScenario} onDelete={entry=>requestDelete('saved',entry)} onContinue={()=>go('simulator')}/>:<Catalog key={page+'-'+catalog.key} page={page} initialQuery={catalog.q} openDetail={catalog.detail} addArea={addArea}/>}</main>}
+   </>:<main className="reference-page" id="content" tabIndex={-1}><ActionButton variant="ghost" size="icon" className="reference-back" aria-label="Back to Simulator" onClick={()=>go('simulator')}><ArrowLeft size={17} aria-hidden/></ActionButton>{page==='saved'?<ScenarioManager readOnly={viewMode} items={saved} loading={library.loading} error={library.error} busy={saving} onRefresh={library.refresh} localCount={localPending.length} onImportLocal={importLocalScenarios} importing={importing} activeId={activeSaved?.id} dirty={dirty} onCreate={fresh} onLoad={loadSaved} onEdit={entry=>loadSaved(entry,true)} onAddTrigger={entry=>startDirectTrigger(entry,'library')} onManageTrigger={(entry,group,action)=>startDirectTrigger(entry,'library',group,action)} onManageMenuOpenChange={manageTour?onManageMenuOpenChange:undefined} canEdit={!!auth.user} onRename={renameScenario} onDuplicate={duplicateScenario} onDelete={entry=>requestDelete('saved',entry)} onContinue={()=>go('simulator')}/>:<Catalog key={page+'-'+catalog.key} page={page} initialQuery={catalog.q} openDetail={catalog.detail} addArea={addArea}/>}</main>}
  </div>
  {tourHint&&<ScenarioTourHint tour={tourHint} onClose={()=>setTour(null)}/>}
  {modal==='assessment'&&<Dialog title="Service assessment" eyebrow={scenarioName} close={()=>setModal(null)} wide><ResultPanel result={workingDisplay} onPreview={previewMission} edit={beginEdit}/></Dialog>}
  {drawer&&!viewMode&&!capturing&&!saving&&!importing&&<Controls scenario={scenario} update={setConditions} initial={drawer} close={()=>setDrawer(null)}/>}
- {removingTrigger&&auth.user&&<Dialog title="Remove alternative trigger?" eyebrow={capture.target.name} busy={saving} close={()=>setCapture(null)}>
+ {removingTrigger&&auth.user&&<Dialog title="Remove alternative trigger?" eyebrow={capture.target.name} busy={saving} close={closeTriggerRemoval}>
    <div className="dialog-body">
      <p>Remove <strong>{triggerSummary(capture.original)}</strong> from the alternative triggers for <strong>{capture.target.name}</strong>?</p>
      {(capture.unavailable||capture.error)&&<p role="alert">{capture.unavailable||capture.error}</p>}
      <div className="form-actions">
-       <ActionButton variant="ghost" type="button" autoFocus disabled={saving} onClick={()=>setCapture(null)}>Cancel</ActionButton>
-       <ActionButton variant="outline" type="button" className="scenario-delete-confirm" disabled={saving||!!capture.unavailable} onClick={saveDirectTrigger}>
+       <ActionButton variant="ghost" type="button" data-tour="cancel-remove-trigger" autoFocus disabled={saving} onClick={closeTriggerRemoval}>Cancel</ActionButton>
+       <ActionButton variant="outline" type="button" data-tour="confirm-remove-trigger" className="scenario-delete-confirm" disabled={saving||!!capture.unavailable} onClick={saveDirectTrigger}>
          <Trash2 size={15} aria-hidden/>{saving?'Removing…':'Remove trigger'}
        </ActionButton>
      </div>
