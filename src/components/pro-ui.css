@@ -35,3 +35,7 @@
 .studio-command-panel.is-location-preview [role=listbox] {
   max-height:min(24dvh,12rem);
 }
+/* These controls are shared by the simulator and its guided walkthroughs. */
+.studio-workspace button[data-tour]:enabled:hover { outline:1px solid color-mix(in srgb,var(--primary) 48%,transparent); outline-offset:1px; }
+.studio-workspace button[data-tour]:focus-visible { outline:2px solid var(--primary); outline-offset:2px; }
+body:has(.scenario-tour-hint) > .fixed[aria-hidden="true"]:has(.scenario-action-hint) { visibility:hidden; }

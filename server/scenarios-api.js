@@ -120,31 +120,66 @@ async function updateScenario(db, id, body) {
   if (!row) throw conflict();
   return {entry:record(row)};
 }
-async function addTrigger(db, id, body) {
-  allowedKeys(body, ['revision', 'trigger'], 'Request');
-  const revision = validateRevision(body.revision);
-  const trigger = normalizeTriggerGroup(body.trigger);
-  if (!trigger) throw new ApiError(400, 'invalid_input', 'Select at least one valid trigger condition.');
-  const source = await getScenario(db, id);
-  const alternatives = source.scenario.alternativeTriggers ?? [];
-  const key = conditionKey(trigger);
-  if (key === conditionKey(source.scenario) || alternatives.some(group => conditionKey(group) === key)) {
+function requiredTrigger(value) {
+  const group = normalizeTriggerGroup(value);
+  if (!group) throw new ApiError(400, 'invalid_input', 'Select at least one valid trigger condition.');
+  return group;
+}
+function checkTriggerAvailable(scenario, key, alternatives) {
+  if (key === conditionKey(scenario) || alternatives.some(group => conditionKey(group) === key)) {
     throw new ApiError(409, 'trigger_exists', 'These conditions already trigger this scenario.');
   }
-  const changed = 'This scenario changed. Refresh it to continue adding your trigger.';
-  if (source.revision !== revision) throw conflict(changed);
-  const scenario = {...source.scenario, alternativeTriggers:[...alternatives, trigger]};
+}
+const triggerConflict = () => conflict('This scenario changed. Refresh it before changing its triggers.');
+async function writeAlternatives(db, source, alternatives) {
+  const scenario = {...source.scenario};
+  if (alternatives.length) scenario.alternativeTriggers = alternatives;
+  else delete scenario.alternativeTriggers;
   // Keep the updated scenario within the same size limit as a regular edit.
-  const editable = JSON.stringify({name:source.name, description:source.description, scenario, revision:revision + 1});
+  const editable = JSON.stringify({name:source.name, description:source.description, scenario, revision:source.revision + 1});
   if (new TextEncoder().encode(editable).length > MAX_BODY_BYTES) throw new ApiError(413, 'body_too_large', 'Scenario data is too large.');
   const row = await db.prepare(`UPDATE shared_scenarios SET scenario_json=?, updated_at=?, revision=revision+1
     WHERE id=? AND revision=? AND deleted_at IS NULL RETURNING ${rowColumns}`)
-    .bind(JSON.stringify(scenario), Date.now(), id, revision).first();
+    .bind(JSON.stringify(scenario), Date.now(), source.id, source.revision).first();
   if (!row) {
-    await getScenario(db, id); // A concurrent deletion returns 404.
-    throw conflict(changed);
+    await getScenario(db, source.id); // A concurrent deletion returns 404.
+    throw triggerConflict();
   }
   return {entry:record(row)};
+}
+async function addTrigger(db, id, body) {
+  allowedKeys(body, ['revision', 'trigger'], 'Request');
+  const revision = validateRevision(body.revision);
+  const trigger = requiredTrigger(body.trigger);
+  const source = await getScenario(db, id);
+  const alternatives = source.scenario.alternativeTriggers ?? [];
+  checkTriggerAvailable(source.scenario, conditionKey(trigger), alternatives);
+  if (source.revision !== revision) throw triggerConflict();
+  return writeAlternatives(db, source, [...alternatives, trigger]);
+}
+async function changeTrigger(db, id, body, method) {
+  const removing = method === 'DELETE';
+  allowedKeys(body, removing ? ['revision', 'original'] : ['revision', 'original', 'trigger'], 'Request');
+  const revision = validateRevision(body.revision);
+  const originalKey = conditionKey(requiredTrigger(body.original));
+  const replacement = removing ? null : requiredTrigger(body.trigger);
+  const source = await getScenario(db, id);
+  if (conditionKey(source.scenario) === originalKey) {
+    throw new ApiError(400, 'primary_trigger', 'Choose an alternative trigger to edit or remove.');
+  }
+  const alternatives = [...(source.scenario.alternativeTriggers ?? [])];
+  const index = alternatives.findIndex(group => conditionKey(group) === originalKey);
+  if (index < 0) throw new ApiError(409, 'trigger_missing', 'This alternative trigger has been changed or removed.');
+  if (source.revision !== revision) throw triggerConflict();
+  if (removing) {
+    alternatives.splice(index, 1);
+  } else {
+    const replacementKey = conditionKey(replacement);
+    if (replacementKey === originalKey) return {entry:source};
+    checkTriggerAvailable(source.scenario, replacementKey, alternatives);
+    alternatives[index] = replacement;
+  }
+  return writeAlternatives(db, source, alternatives);
 }
 async function duplicateScenario(db, sourceId, body) {
   allowedKeys(body, ['id'], 'Request');
@@ -197,6 +232,9 @@ export async function handleScenarioRequest(request, env) {
       return response({entry}, created ? 201 : 200, allowedOrigin);
     }
     if (request.method === 'POST' && action === 'triggers') return response(await addTrigger(db, id, await jsonBody(request)), 200, allowedOrigin);
+    if (action === 'triggers' && (request.method === 'PUT' || request.method === 'DELETE')) {
+      return response(await changeTrigger(db, id, await jsonBody(request), request.method), 200, allowedOrigin);
+    }
     if (request.method === 'POST' && !id) {
       const {entry, created} = await createScenario(db, await jsonBody(request));
       return response({entry}, created ? 201 : 200, allowedOrigin);

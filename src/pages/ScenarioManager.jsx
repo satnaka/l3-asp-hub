@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react';
 import { FloatingDelayGroup } from '@floating-ui/react';
 import { ArrowRight, ArrowDownWideNarrow, CloudOff, FilePenLine, LoaderCircle, Plus, RefreshCw, Search, UploadCloud } from 'lucide-react';
 import { ActionButton, SearchInput } from '../components/ProUI';
+import { ScenarioActionButton } from '../components/ScenarioActionButton';
 import { triggerSummary } from '../domain/scenarioTriggers.js';
 import { ScenarioRecord } from './ScenarioRecord';
 import './ScenarioManager.css';
@@ -16,7 +17,7 @@ function searchText(entry) {
   ].join(' ').toLowerCase();
 }
 
-export function ScenarioManager({ items, activeId, dirty, readOnly=false, onCreate, onLoad, onEdit, onAddTrigger, canEdit=false, onRename, onDuplicate, onDelete, onContinue,
+export function ScenarioManager({ items, activeId, dirty, readOnly=false, onCreate, onLoad, onEdit, onAddTrigger, onManageTrigger, canEdit=false, onRename, onDuplicate, onDelete, onContinue,
   loading=false, error='', busy=false, onRefresh, localCount=0, onImportLocal, importing=false }) {
   const [query, setQuery] = useState('');
   const [sort, setSort] = useState('edited');
@@ -50,7 +51,7 @@ export function ScenarioManager({ items, activeId, dirty, readOnly=false, onCrea
           <li><strong>{withProtection}</strong> with RA or TP</li>
         </ul>}
       </div>
-      <ActionButton className="sm-new" size="sm" aria-label="New Scenario" onClick={onCreate}><Plus size={15} aria-hidden/><span>New<span className="sm-new-label"> Scenario</span></span></ActionButton>
+      <ScenarioActionButton action="new-scenario" signedIn={canEdit} side="bottom" className="sm-new" size="sm" aria-label="New Scenario" onClick={onCreate}><Plus size={15} aria-hidden/><span>New<span className="sm-new-label"> Scenario</span></span></ScenarioActionButton>
     </header>
 
     {(active || dirty) && <div className="sm-notice sm-current">
@@ -89,7 +90,7 @@ export function ScenarioManager({ items, activeId, dirty, readOnly=false, onCrea
             {canEdit && <th scope="col"><span className="sr-only">Actions</span></th>}</tr></thead>
           <tbody>{visible.map(entry => <ScenarioRecord key={entry.id} entry={entry} active={activeId === entry.id}
             dirty={dirty} readOnly={readOnly} canEdit={canEdit} busy={working} error={error}
-            onLoad={onLoad} onEdit={onEdit} onAddTrigger={onAddTrigger} onRename={onRename} onDuplicate={onDuplicate} onDelete={onDelete}/>)}</tbody>
+            onLoad={onLoad} onEdit={onEdit} onAddTrigger={onAddTrigger} onManageTrigger={onManageTrigger} onRename={onRename} onDuplicate={onDuplicate} onDelete={onDelete}/>)}</tbody>
         </table></FloatingDelayGroup> : <div className="sm-empty">
           {loading ? <LoaderCircle className="sm-spin" aria-hidden/> : error ? <CloudOff aria-hidden/> : searching ? <Search aria-hidden/> : <FilePenLine aria-hidden/>}
           <h2>{loading ? 'Loading scenarios…' : error ? 'Library unavailable' : searching ? 'No matching scenarios' : 'No unpublished scenarios yet'}</h2>

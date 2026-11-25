@@ -269,6 +269,77 @@ test('adding a trigger requires a valid complete condition group and accepts no 
   assert.deepEqual((await send(db,'GET','/'+entry.id)).data.entry,entry);
 });
 
+test('an alternative can be edited in place and removed while preserving the complete ASP', async t => {
+  const db = context(t), path = '/target/triggers';
+  const config = {...scenario(), sourcePlan:4, planTrackOverrides:{4:[]},
+    strandedTrains:[{id:'parked',from:'3C2',to:'3D3',track:2,position:.43}],
+    alternativeTriggers:[{ra:[2,1]}, {tp:[4]}]};
+  const create = id => send(db,'POST','',draft({id,name:'Same ASP name',scenario:config}));
+  const source = (await create('target')).data.entry, sibling = (await create('same-name')).data.entry;
+  const original = {ra:[1,2,1]}, replacement = {failedPoints:[],ra:[],tp:[5],blockedTracks:[{station:'3F1',track:1}]};
+  const second = source.scenario.alternativeTriggers[1];
+  const edit = await send(db,'PUT',path,{original,trigger:replacement,revision:1});
+  assert.equal(edit.status,200);
+  assert.deepEqual(edit.data.entry,{...source,revision:2,updatedAt:edit.data.entry.updatedAt,
+    scenario:{...source.scenario,alternativeTriggers:[replacement,second]}});
+  const noChange = await send(db,'PUT',path,{original:replacement,trigger:replacement,revision:2});
+  assert.deepEqual(noChange.data,edit.data);
+  const remove = await send(db,'DELETE',path,{original:replacement,revision:2});
+  assert.equal(remove.status,200);
+  assert.deepEqual(remove.data.entry,{...source,revision:3,updatedAt:remove.data.entry.updatedAt,
+    scenario:{...source.scenario,alternativeTriggers:[second]}});
+  const last = await send(db,'DELETE',path,{original:second,revision:3});
+  const primary = {...source.scenario};
+  delete primary.alternativeTriggers;
+  assert.equal(last.status,200);
+  assert.deepEqual(last.data.entry,{...source,revision:4,updatedAt:last.data.entry.updatedAt,scenario:primary});
+  assert.deepEqual((await send(db,'GET','/same-name')).data.entry,sibling);
+  assert.equal((await send(db,'GET')).data.items.length,2);
+  assert.equal(db.sqlite.prepare("SELECT count(*) AS n FROM shared_scenario_versions WHERE scenario_id='target'").get().n,4);
+});
+
+test('trigger edits and removals reject changes to the primary, duplicates and unknown originals', async t => {
+  const db = context(t), path = '/target/triggers';
+  const {entry} = (await send(db,'POST','',draft({id:'target',scenario:{...scenario(),alternativeTriggers:[{ra:[3]},{tp:[6]}]}}))).data;
+  const original = {ra:[3]}, trigger = {tp:[3]}, primary = {failedPoints:['P06']};
+  for (const [method,body,code,status] of [
+    ['PUT',{original:primary,trigger},'primary_trigger',400], ['DELETE',{original:primary},'primary_trigger',400],
+    ['PUT',{original,trigger:primary},'trigger_exists',409], ['PUT',{original,trigger:{tp:[6]}},'trigger_exists',409],
+    ['PUT',{original:{tp:[1]},trigger},'trigger_missing',409], ['DELETE',{original:{tp:[1]}},'trigger_missing',409],
+    ['PUT',{original,trigger:{}},'invalid_input',400], ['PUT',{original:{},trigger},'invalid_input',400],
+    ['DELETE',{original:{}},'invalid_input',400], ['PUT',{original,trigger,movements:[]},'invalid_input',400],
+    ['DELETE',{original,trigger},'invalid_input',400],
+  ]) {
+    const result = await send(db,method,path,{revision:1,...body});
+    assert.equal(result.status,status); assert.equal(result.data.code,code);
+  }
+  assert.deepEqual((await send(db,'GET','/target')).data.entry,entry);
+});
+
+test('concurrent trigger edits and removals cannot affect a replacement or a deleted ASP', async t => {
+  const db = context(t), path = '/target/triggers', original = {tp:[1]}, other = {ra:[2]}, trigger = {tp:[2]};
+  await send(db,'POST','',draft({id:'target',scenario:{...scenario(),alternativeTriggers:[original,other]}}));
+  const responses = await Promise.all([
+    send(db,'PUT',path,{revision:1,original,trigger}),send(db,'DELETE',path,{revision:1,original:other}),
+  ]);
+  assert.deepEqual(responses.map(r=>r.status).sort(),[200,409]);
+  assert.equal(responses.find(r=>r.status===409).data.code,'revision_conflict');
+  const {entry} = (await send(db,'GET','/target')).data;
+  assert.equal(entry.revision,2);
+  const remaining = entry.scenario.alternativeTriggers[0];
+  for (const method of ['PUT','DELETE']) {
+    const change = method==='PUT'?{trigger:{failedPoints:['P12']}}:{};
+    const stale = await send(db,method,path,{original:remaining,...change,revision:1});
+    assert.equal(stale.status,409); assert.equal(stale.data.code,'revision_conflict');
+  }
+  await send(db,'DELETE','/target',{revision:2});
+  for (const [method,body] of [['PUT',{original,trigger}],['DELETE',{original}]]) {
+    const result = await send(db,method,path,{...body,revision:2});
+    assert.equal(result.status,404); assert.equal(result.data.code,'not_found');
+  }
+  assert.deepEqual((await send(db,'GET')).data.items,[]);
+});
+
 test('Test 13A migration preserves original movements, discriminates its two triggers and runs only once', async t => {
   const sql = readFileSync(new URL('../migrations/0003_test13a_alternative_trigger.sql',import.meta.url),'utf8');
   const id = 'a99a5194-077f-46e9-9dd5-e74e10f3402f';
@@ -391,6 +462,8 @@ test('anonymous clients can read but cannot create, import, duplicate, rename, r
     ['POST','',draft({id,name:'Replacement Attempt'})],
     ['POST','/' + id + '/duplicate',{id:'anonymous-duplicate'}],
     ['POST','/' + id + '/triggers',{trigger:{tp:[3]},revision:1}],
+    ['PUT','/' + id + '/triggers',{original:{tp:[3]},trigger:{ra:[2]},revision:1}],
+    ['DELETE','/' + id + '/triggers',{original:{tp:[3]},revision:1}],
     ['PUT','/' + id,{...draft({name:'Unauthorized'}),revision:1}],['DELETE','/' + id,{revision:1}],
   ]) {
     const result = await send(db,method,path,body,{anonymous:true});
@@ -419,6 +492,8 @@ test('every scenario write requires a current enabled editor session',async t =>
       ['POST','',draft({id:'denied-import',imported:true})],
       ['POST','/' + id + '/duplicate',{id:'denied-copy'}],
       ['POST','/' + id + '/triggers',{trigger:{tp:[3]},revision:1}],
+      ['PUT','/' + id + '/triggers',{original:{tp:[3]},trigger:{ra:[2]},revision:1}],
+      ['DELETE','/' + id + '/triggers',{original:{tp:[3]},revision:1}],
       ['PUT','/' + id,{...draft({name:'Denied Update'}),revision:1}],
       ['DELETE','/' + id,{revision:1}],
     ]) {

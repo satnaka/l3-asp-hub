@@ -6,6 +6,8 @@ import {
 } from '@floating-ui/react';
 import { ChevronRight, Copy, Ellipsis, FilePenLine, Pencil, Plus, Trash2 } from 'lucide-react';
 import { ActionButton } from '../components/ProUI';
+import { ScenarioActionButton } from '../components/ScenarioActionButton';
+import { AlternativeTriggerMenu } from '../components/AlternativeTriggerMenu';
 import { formatScenarioTime } from '../domain/scenarioLibrary.js';
 import { triggerSummary } from '../domain/scenarioTriggers.js';
 
@@ -87,7 +89,7 @@ function AlternativeBadge({ alternatives }) {
 }
 
 export function ScenarioRecord({ entry, active, dirty, readOnly, canEdit, busy, error,
-  onLoad, onEdit, onAddTrigger, onRename, onDuplicate, onDelete }) {
+  onLoad, onEdit, onAddTrigger, onManageTrigger, onRename, onDuplicate, onDelete }) {
   const [expanded, setExpanded] = useState(false);
   const detailsId = useId();
   const { name, scenario } = entry;
@@ -116,9 +118,11 @@ export function ScenarioRecord({ entry, active, dirty, readOnly, canEdit, busy, 
       </th>
       <td className="sm-trigger"><div className="sm-trigger-controls">
         <span className="sm-trigger-primary" title={primary}>{primary}</span>
-        {alternatives.length > 0 && <AlternativeBadge alternatives={alternatives}/>}
-        {canEdit && <ActionButton variant="ghost" size="sm" className="sm-add-trigger" aria-label={'Add trigger to ' + name}
-          disabled={actionsDisabled} onClick={() => onAddTrigger(entry)}><Plus size={13} aria-hidden/>Add trigger</ActionButton>}
+        {alternatives.length > 0 && (canEdit
+          ? <AlternativeTriggerMenu entry={entry} compact disabled={actionsDisabled} onManage={(group, action) => onManageTrigger(entry, group, action)}/>
+          : <AlternativeBadge alternatives={alternatives}/>)}
+        {canEdit && <ScenarioActionButton action="add-trigger" variant="ghost" size="sm" className="sm-add-trigger" aria-label={'Add trigger to ' + name}
+          disabled={actionsDisabled} onClick={() => onAddTrigger(entry)}><Plus size={13} aria-hidden/>Add trigger</ScenarioActionButton>}
       </div>
       </td>
       <td className="sm-movements">{movements.length ? <MovementSummary missions={missions} shuttles={shuttles} /> : 'None'}</td>

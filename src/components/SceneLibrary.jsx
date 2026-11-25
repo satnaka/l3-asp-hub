@@ -5,6 +5,7 @@ import { PRESETS } from '../domain/simulatorEngine.js';
 import { formatScenarioTime } from '../domain/scenarioLibrary';
 import { titleCase } from '../titleCase.js';
 import { ActionButton } from './ProUI';
+import { ScenarioActionButton } from './ScenarioActionButton';
 import { SharedLayoutBg } from './beui/motion/shared-layout-bg';
 import { EASE_OUT } from './beui/lib/ease';
 import './SceneLibrary.css';
@@ -81,9 +82,9 @@ export function SceneLibrary({ presets=PRESETS, activeId, activeSaved, previewTi
           <p>{canManage?'Create and manage your scenarios.':'Explore scenarios. Sign in to save.'}</p>
         </div>
         <div className="scene-library-actions" role="group" aria-label="Scenario Actions">
-          <ActionButton variant="outline" className="scene-library-action" onClick={onNew}>
+          <ScenarioActionButton action="new-scenario" signedIn={canManage} variant="outline" className="scene-library-action" onClick={onNew}>
             <FilePlus2 size={14} aria-hidden /> New Scenario
-          </ActionButton>
+          </ScenarioActionButton>
           {onResumeDraft&&<ActionButton variant="outline" className="scene-library-action" onClick={onResumeDraft}>
             <RotateCcw size={14} aria-hidden /> Resume Draft
           </ActionButton>}

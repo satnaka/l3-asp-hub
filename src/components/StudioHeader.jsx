@@ -1,14 +1,16 @@
 import { Monitor, Moon, Sun, LogIn, UserRound } from 'lucide-react';
 import { PresenceTiles } from './AccountAccess';
 import { ActionButton, CommandLauncher, Tip } from './ProUI';
+import { ScenarioTourMenu } from './ScenarioTour';
 
 function Tool({label, icon: Icon, onClick, active}) {
   return <Tip label={label} side="bottom"><ActionButton variant="ghost" size="icon" className="bar-tool" aria-label={label} aria-pressed={active} onClick={onClick}><Icon size={15} aria-hidden/></ActionButton></Tip>;
 }
 
-export function StudioHeader({actions, onCommandHighlight, previewingLocation, appearance, setAppearance, user, onlineUsers=[], authLoading=false, onAccount}) {
+export function StudioHeader({actions, onCommandHighlight, previewingLocation, appearance, setAppearance, user, onlineUsers=[], authLoading=false, onAccount, onStartTour}) {
   return <header className="workspace-bar">
     <div className="workspace-tools">
+      {user&&<ScenarioTourMenu onStart={onStartTour}/>}
       <CommandLauncher className="bar-search" actions={actions} onHighlightChange={onCommandHighlight} previewingLocation={previewingLocation}/>
       <ActionButton variant="ghost" size={user?'sm':'icon'} className={`workspace-account${user?'':' bar-tool'}`} onClick={onAccount} disabled={authLoading} aria-label={user?'Account and Editors':'Sign In'}>{user?<><UserRound size={15} aria-hidden/><span>{user.displayName}</span></>:<LogIn size={15} aria-hidden/>}</ActionButton>
       <PresenceTiles onlineUsers={onlineUsers} currentUser={user} compact/>

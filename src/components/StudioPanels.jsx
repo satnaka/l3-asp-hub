@@ -1,6 +1,7 @@
 import { Children, cloneElement, useEffect, useId, useRef, useState } from 'react';
 import { ArrowLeftRight, ChevronLeft, ChevronRight, FilePenLine, FilePlus2, GitBranch, PanelLeftClose, PanelLeftOpen, PanelRightOpen, PanelsLeftBottom, Route, Shield, Building2, Zap } from 'lucide-react';
 import { ActionButton, Tip } from './ProUI';
+import { ScenarioActionButton } from './ScenarioActionButton';
 import { getEditableTrackBlocks } from '../domain/simulatorEngine.js';
 import './StudioPanels.css';
 
@@ -224,7 +225,7 @@ export function StudioPanels({ library, inspector, children, mobilePane, onNew, 
       <nav className="studio-icon-rail" aria-label="Workspace Shortcuts">
         <ActionButton variant="ghost" size="icon" className="studio-pane-icon" aria-label="Expand Workspace" aria-expanded={false} aria-controls={id + '-left'} onClick={() => toggle('left')}><PanelLeftOpen size={17} aria-hidden/></ActionButton>
         <span className="studio-rail-divider" />
-        <ActionButton variant="ghost" size="icon" className="studio-pane-icon" aria-label="New Scenario" onClick={onNew}><FilePlus2 size={17} aria-hidden/></ActionButton>
+        <ScenarioActionButton action="new-scenario" signedIn={library.props.canManage} side="right" variant="ghost" size="icon" className="studio-pane-icon" aria-label="New Scenario" onClick={onNew}><FilePlus2 size={17} aria-hidden/></ScenarioActionButton>
         <ActionButton variant="ghost" size="icon" className="studio-pane-icon" aria-label="Unpublished Scenarios" onClick={onManage}><FilePenLine size={17} aria-hidden/></ActionButton>
       </nav>
       <ActionButton variant="ghost" size="icon" className="studio-pane-collapse" aria-label="Collapse Workspace" aria-expanded={true} aria-controls={id + '-left'} onClick={() => toggle('left')}><ChevronLeft size={15} aria-hidden/></ActionButton>

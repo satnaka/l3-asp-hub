@@ -5,6 +5,8 @@ import { Check, ChevronDown, Download, Expand, Focus, LoaderCircle, LockKeyhole,
 import { ActionButton, Tip } from '../components/ProUI';
 import { useNotifications } from '../components/NotificationIsland';
 import TriggerProtectionPicker from '../components/TriggerProtectionPicker.jsx';
+import { AlternativeTriggerMenu } from '../components/AlternativeTriggerMenu';
+import { ScenarioActionButton } from '../components/ScenarioActionButton';
 import { triggerSummary } from '../domain/scenarioTriggers.js';
 import { titleCase } from '../titleCase.js';
 import { HEIGHT, buildScene, colorsFor, routePose, strandedTrainPlacement, strandedTrainLocationInSegment } from './geometry.js';
@@ -31,7 +33,9 @@ function SavedTriggerStrip({scenario,authoring,busy,headingRef}) {
   ];
   const message=authoring.summary!==triggerSummary(scenario)?authoring.summary:'';
   return <div className="l3-saved-trigger">
-    <h2 ref={headingRef} tabIndex={-1}>Also suggest <strong>{authoring.directTargetName}</strong> when…</h2>
+    <h2 ref={headingRef} tabIndex={-1}>{authoring.directAction==='edit'
+      ? <>Edit trigger for <strong>{authoring.directTargetName}</strong></>
+      : <>Also suggest <strong>{authoring.directTargetName}</strong> when…</>}</h2>
     <div className="l3-trigger-conditions" role="status" aria-live="polite" aria-atomic="true">
       {conditions.map(label=><span className="l3-trigger-chip" key={label}>{label}</span>)}
       {!conditions.length&&!message&&<span>Select points, platforms, RA or TP.</span>}
@@ -40,9 +44,9 @@ function SavedTriggerStrip({scenario,authoring,busy,headingRef}) {
     <fieldset className="l3-trigger-actions" aria-label="Alternative trigger" disabled={busy}>
       <TriggerProtectionPicker scenario={scenario} onToggle={authoring.onToggleArea}/>
       <IconButton label="Cancel trigger" onClick={authoring.onCancel}><X size={15} aria-hidden/></IconButton>
-      <ActionButton size="sm" className="l3-trigger-apply" disabled={!authoring.canApply} onClick={authoring.onApply}>
+      <ScenarioActionButton action="save-trigger" size="sm" className="l3-trigger-apply" disabled={!authoring.canApply} onClick={authoring.onApply}>
         {busy?<LoaderCircle size={14} className="l3-spin" aria-hidden/>:<Check size={14} aria-hidden/>}{busy?'Saving…':'Save trigger'}
-      </ActionButton>
+      </ScenarioActionButton>
     </fieldset>
   </div>;
 }
@@ -152,6 +156,7 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
   const view=capturing?triggerView:outerView||localView;
   const trainReadOnly=readOnly||capturing;
   const addTriggerButton=useRef(null),triggerHeading=useRef(null),wasCapturing=useRef(false),savedViewport=useRef(null);
+  const manageTriggerButton=useRef(null),returnToManage=useRef(false);
   const [playing,setPlaying]=useState(()=>!window.matchMedia('(prefers-reduced-motion: reduce)').matches);
   const [speed,setSpeed]=useState(1);
   const [workspaceZoom,setWorkspaceZoom]=useState(1),[captureZoom,setCaptureZoom]=useState(1);
@@ -238,7 +243,11 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
   useEffect(()=>{closeTrainMenu();},[signature,view,zoom,expanded,trainReadOnly,closeTrainMenu]);
   useLayoutEffect(()=>{
     if(capturing)(triggerHeading.current??scroll.current)?.focus({preventScroll:true});
-    else if(wasCapturing.current)addTriggerButton.current?.focus({preventScroll:true});
+    else if(wasCapturing.current){
+      const returnButton=returnToManage.current&&manageTriggerButton.current||addTriggerButton.current;
+      returnButton?.focus({preventScroll:true});
+      returnToManage.current=false;
+    }
     wasCapturing.current=capturing;
   },[capturing]);
   useLayoutEffect(()=>{
@@ -342,10 +351,20 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
             </select>
           </label>:context&&<p>{context}</p>}
           {onModifyPreview&&<ActionButton size="sm" variant="ghost" className="l3-preview-action" onClick={onModifyPreview}><Pencil size={12} aria-hidden/>Modify preview</ActionButton>}
-          {showEditAction&&directTargetName&&<ActionButton size="sm" variant="ghost" className="l3-preview-action l3-saved-trigger-start" ref={addTriggerButton}
+          {showEditAction&&directTargetName&&<ScenarioActionButton action="add-trigger" size="sm" variant="ghost" className="l3-preview-action l3-saved-trigger-start" ref={addTriggerButton}
             disabled={readOnly} onClick={()=>startTrigger(triggerAuthoring.onStartDirect)}>
             <Plus size={12} aria-hidden/><span>Add trigger to {directTargetName}</span>
-          </ActionButton>}
+          </ScenarioActionButton>}
+          {showEditAction&&triggerAuthoring?.directTarget&&<AlternativeTriggerMenu entry={triggerAuthoring.directTarget}
+            buttonRef={manageTriggerButton} disabled={readOnly} onManage={(group,action)=>{
+              if(action==='edit'){
+                returnToManage.current=true;
+                startTrigger(()=>triggerAuthoring.onManageDirect(group,action));
+              }else{
+                setExpanded(false);
+                triggerAuthoring.onManageDirect(group,action);
+              }
+            }}/>}
           {onExitAspPreview&&<ActionButton size="sm" variant="ghost" className="l3-preview-action" onClick={onExitAspPreview}><X size={12} aria-hidden/>Exit preview</ActionButton>}
           </div>
           {committedRoutes.length>0&&<ul className="l3-pattern" aria-label="Service Routes">{committedRoutes.map(({service:s,color,path})=>{
@@ -360,7 +379,7 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
             </p>)}</div>
           </details>}</>}
         </div>
-        <div className="l3-viewport" ref={viewportHost}>
+        <div className="l3-viewport" data-tour="diagram" ref={viewportHost}>
         <div className="l3-scroll" ref={scroll} aria-label="Scrollable Track Map" tabIndex="0" onScroll={rememberViewport}
           onPointerDown={e=>{
             if(!e.target.closest('.l3-point[role="button"], .l3-station-button, .l3-stranded-train')&&e.button===0&&e.pointerType!=='touch'){
@@ -414,11 +433,11 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
             <span className="l3-scenario-mode" role="status">{viewMode&&!exploring&&<LockKeyhole size={11} aria-hidden/>}{exploring?'Exploring':viewMode?'View Mode':'Edit Mode'}</span>
             {exploring&&<IconButton label="Return to Saved Scenario" onClick={onResetExploration}><RotateCcw size={15} aria-hidden/></IconButton>}
             {showEditAction&&viewMode&&<IconButton label="Edit Scenario" onClick={()=>{setExpanded(false);onEditScenario?.();}}><Pencil size={15} aria-hidden/></IconButton>}
-            {showEditAction&&!viewMode&&triggerAuthoring?.canStart&&(!directTargetName||triggerAuthoring.canManageExisting)&&<ActionButton size="sm" variant="ghost" ref={directTargetName?undefined:addTriggerButton} className="l3-trigger-start"
-              aria-label={directTargetName?'Manage triggers':'Add Alternative Trigger'} onClick={()=>startTrigger(triggerAuthoring.onStart)}>
-              {directTargetName?<><Pencil size={13} aria-hidden/>Manage triggers</>:<><Plus size={13} aria-hidden/>Trigger</>}
+            {showEditAction&&!viewMode&&triggerAuthoring?.canStart&&triggerAuthoring.canStartDraft&&!directTargetName&&<ActionButton size="sm" variant="ghost" ref={addTriggerButton} className="l3-trigger-start"
+              aria-label="Add Alternative Trigger" onClick={()=>startTrigger(triggerAuthoring.onStart)}>
+              <Plus size={13} aria-hidden/>Trigger
             </ActionButton>}
-            {showEditAction&&!viewMode&&<IconButton label="Save Scenario" disabled={readOnly||scenarioSaved} onClick={()=>{setExpanded(false);onSaveScenario?.();}}><Save size={15} aria-hidden/></IconButton>}
+            {showEditAction&&!viewMode&&<ScenarioActionButton action="save-scenario" variant="ghost" size="icon" aria-label="Save Scenario" disabled={readOnly||scenarioSaved} onClick={()=>{setExpanded(false);onSaveScenario?.();}}><Save size={15} aria-hidden/></ScenarioActionButton>}
           </div>}
       <div className="l3-export-wrap" ref={dropdown}>
         <ActionButton ref={trigger} size="sm" variant="outline" className="l3-download" aria-expanded={menu} aria-controls={id+'-export'} aria-label="Download GIF" title={hasAnimation?'Download the complete animation':'This scenario has no train movement or animated alerts'} disabled={exporting||!hasAnimation} onClick={()=>setMenu(!menu)}>
