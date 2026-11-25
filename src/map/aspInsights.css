@@ -1,0 +1,17 @@
+.l3-insights {display:inline-flex;align-items:center;gap:2px;max-width:100%}
+.l3-insights .l3-insight-toggle {
+  min-height:24px;height:24px;padding:2px 5px;gap:2px;font-size:11px;font-weight:500;color:var(--map-muted);
+}
+.l3-insights .l3-insight-toggle:is(:hover,[aria-expanded=true]) {color:var(--map-ink);background:var(--map-soft)}
+.l3-insight-toggle[aria-expanded=true] svg {transform:rotate(180deg)}
+.l3-insight-panel {
+  --anchor-gap:5px;--anchor-padding:12px;z-index:180;width:max-content;min-width:12rem;
+  max-width:min(21rem,calc(100vw - 24px));max-height:min(22rem,45dvh);overflow:auto;overscroll-behavior:contain;
+  border:1px solid var(--border);border-radius:12px;background:var(--card);color:var(--foreground);
+  padding:11px 14px;font-size:12px;line-height:1.55;box-shadow:0 6px 24px #0002;overflow-wrap:anywhere;
+}
+.l3-insight-panel section+section {margin-top:10px;padding-top:8px;border-top:1px solid var(--border)}
+.l3-insight-panel h3 {margin:0 0 3px;font-size:11px;font-weight:650;color:var(--muted-foreground)}
+.l3-insight-panel ul {list-style:none;margin:0;padding:0}
+.l3-insight-panel li+li {margin-top:3px}
+.l3-insight-panel p {margin:0}

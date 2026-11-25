@@ -1,6 +1,7 @@
 import { AREAS, POINTS, STATIONS, pointById, stationX } from '../domain/network.js';
 import { getEditableTrackBlocks } from '../domain/simulatorEngine.js';
 import { assignMovementColors, withMovementColors } from './routeColors.js';
+import { trainMarkerCode } from './trainMarkers.js';
 import { interstationSegments as sourceInterstationSegments, normaliseStrandedTrains } from '../domain/strandedTrains.js';
 
 import { scheduleTrains } from './trafficAnimation.js';
@@ -322,6 +323,10 @@ export function buildScene(scenario={},result={},view='compact',availableWidth,f
     return {service,color:movementColors[i],...movement};
   });
   const moving=routes.filter(r=>r.path&&!r.service.glance);
+  // Search previews and reordered selections must not renumber the same set of trains.
+  const markerOrder=moving.map(route=>route.service.id).sort();
+  const markerCodes=new Map(markerOrder.map((id,index)=>[id,trainMarkerCode(index)]));
+  for(const route of moving)route.markerCode=markerCodes.get(route.service.id);
   const playbackWindows=scheduleTrains(moving);
   const areas=[];
   for(const type of ['ra','tp']) for(const id of scenario[type]||[]) {

@@ -28,15 +28,28 @@ export function startConditionQuery(visible, update) {
   return selectionCount(next) > selectionCount(incident) ? update(emptyScenario()) : next;
 }
 
+// Zero represents the primary trigger. Alternatives follow their saved order.
+function triggerIndex(record, incidentKey) {
+  if (!incidentKey || !record) return -1;
+  if (conditionKey(record.scenario) === incidentKey) return 0;
+  const alternatives = record.scenario?.alternativeTriggers;
+  if (!Array.isArray(alternatives)) return -1;
+  for (const [index, alternative] of alternatives.entries()) {
+    if (JSON.stringify(normalizeTriggerGroup(alternative)) === incidentKey) return index + 1;
+  }
+  return -1;
+}
+
+export function matchedAspTrigger(record, incident) {
+  const key = conditionKey(incident);
+  const index = triggerIndex(record, key);
+  return index < 0 ? null : {kind:index === 0 ? 'primary' : 'alternative', index, group:JSON.parse(key)};
+}
+
 export function matchingUnpublishedScenarios(scenario, records) {
   const key = conditionKey(scenario);
   if (key === null) return [];
-  return records.filter(record => {
-    if (conditionKey(record.scenario) === key) return true;
-    const alternatives = record.scenario.alternativeTriggers;
-    return Array.isArray(alternatives) && alternatives.some(alternative =>
-      JSON.stringify(normalizeTriggerGroup(alternative)) === key);
-  })
+  return records.filter(record => triggerIndex(record, key) >= 0)
     .sort((left, right) => (right.updatedAt ?? right.createdAt ?? 0) - (left.updatedAt ?? left.createdAt ?? 0)
       || left.id.localeCompare(right.id));
 }

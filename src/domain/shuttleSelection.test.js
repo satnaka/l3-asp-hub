@@ -55,6 +55,10 @@ test('both shuttle trains animate separately on their tracks in the live and GIF
       assert.deepEqual(route.path.points[0],route.path.points.at(-1));
     }
     assert.equal(scene.routes[0].color,scene.routes[1].color,'User requested one shared shuttle color');
+    assert.deepEqual(scene.routes.map(route=>route.markerCode),['A','B']);
+    const [first,second]=preview.services;
+    const peek=buildScene(scenario,{...preview,services:[second,{...first,id:'glance',glance:true},first]},view);
+    assert.deepEqual(peek.routes.map(route=>route.markerCode),['B',undefined,'A']);
   }
 });
 

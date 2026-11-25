@@ -6,6 +6,7 @@ import { TrackDrawing } from './TrackDrawing.jsx';
 import { buildScene, colorsFor, HEIGHT, trainColor, routePose } from './geometry.js';
 import { Gif, makePalette } from './gif.js';
 import { protectionAreaPulseRegions } from './protectionAreas.js';
+import { MARKER_CENTER_Y, MARKER_HEIGHT, markerWidth } from './trainMarkers.js';
 
 const wait=()=>new Promise(resolve=>setTimeout(resolve,0));
 function drawCar(ctx,pose,color){
@@ -18,6 +19,13 @@ function drawCar(ctx,pose,color){
   ctx.fillStyle='#eff7ff';
   for(const x of [-7.8,-2.1,3.6]){ctx.beginPath();ctx.roundRect(x,-2.7,3.7,5.4,.9);ctx.fill();}
   ctx.fillStyle='#fff5cc';ctx.beginPath();ctx.arc(9.1,0,1,0,Math.PI*2);ctx.fill();ctx.restore();
+}
+function drawMarker(ctx,pose,code,color,ink){
+  const width=markerWidth(code),y=pose.y+MARKER_CENTER_Y;
+  ctx.fillStyle=color;ctx.beginPath();ctx.roundRect(pose.x-width/2,y-MARKER_HEIGHT/2,width,MARKER_HEIGHT,4);ctx.fill();
+  ctx.strokeStyle=ink;ctx.lineWidth=1;ctx.stroke();
+  ctx.font='700 10px Arial, sans-serif';ctx.textAlign='center';ctx.fillStyle=ink;
+  ctx.fillText(code,pose.x,y+3.6);
 }
 function newCanvas(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return c;}
 function awaitImage(url) {
@@ -57,21 +65,23 @@ function wrapCaption(text, width) {
   }
   return [...lines,line];
 }
-function exportLegend(routes,colors,width,detailRows) {
+function exportLegend(routes,colors,width,detailRows,showTrainMarkers) {
   const ctx=document.createElement('canvas').getContext('2d');
   ctx.font='12px Geist, Arial, sans-serif';
   const items=[];let x=20,row=0;
   for(const route of routes){
-    for(const text of wrapCaption(serviceCaption(route.service),width-56)){
-      const length=ctx.measureText(text).width+14;
+    const markerCode=showTrainMarkers?route.markerCode:null;
+    const lead=markerCode?markerWidth(markerCode)+6:14;
+    for(const text of wrapCaption(serviceCaption(route.service),width-40-lead)){
+      const length=ctx.measureText(text).width+lead;
       if(x>20&&x+length>width-20){x=20;row++;}
-      items.push({text,color:colors[route.color],x,y:45+(detailRows+row)*16});
+      items.push({text,markerCode,lead,color:colors[route.color],x,y:45+(detailRows+row)*16});
       x+=length+18;
     }
   }
   return {items,rows:items.length?row+1:0};
 }
-export async function exportGif({scenario,result,titleOverride,view,theme,onProgress,signal,showPoints=true}) {
+export async function exportGif({scenario,result,titleOverride,view,theme,onProgress,signal,showPoints=true,showTrainMarkers=false}) {
   const scene=buildScene(scenario,result,view),c=colorsFor(theme,scene.routes);
   const scenarioTitle=titleOverride??result.title;
   const context=result.movementContext==='Preview only'?'':result.movementContext;
@@ -96,7 +106,7 @@ export async function exportGif({scenario,result,titleOverride,view,theme,onProg
   const westernTrain=scene.routes.find(r=>r.service.trainMovementNote)?.service;
   const note=westernTrain?'DID '+westernTrain.mission+' · '+westernTrain.trainMovementNote:'';
   const detailLines=detail?wrapCaption(detail,scene.width-40):[];
-  const legend=exportLegend(scene.routes,c,scene.width,detailLines.length);
+  const legend=exportLegend(scene.routes,c,scene.width,detailLines.length,showTrainMarkers);
   const headerHeight=(note?84:62)+(detailLines.length-1+legend.rows)*16;
   const zoom=Math.min(1.6,3000/scene.width);
   const width=Math.round(scene.width*zoom),height=Math.round((HEIGHT+headerHeight)*zoom);
@@ -117,7 +127,10 @@ export async function exportGif({scenario,result,titleOverride,view,theme,onProg
   const duration=planning.length?Math.round(scene.cycleSeconds*100):180;
   const frames=Math.min(1200,Math.max(1,Math.round(duration/5)));
   const tileSize=Math.ceil(36*zoom)+2,levels=12;
-  const scratch=newCanvas(Math.ceil(58*zoom),Math.ceil(42*zoom)),ctx=scratch.getContext('2d',{willReadFrequently:true});
+  // Extend each dirty rectangle upward so moving badges also erase their previous pixels.
+  const markerRoom=showTrainMarkers?Math.ceil((-MARKER_CENTER_Y+MARKER_HEIGHT/2-18)*zoom)+2:0;
+  const trainTileHeight=tileSize+markerRoom;
+  const scratch=newCanvas(Math.ceil(58*zoom),Math.max(Math.ceil(42*zoom),trainTileHeight)),ctx=scratch.getContext('2d',{willReadFrequently:true});
   function paintTile(r,level){
     ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;
     ctx.drawImage(base,r.x,r.y,r.w,r.h,0,0,r.w,r.h);
@@ -154,7 +167,7 @@ export async function exportGif({scenario,result,titleOverride,view,theme,onProg
     for(const r of planning){
       const pose=routePose(r,f/frames);
       if(pose.visible===false)continue;
-      trains.push({pose,color:trainColor(r,c),x:Math.floor(pose.x*zoom-tileSize/2),y:Math.floor((headerHeight+pose.y)*zoom-tileSize/2),w:tileSize,h:tileSize});
+      trains.push({pose,color:trainColor(r,c),markerCode:showTrainMarkers?r.markerCode:null,x:Math.floor(pose.x*zoom-tileSize/2),y:Math.floor((headerHeight+pose.y)*zoom-tileSize/2)-markerRoom,w:tileSize,h:trainTileHeight});
     }
     const changed=level===lastLevel?[]:pulses;
     const dirty=[...previous,...trains,...changed];
@@ -171,7 +184,10 @@ export async function exportGif({scenario,result,titleOverride,view,theme,onProg
     for(const r of trains){
       paintTile(r,level);
       ctx.setTransform(zoom,0,0,zoom,-r.x,headerHeight*zoom-r.y);
-      for(const a of trains)if(Math.abs(a.x-r.x)<tileSize&&Math.abs(a.y-r.y)<tileSize)drawCar(ctx,a.pose,a.color);
+      for(const a of trains)if(Math.abs(a.x-r.x)<tileSize&&Math.abs(a.y-r.y)<trainTileHeight){
+        drawCar(ctx,a.pose,a.color);
+        if(a.markerCode)drawMarker(ctx,a.pose,a.markerCode,a.color,c.paper);
+      }
       copyPatch(data,bounds,r,pixels(r));
     }
     const delay=Math.round((f+1)*duration/frames)-Math.round(f*duration/frames);

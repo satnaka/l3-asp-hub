@@ -21,11 +21,13 @@ import {evaluateMovement,movementKey,normaliseMovements} from './domain/manualMo
 import {MAX_STRANDED_TRAINS,normaliseStrandedTrains,normaliseTrainId} from './domain/strandedTrains';
 import {buildScene,strandedTrainPlacement} from './map/geometry';
 import {movementPreview} from './map/movementPreview';
-import {matchingUnpublishedScenarios, startConditionQuery, unpublishedSuggestion, updateSimulationConditions} from './domain/unpublishedSuggestions.js';
+import {aspChanges} from './domain/aspInsights.js';
+import {matchedAspTrigger, matchingUnpublishedScenarios, startConditionQuery, unpublishedSuggestion, updateSimulationConditions} from './domain/unpublishedSuggestions.js';
 import {managedMovementEntries,editScenarioMovement,snapshotDiagramMovements} from './domain/movementEditing';
 import {useSharedScenarios} from './useSharedScenarios';
 import {useScenarioHistory} from './useScenarioHistory';
 import {scenarioHistoryShortcut} from './domain/scenarioHistory';
+import {makeViewLink,readViewLink,sharedMovements} from './domain/viewLink.js';
 import {openAspPreview, changeAspPreview, aspPreviewTitle} from './domain/aspPreview.js';
 import {getSharedScenario,createSharedScenario,duplicateSharedScenario,updateSharedScenario,deleteSharedScenario,addSharedScenarioTrigger,updateSharedScenarioTrigger,removeSharedScenarioTrigger,sharedRevisionNumber} from './domain/sharedScenarios';
 import {resetAspTimer} from './map/AspTimer';
@@ -93,6 +95,8 @@ function redirectLegacyLibrary(){
 }
 const defaultPage=()=>pages.find(p=>p[0]===location.hash.slice(1))?.[0]||'simulator';
 function initialWorkspace(){
+ const link=readViewLink(location.hash);
+ if(link)return {scenario:validScenario(null),...(link.error?{linkError:link.error}:{sharedView:link})};
  if(defaultPage()==='simulator'){
    const params=new URLSearchParams(location.search);
    const point=params.get('point')?.toUpperCase();
@@ -139,12 +143,14 @@ function Shell(){
  const pendingLogin=useRef(null);
  const [page,setPage]=useState(defaultPage);
  const [startup]=useState(initialWorkspace);
+ const [showTrainMarkers,setShowTrainMarkers]=useState(()=>startup.sharedView?.camera.showTrainMarkers??false);
  const [previousDraft,setPreviousDraft]=useState(recoverableDraft);
  const lastDraftWritten=useRef(null);
  const scenarioHistory=useScenarioHistory(startup.scenario,validScenario);
  const workspaceScenario=scenarioHistory.scenario;
  const [exploration,setExploration]=useState(null);
- const [aspPreview,setAspPreview]=useState(null);
+ const [sharedView,setSharedView]=useState(startup.sharedView??null);
+ const [aspPreview,setAspPreview]=useState(()=>startup.sharedView?.preview??null);
  const temporaryScenario=useMemo(()=>aspPreview?JSON.parse(aspPreview.history.present):null,[aspPreview]);
  const [capture,setCapture]=useState(null);
  const [tour,setTour]=useState(null);
@@ -223,7 +229,25 @@ function Shell(){
    setTour(null);setCapture(null);setEditMode(false);setAccountOpen(false);setDrawer(null);setDeleteTarget(null);
    setModal(current=>current==='delete'||current==='save'?null:current);
  }},[auth.user?.id]);
- useEffect(()=>{function updatePage(){redirectLegacyLibrary();setPage(defaultPage());setDrawer(null);setModal(null);}window.addEventListener('hashchange',updatePage);return()=>window.removeEventListener('hashchange',updatePage);},[]);
+ useEffect(()=>{
+   if(startup.linkError)notify(startup.linkError,'error');
+ },[startup]);
+ useEffect(()=>{
+   function updatePage(){
+     redirectLegacyLibrary();
+     const link=readViewLink(location.hash);
+     if(link&&!link.error){
+       setSharedView(link);setAspPreview(link.preview);setShowTrainMarkers(link.camera.showTrainMarkers);
+       setPreview(null);setCapture(null);setGlanceMission(null);setAreaPreview(null);setMobilePane('canvas');
+     }else{
+       setSharedView(null);setAspPreview(previous=>previous?.shared?null:previous);
+       if(link?.error)notify(link.error,'error');
+     }
+     setPage(defaultPage());setDrawer(null);setModal(null);
+   }
+   window.addEventListener('hashchange',updatePage);
+   return()=>window.removeEventListener('hashchange',updatePage);
+ },[notify]);
  useEffect(()=>{
    if(page!=='simulator'){setAspPreview(null);setExploration(null);}
    setTour(current=>{
@@ -244,7 +268,7 @@ function Shell(){
  const suggestion=matches.find(record=>record.id===preferredSuggestion)??matches[0];
  const activeSaved=saved.find(item=>item.id===activeSavedId);
  const result=useMemo(()=>{
-   if(aspPreview)return {...baseAssessment,title:aspPreviewTitle(aspPreview),services:[],movementContext:'Preview only'};
+   if(aspPreview)return {...baseAssessment,title:aspPreviewTitle(aspPreview),services:[],movementContext:aspPreview.history.present===aspPreview.original?(aspPreview.context??'Preview only'):'Preview only'};
    if(useSavedMovements)return {...baseAssessment,title:capturing?'Alternative Trigger':activeSaved?.name||'Unpublished Scenario',
      summary:'Saved train movements for this scenario.',services:[],
      movementContext:viewingSavedAlternative?'Alternative Trigger · '+triggerSummary(scenario):'Unpublished Scenario'};
@@ -265,7 +289,7 @@ function Shell(){
    clearScenarioPreview();
    if(aspPreview){
      const next=validScenario(update(scenario));
-     if(conditionKey(next)){
+     if(aspPreview.shared||conditionKey(next)){
        setAspPreview(current=>changeAspPreview(current,{type:'edit',value:next},validScenario));
        return true;
      }
@@ -330,6 +354,7 @@ function Shell(){
    setDraftTitle(next===defaultTitle?null:next);
  }
  useEffect(()=>{
+   if(sharedView)return;
    const workspace={scenario:workspaceScenario,editing:{activeId:activeSavedId,baseline:JSON.parse(draftBaseline),revision:activeRevision,draftTitle}};
    const serialized=JSON.stringify(workspace);
    try{sessionStorage.setItem('line3-studio:workspace',serialized);}catch{ /* Keep the simulator usable without storage. */ }
@@ -343,7 +368,7 @@ function Shell(){
      if(JSON.stringify(read('lastDraft',false))===lastDraftWritten.current)write('lastDraft',false);
      lastDraftWritten.current=null;
    }
- },[workspaceScenario,activeSavedId,draftBaseline,activeRevision,draftTitle,dirty]);
+ },[workspaceScenario,activeSavedId,draftBaseline,activeRevision,draftTitle,dirty,sharedView]);
  useEffect(()=>{
    if(dirty)return;
    const changes=new Set(['line3-studio:lastDraft','line3-studio:current','line3-studio:editing']);
@@ -374,10 +399,11 @@ function Shell(){
    if(!set(s=>editMovement(s,key,spec)))return;
    return Array.isArray(spec)?normaliseMovements(spec).map(item=>evaluateMovement(item,scenario,result)):evaluateMovement(spec,scenario,result);
  }
- function go(id,options={}){setMobilePane('canvas');setCatalog({key:Date.now(),q:options.q||'',detail:options.detail||null});setPage(id);setModal(null);setDrawer(null);if(location.hash!=='#'+id)location.hash=id;window.scrollTo({top:0});}
+ function go(id,options={}){setMobilePane('canvas');setCatalog({key:Date.now(),q:options.q||'',detail:options.detail||null});setPage(id);setModal(null);setDrawer(null);if(location.hash!=='#'+id&&!(sharedView&&id==='simulator'&&page==='simulator'))location.hash=id;window.scrollTo({top:0});}
  function switchWorkspace(next,id=null,revision=scenarioRecordRevision(saved.find(item=>item.id===id)),startingNew=false){
    setTour(current=>startingNew&&current?.kind==='create'?{...current,started:true}:null);
    draftCreateId.current=null;
+   if(sharedView){history.replaceState(history.state,'','#simulator');setSharedView(null);}
    setAspPreview(null);
    setDraftTitle(null);setCapture(null);setExploration(null);setPreferredSuggestion(null);resetAspTimer();setTimerSession(i=>i+1);applyScenario(next,'reset');setActiveSavedId(id);setEditMode(!id);
    setDraftBaseline(scenarioSnapshot(validScenario(next)));setActiveRevision(revision);go('simulator');
@@ -591,7 +617,10 @@ function Shell(){
      return update?changeAspPreview(current,{type:'edit',value:update},validScenario):current;
    });
  }
- function leaveAspPreview(){clearScenarioPreview();setAspPreview(null);}
+ function leaveAspPreview(){
+   clearScenarioPreview();setAspPreview(null);
+   if(sharedView){setSharedView(null);history.replaceState(history.state,'','#simulator');}
+ }
  const workingDisplay=useMemo(()=>{
    const display=movementPreview(result,movements,!useSavedMovements&&scenario.includeSuggested,explicitOnly);
    if(useSavedMovements||usesIncidentTitle){
@@ -602,8 +631,12 @@ function Shell(){
  const managedMovements=useMemo(()=>managedMovementEntries(movements,workingDisplay.services),[movements,workingDisplay.services]);
  const displayed=useMemo(()=>alt?{...result,status:'candidate',services:[alt.service],manualPreview:true,
    title:'Independent Mission Preview · '+(alt.mission?'DID '+alt.mission:alt.label),movementContext:'',summary:alt.reason}:workingDisplay,[alt,result,workingDisplay]);
- const showSuggestionChoices=!alt&&!useSavedMovements&&matches.length>1&&
-   ((!scenario.movementsEdited&&!movements.length)||scenario.includeSuggested);
+ const showingSuggestion=!alt&&!useSavedMovements&&((!scenario.movementsEdited&&!movements.length)||scenario.includeSuggested);
+ const showSuggestionChoices=showingSuggestion&&matches.length>1;
+ const insightSource=previewSource??(showingSuggestion?suggestion:null);
+ const insightTrigger=useMemo(()=>alt||capturing?null:aspPreview?.matchedTrigger??matchedAspTrigger(insightSource,scenario),[alt,capturing,aspPreview?.matchedTrigger,insightSource,scenario]);
+ const unavailableMovements=insightSource&&!useSavedMovements?result.blocked:movements.filter(entry=>!entry.service);
+ const previewChanges=useMemo(()=>aspPreview&&!alt&&!capturing?aspChanges(JSON.parse(aspPreview.original),temporaryScenario):null,[aspPreview,temporaryScenario,alt,capturing]);
  const directTarget=capturing?capture.target:auth.user&&!aspPreview&&!alt
    ?previewSource??(!exploring?activeSaved:null):null;
  const triggerBase=capture?.target?.scenario??workspaceScenario;
@@ -759,6 +792,14 @@ function Shell(){
    ?{available:!exploring||viewingSavedAlternative||!!titleSuggestion,sourceSuggestion:titleSuggestion,
      value:titleSuggestion?.name??(viewMode?activeSaved?.name:workingTitle),saving,onSave:saveInlineTitle,onBlur:viewMode?null:stageTitle}:null;
  const scenarioName=titleOverride||activeSaved?.name||preset?.label||'Custom Scenario';
+ function createViewLink({heading,context,camera}){
+   const sharedSpecs=sharedMovements({selected:scenario.movements,suggested:showingSuggestion?suggestion?.scenario.movements:null,
+     displayed:displayed.services,explicitOnly,independent:!!alt});
+   const snapshot={...scenario,movements:sharedSpecs};
+   return makeViewLink(location.href,{name:!alt&&aspPreview?aspPreview.name:heading,context,camera,scenario:snapshot,
+     original:!alt&&aspPreview?JSON.parse(aspPreview.original):null,
+     matchedTrigger:insightTrigger});
+ }
  function previewMission(route){if(capturing)return;setPreview(route.id);setModal(null);setMobilePane('canvas');}
  return <TipProvider><LiveCursorOverlay user={auth.user} page={page}/><a className="skip" href="#content" onClick={e=>{e.preventDefault();document.querySelector('main')?.focus();}}>Skip to main content</a>
  <div className={'studio-workspace '+(page==='simulator'?'is-editor':'is-catalog')}>
@@ -777,8 +818,9 @@ function Shell(){
          scenario={scenario} update={setConditions} resultTitle={result.title} onPreviewPoint={previewPoint} onPreviewArea={previewArea} onShowCanvas={()=>setMobilePane('canvas')}/>}
      >
        <main className="artboard-slot" id="content" tabIndex={-1} ref={canvasRef}><h1 className="sr-only">Line 3 Service Simulator</h1>
-         <SimulatorMap titleOverride={titleOverride} titleEditor={titleEditor} onStartTour={auth.user?startTour:undefined} scenarioKey={scenarioKey} timerSession={timerSession} workspaceSession={timerSession} scenario={scenario} result={displayed} missionGlance={missionGlance} areaPreview={commandPreview??areaPreview} scenarioName={displayed.title} onPointClick={togglePoint} onStationClick={toggleStation} theme={theme}
+         <SimulatorMap key={sharedView?.token??'workspace'} shareCamera={sharedView?.camera} onCreateViewLink={createViewLink} insightTrigger={insightTrigger} unavailableMovements={unavailableMovements} previewChanges={previewChanges} titleOverride={titleOverride} titleEditor={titleEditor} onStartTour={auth.user?startTour:undefined} scenarioKey={scenarioKey} timerSession={timerSession} workspaceSession={timerSession} scenario={scenario} result={displayed} missionGlance={missionGlance} areaPreview={commandPreview??areaPreview} scenarioName={displayed.title} onPointClick={togglePoint} onStationClick={toggleStation} theme={theme}
            onConditionsChange={setConditions} onModifyPreview={previewSource?()=>editAspPreview():undefined} onExitAspPreview={aspPreview?leaveAspPreview:undefined}
+           showTrainMarkers={showTrainMarkers} onTrainMarkersChange={setShowTrainMarkers}
            canUndo={canUndo} canRedo={canRedo} onUndo={undoScenario} onRedo={redoScenario}
            onAddStrandedTrain={addStrandedTrain} onRemoveStrandedTrain={removeStrandedTrain} onMoveStrandedTrain={moveStrandedTrain} onUpdateStrandedTrainId={updateStrandedTrainId}
            triggerAuthoring={triggerAuthoring} exploring={exploring&&!aspPreview} onResetExploration={resetExploration}

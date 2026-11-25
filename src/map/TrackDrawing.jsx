@@ -5,6 +5,7 @@ import { D1_POCKET_END_X } from '../domain/routes.js';
 import { pointById, stationX } from '../domain/network.js';
 import { getEditableTrackBlocks } from '../domain/simulatorEngine.js';
 import { HEIGHT, displayStationX, stationBadges, lines, railY, svgPath, trainColor, routePose } from './geometry.js';
+import { MARKER_CENTER_Y, MARKER_HEIGHT, markerWidth } from './trainMarkers.js';
 import { protectionAreaBounds } from './protectionAreas.js';
 
 function chevrons(route, avoid, color) {
@@ -56,8 +57,10 @@ export function TrackDrawing({scene,colors:c,onPointClick,onStationClick,onInter
       <text x="20" y="23" fontSize="14" fontWeight="700" fill={c.ink}>{exportLabel.title}</text>
       {exportLabel.detailLines.map((line,i)=><text key={i} x="20" y={45+i*16} fontSize="12" fill={c.subtle}>{line}</text>)}
       {exportLabel.legend?.map((item,i)=><g key={i}>
-        <rect x={item.x} y={item.y-7} width="8" height="4" rx="2" fill={item.color}/>
-        <text x={item.x+14} y={item.y} fontSize="12" fill={c.ink}>{item.text}</text>
+        {item.markerCode
+          ? <TrainMarker code={item.markerCode} x={item.x+markerWidth(item.markerCode)/2} y={item.y-4} color={item.color} ink={c.paper}/>
+          : <rect x={item.x} y={item.y-7} width="8" height="4" rx="2" fill={item.color}/>}
+        <text x={item.x+item.lead} y={item.y} fontSize="12" fill={c.ink}>{item.text}</text>
       </g>)}
       {exportLabel.note&&<text x="20" y={head-17} fontSize="12" fill={c.ink}>{exportLabel.note}</text>}
     </g>}
@@ -229,18 +232,29 @@ export function TrackDrawing({scene,colors:c,onPointClick,onStationClick,onInter
   </svg>;
 }
 
-export function Train({pose,color,variant,routeId}) {
-  return <g transform={'translate('+pose.x+' '+pose.y+') rotate('+pose.angle+')'} display={pose.visible===false?'none':undefined} data-service-train={routeId} aria-label={variant} pointerEvents="none">
+function TrainMarker({code,x=0,y=0,color,ink}) {
+  const width=markerWidth(code);
+  return <g data-train-marker={code} transform={'translate('+x+' '+y+')'}>
+    <rect x={-width/2} y={-MARKER_HEIGHT/2} width={width} height={MARKER_HEIGHT} rx="4" fill={color} stroke={ink} strokeWidth="1"/>
+    <text x="0" y="3.6" fill={ink} textAnchor="middle" fontFamily="Arial, sans-serif" fontWeight="700" fontSize="10">{code}</text>
+  </g>;
+}
+
+export function Train({pose,color,variant,routeId,markerCode,markerInk}) {
+  return <g transform={'translate('+pose.x+' '+pose.y+')'} display={pose.visible===false?'none':undefined} data-service-train={routeId} aria-label={variant} pointerEvents="none">
+    <g data-car-body="" transform={'rotate('+pose.angle+')'}>
     <rect x="-12.5" y="-5.6" width="25" height="11.2" rx="4.4" fill={color} stroke="#fff" strokeWidth="1.4"/>
     <path d="M-9 -3.8H8" stroke="#fff" strokeOpacity=".62" strokeWidth="1" strokeLinecap="round"/>
     <path d="M-9 3.7H8" stroke="#102938" strokeOpacity=".32" strokeWidth="1" strokeLinecap="round"/>
     {[-7.8,-2.1,3.6].map(x=><rect key={x} x={x} y="-2.7" width="3.7" height="5.4" rx=".9" fill="#eff7ff"/>)}
     <circle cx="9.1" cy="0" r="1" fill="#fff5cc"/>
+    </g>
+    {markerCode&&<TrainMarker code={markerCode} y={MARKER_CENTER_Y} color={color} ink={markerInk}/>}
   </g>;
 }
 
-export function MovingTrains({scene,colors,phase}) {
+export function MovingTrains({scene,colors,phase,showTrainMarkers=false}) {
   return <svg className="l3-moving" viewBox={'0 0 '+scene.width+' '+HEIGHT} xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
-    {scene.routes.filter(r=>r.path&&!r.service.glance).map(r=><Train key={r.service.id} pose={routePose(r,phase)} color={trainColor(r,colors)} routeId={r.service.id} variant={r.service.trainMovementNote?'DID '+r.service.mission+' Train Movement · '+r.service.label:r.service.label}/>)}
+    {scene.routes.filter(r=>r.path&&!r.service.glance).map(r=><Train key={r.service.id} pose={routePose(r,phase)} color={trainColor(r,colors)} routeId={r.service.id} markerCode={showTrainMarkers?r.markerCode:null} markerInk={colors.paper} variant={r.service.trainMovementNote?'DID '+r.service.mission+' Train Movement · '+r.service.label:r.service.label}/>)}
   </svg>;
 }

@@ -129,7 +129,8 @@
 .l3-zoom {gap:0;padding:2px}
 .l3-zoom span {min-width:27px;text-align:center;color:var(--map-muted);font-family:ui-monospace,monospace;font-size:9px;font-variant-numeric:tabular-nums}
 .l3-scrub {width:51px;max-width:8cqw;height:3px;accent-color:var(--map-ink);margin:0 4px;cursor:pointer}
-.l3-export-wrap {position:relative;flex-shrink:0}
+.l3-export-wrap {position:relative;flex-shrink:0;display:flex;align-items:center;gap:4px}
+.l3-map .l3-copy-view {width:28px;height:28px;min-height:28px;padding:0;color:var(--primary);border-radius:7px}
 .l3-map .l3-download {display:inline-flex;align-items:center;justify-content:center;gap:5px;min-height:28px;height:28px;padding:0 8px;border:1px solid var(--map-border);border-radius:7px;background:transparent;box-shadow:none;color:var(--map-ink);font-size:10px;font-weight:550}
 .l3-map .l3-download:hover {background:var(--map-ink);color:var(--map-paper)}
 .l3-export-menu {position:absolute;right:0;bottom:calc(100% + 8px);z-index:10;background:var(--map-paper);color:var(--map-ink);border:1px solid var(--map-border);min-width:215px;border-radius:15px;padding:6px;box-shadow:0 8px 25px #0003}
@@ -164,6 +165,8 @@
 .l3-pattern li {display:inline-flex;min-width:0}
 .l3-map .l3-route-label {display:inline-flex;align-items:center;gap:5px;min-height:25px;height:auto;padding:4px 7px;border:1px solid transparent;border-radius:7px;background:transparent;box-shadow:none;color:var(--route-color);font-size:10px;font-weight:550;line-height:1.3;white-space:normal;text-align:left}
 .l3-route-label i {flex:none;width:9px;height:3px;border-radius:3px;background:var(--route-color)}
+.l3-legend-marker {display:inline-grid;place-items:center;min-width:15px;height:15px;padding:0 3px;border-radius:4px;background:var(--route-color);font:700 10px/1 Arial,sans-serif}
+.l3-tools button.l3-marker-toggle[aria-pressed=true] {background:var(--map-soft);color:var(--map-accent,var(--map-ink))}
 .l3-route-details {position:relative;font-size:10px;color:var(--map-muted)}
 .l3-route-details summary {width:fit-content;margin-inline:auto;cursor:pointer;padding:3px 8px;border-radius:5px}
 .l3-route-details summary:focus-visible {outline:2px solid #529fff;outline-offset:2px}

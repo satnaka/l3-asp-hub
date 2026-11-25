@@ -1,4 +1,5 @@
 import {createScenarioHistory, reduceScenarioHistory} from './scenarioHistory.js';
+import {matchedAspTrigger} from './unpublishedSuggestions.js';
 import {normaliseMovements} from './manualMovements.js';
 
 // A preview owns its copy of the selected incident. It never replaces the
@@ -8,7 +9,7 @@ export function openAspPreview(record, incident) {
     movements:normaliseMovements(record.scenario.movements),
     movementsEdited:true, includeSuggested:false,
   });
-  return {name:record.name, original:history.present, history};
+  return {name:record.name, matchedTrigger:matchedAspTrigger(record, incident), original:history.present, history};
 }
 
 export function changeAspPreview(preview, action, normalize) {
