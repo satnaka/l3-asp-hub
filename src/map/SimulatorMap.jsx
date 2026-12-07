@@ -27,13 +27,6 @@ import { exportGif } from './exportGif.jsx';
 import './map.css';
 
 const Base = memo(TrackDrawing);
-const fixedGlassPosition={x:0,y:0};
-const toolbarGlass=<div className="l3-toolbar-glass" aria-hidden="true">
-  <LiquidGlass children={null} padding="0" cornerRadius={12} elasticity={0} displacementScale={10}
-    saturation={100} aberrationIntensity={0} blurAmount={0.08}
-    globalMousePos={fixedGlassPosition} mouseOffset={fixedGlassPosition}
-    style={{position:'absolute',top:'50%',left:'50%',display:'grid',width:'100%',height:'100%'}}/>
-</div>;
 
 function IconButton({label,children,...props}) {
   return <Tip label={label}><ActionButton variant="ghost" size="icon" aria-label={label} title={label} {...props}>{children}</ActionButton></Tip>;
@@ -180,6 +173,7 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
   insightTrigger,unavailableMovements=[],previewChanges,independentPreview,onReturn,onModifyPreview,onExitAspPreview,suggestions,suggestionId,onSuggestionChange,missionGlance,areaPreview,onEditScenario,onSaveScenario,scenarioSaved=false,readOnly=false,viewMode=readOnly,showEditAction=true,
   exploring=false,onResetExploration,triggerAuthoring}) {
   const reduceMotion=useReducedMotion();
+  const toolbarRef=useRef(null);
   const activeViewButton=useRef(null);
   const capturing=Boolean(triggerAuthoring?.active);
   const directTargetName=triggerAuthoring?.directTargetName;
@@ -457,7 +451,7 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
         </div>
         </div>
         <div className="l3-stage-controls">
-          <div className="l3-toolbar" role="group" aria-label="Diagram Controls">
+          <div ref={toolbarRef} className="l3-toolbar" role="group" aria-label="Diagram Controls">
           <div className="l3-playback" role="group" aria-label="Animation">
             <ActionButton size="icon" variant="outline" className="l3-play" disabled={!moving} onClick={()=>setPlaying(!playing)} aria-label={playing&&moving?'Pause Animation':'Play Animation'} title={playing&&moving?'Pause Animation':'Play Animation'}>{playing&&moving?<Pause size={12} fill="currentColor"/>:<Play size={12} fill="currentColor"/>}</ActionButton>
             <ActionButton variant="plain" type="button" className="l3-speed" disabled={!moving} title="Change Playback Speed" aria-label={'Playback speed '+speed+' times. Change speed'} onClick={()=>setSpeed(speed===1?2:speed===2?.5:1)}>{speed}×</ActionButton>
@@ -502,10 +496,14 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
           {['compact','full'].map(v=><ActionButton variant="plain" type="button" key={v} onClick={()=>download(v)}><Download size={15}/><span>{v==='full'?'Full-Line GIF':'Compact GIF'}<em>{v==='full'?'Entire mainline':'Selected stations and turnbacks'}</em></span></ActionButton>)}
         </motion.div>}</AnimatePresence>
       </div>
-            {!capturing&&theme==='light'&&!reduceMotion&&toolbarGlass}
-            {!capturing&&<BorderBeam className="l3-toolbar-beam" aria-hidden="true"
-              size="md" colorVariant={theme==='light'?'mono':'colorful'} staticColors={theme==='light'} theme={theme} borderRadius={12}
-              duration={3.8} saturation={1} strength={theme==='light'?0.25:0.68} active={!reduceMotion}/>}
+            {!capturing&&theme==='light'&&!reduceMotion&&<div className="l3-toolbar-glass" aria-hidden="true">
+              <LiquidGlass children={null} padding="0" cornerRadius={100} displacementScale={64}
+                blurAmount={0.1} saturation={130} aberrationIntensity={2} elasticity={0} mouseContainer={toolbarRef}
+                style={{position:'absolute',top:'50%',left:'50%',display:'grid',width:'100%',height:'100%'}}/>
+            </div>}
+            {!capturing&&theme==='dark'&&<BorderBeam className="l3-toolbar-beam" aria-hidden="true"
+              size="md" colorVariant="colorful" theme={theme} borderRadius={12}
+              duration={3.8} saturation={1} strength={0.68} active={!reduceMotion}/>}
           </div>
           <p className="l3-dashboard-title">RIYADH METRO LINE 3 ALTERNATIVE SERVICE PLAN</p>
         </div>
