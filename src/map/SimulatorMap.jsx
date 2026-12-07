@@ -494,8 +494,8 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
         </motion.div>}</AnimatePresence>
       </div>
             {!capturing&&<BorderBeam className="l3-toolbar-beam" aria-hidden="true"
-              size="md" colorVariant="colorful" theme={theme} borderRadius={12}
-              duration={3.8} saturation={1} strength={0.68} active={!reduceMotion}/>}
+              size="md" colorVariant={theme==='light'?'mono':'colorful'} staticColors={theme==='light'} theme={theme} borderRadius={12}
+              duration={3.8} saturation={1} strength={theme==='light'?0.25:0.68} active={!reduceMotion}/>}
           </div>
           <p className="l3-dashboard-title">RIYADH METRO LINE 3 ALTERNATIVE SERVICE PLAN</p>
         </div>
