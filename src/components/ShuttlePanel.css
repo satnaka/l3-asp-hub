@@ -1,14 +1,14 @@
 .si-shuttle-panel {
   position:fixed; z-index:90; display:flex; flex-direction:column;
   max-width:calc(100vw - 16px); max-height:calc(100dvh - 24px); min-width:0;
-  overflow:hidden; border:1px solid var(--border); border-radius:16px;
+  overflow:hidden; border:1px solid var(--border); border-radius:var(--panel-radius);
   background:var(--card); color:var(--foreground); font-family:var(--font-sans);
   box-shadow:0 12px 36px #0003,0 0 0 1px color-mix(in srgb,var(--primary) 12%,transparent);
 }
 .si-shuttle-panel-head { display:flex; flex:none; align-items:center; justify-content:space-between; gap:10px; padding:12px 14px; border-bottom:1px solid var(--border); }
 .si-shuttle-panel-head span { display:flex; align-items:center; gap:5px; color:var(--primary); font-size:10px; font-weight:500; }
 .si-shuttle-panel-head h2 { margin:3px 0 0; font-size:15px; line-height:1.3; font-weight:600; letter-spacing:-.02em; }
-.si-shuttle-panel-head button { flex:none; width:30px; height:30px; padding:0; color:var(--muted-foreground); border-radius:9px; }
+.si-shuttle-panel-head button { flex:none; width:30px; height:30px; padding:0; color:var(--muted-foreground); border-radius:var(--control-radius); }
 .si-shuttle-panel-body { min-height:0; overflow-y:auto; overscroll-behavior:contain; scrollbar-width:thin; }
 .si-shuttle-panel-body > p { margin:12px 14px 0; color:var(--muted-foreground); font-size:11px; line-height:1.5; }
 .si-shuttle-panel .si-movement-form { padding:12px 14px 14px; gap:10px; font-size:12px; }
@@ -49,7 +49,7 @@
 .si-movement-panel-mission .si-mobile-preview { display:none; }
 .si-movement-panel-mission .si-mission-submit { padding-bottom:18px; }
 @media (max-width:1023px) {
-  .si-shuttle-panel { max-height:min(65dvh,390px); border-radius:18px; }
+  .si-shuttle-panel { max-height:min(65dvh,390px); }
   .si-shuttle-panel-head { padding:10px 12px; }
   .si-shuttle-panel-body > p { margin:9px 12px 0; }
   .si-shuttle-panel .si-movement-form { padding:10px 12px 12px; gap:8px; }

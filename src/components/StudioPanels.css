@@ -22,9 +22,9 @@
   .studio-resizable .studio-side-pane { display:flex; flex-direction:column; }
   .studio-resizable .studio-icon-rail {
     flex:1; flex-direction:column; align-items:center; gap:7px; padding:10px 5px;
-    color:var(--primary); background:var(--card); border:1px solid var(--border); border-radius:18px;
+    color:var(--primary); background:var(--card); border:1px solid var(--border); border-radius:var(--panel-radius);
   }
-  .studio-resizable .studio-pane-icon { --rail-tone:var(--primary); position:relative; width:34px; height:34px; min-width:0; padding:0; border-radius:10px; color:var(--rail-tone); }
+  .studio-resizable .studio-pane-icon { --rail-tone:var(--primary); position:relative; width:34px; height:34px; min-width:0; padding:0; border-radius:var(--control-radius); color:var(--rail-tone); }
   .studio-resizable .studio-pane-icon[data-tone=danger] { --rail-tone:var(--control-danger); }
   .studio-resizable .studio-pane-icon[data-tone=warning] { --rail-tone:var(--control-warning); }
   .studio-resizable .studio-pane-icon[data-tone=violet] { --rail-tone:var(--control-violet); }
@@ -36,7 +36,7 @@
   .studio-resizable .studio-rail-divider { flex:none; width:20px; height:1px; background:var(--border); margin:1px 0 3px; }
   .studio-resizable .studio-pane-collapse {
     display:inline-flex; position:absolute; z-index:4; top:10px; right:12px;
-    width:24px; height:24px; min-width:0; padding:0; border-radius:8px; color:var(--muted-foreground);
+    width:24px; height:24px; min-width:0; padding:0; border-radius:var(--control-radius); color:var(--muted-foreground);
   }
   .studio-resizable .scene-library-heading,
   .studio-resizable .si-header-line { padding-right:23px; }
@@ -53,7 +53,7 @@
   .studio-resizable .studio-pane-resizer:focus-visible > span { outline:2px solid var(--ring); outline-offset:3px; }
   .studio-resizable .studio-maximize-canvas {
     display:inline-flex; position:absolute; z-index:5; top:12px; left:12px;
-    width:30px; height:30px; min-width:0; padding:0; border-radius:9px; color:var(--primary);
+    width:30px; height:30px; min-width:0; padding:0; border-radius:var(--control-radius); color:var(--primary);
   }
   .studio-resizable .studio-maximize-canvas[aria-pressed=true] { background:color-mix(in srgb,var(--primary) 15%,transparent); }
   .studio-resizable .l3-map:not(.l3-map-expanded) > .l3-map-header { padding-left:54px; }

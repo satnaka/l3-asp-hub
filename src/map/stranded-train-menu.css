@@ -5,16 +5,16 @@
   max-width: calc(100vw - 16px);
   padding: 8px;
   border: 1px solid var(--border);
-  border-radius: 13px;
+  border-radius: var(--panel-radius);
   background: var(--card);
   color: var(--text);
   box-shadow: 0 12px 32px #0004;
 }
 .l3-train-context-location { display: flex; justify-content: space-between; gap: 18px; margin: 0; padding: 5px 6px 12px; font-size: 11px; color: var(--muted-foreground); }
 .l3-train-id-field { padding: 0 2px 8px; }
-.l3-train-id-input { height: 36px; border-radius: 8px; }
+.l3-train-id-input { height: 36px; border-radius: var(--control-radius); }
 .l3-train-context-reason { margin: 0; padding: 2px 6px 9px; font-size: 12px; line-height: 1.5; color: var(--muted-foreground); }
-.l3-train-context button { width: 100%; justify-content: flex-start; gap: 9px; height: 36px; padding: 0 9px; border-radius: 8px; font-size: 13px; color: var(--primary); }
+.l3-train-context button { width: 100%; justify-content: flex-start; gap: 9px; height: 36px; padding: 0 9px; border-radius: var(--control-radius); font-size: 13px; color: var(--primary); }
 .l3-train-context button:not(:disabled):hover, .l3-train-context button:focus-visible { background: var(--accent-soft); }
 .l3-train-context button.is-remove { color: #ff405b; }
 .l3-train-context button:disabled { opacity: .45; cursor: not-allowed; }

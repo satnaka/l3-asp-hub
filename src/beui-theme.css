@@ -16,6 +16,8 @@
   --control-warning: #9d6200;
   --control-danger: #d8113b;
   --control-surface: #fafafa;
+  --control-radius: 100px;
+  --item-radius: 12px;
   --panel-radius: 16px;
 }
 :root[data-theme=dark] {
@@ -94,7 +96,7 @@ body { font-family:var(--font-sans); }
 .l3-asp-timer {
   --timer-running-border:#c72943;
   display:flex; flex:none; flex-direction:column; align-items:center; max-width:100%;
-  gap:0; padding:5px 8px; border:1px solid var(--border); border-radius:12px;
+  gap:0; padding:5px; padding-inline-start:12px; border:1px solid var(--border); border-radius:var(--control-radius);
   background:var(--card); color:var(--foreground);
 }
 :root[data-theme=dark] .l3-asp-timer { --timer-running-border:#ff647d; }
@@ -110,16 +112,17 @@ body { font-family:var(--font-sans); }
 .l3-riyadh-clock { display:flex; align-items:center; gap:5px; font-size:11px; font-weight:500; color:var(--muted-foreground); }
 .l3-riyadh-clock time { font-variant-numeric:tabular-nums; }
 .l3-timer-divider { width:1px; height:15px; background:var(--border); }
-.l3-timer-controls { display:grid; grid-template-columns:repeat(2,28px); align-items:center; gap:4px; }
+.l3-timer-controls { display:flex; align-items:center; gap:4px; }
 .l3-timer-readout { font:600 18px/1.2 var(--font-sans); font-variant-numeric:tabular-nums; }
 .l3-asp-timer :is(.l3-timer-action,.l3-timer-stop,.l3-timer-reset) {
-  width:28px; min-width:28px; height:28px; min-height:28px; padding:0; border-radius:7px;
+  width:28px; min-width:28px; height:28px; min-height:28px; padding:0; border-radius:var(--control-radius);
 }
 .l3-asp-timer .l3-timer-action { background:var(--control-success); color:var(--primary-foreground); border-color:transparent; }
 .l3-asp-timer[data-running=true] .l3-timer-action { background:var(--control-warning); }
 .l3-asp-timer .l3-timer-action:hover { filter:brightness(1.1); }
 .l3-asp-timer .l3-timer-stop { color:var(--control-danger); background:color-mix(in srgb,var(--control-danger) 15%,var(--card)); }
 .l3-asp-timer .l3-timer-reset:not(:disabled) { color:var(--primary); }
+.l3-asp-timer:has(.l3-timer-range) { padding-inline:10px; border-radius:var(--panel-radius); }
 .l3-timer-range {
   display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-self:stretch; contain:inline-size;
   gap:4px 12px; margin:5px 0 0; padding:5px 0 1px; text-align:center;

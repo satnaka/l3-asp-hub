@@ -26,10 +26,10 @@ body { font-family:var(--font-sans) }
 .workspace-tools .bar-search>span[aria-hidden=true] { display:none }
 .workspace-tools .bar-search>span:last-child { justify-content:center }
 .workspace-tools .bar-search:hover,.workspace-tools .bar-tool:hover { color:var(--foreground); background:var(--muted) }
-.appearance-tools { padding:2px; border-radius:24px; background:var(--muted) }
+.appearance-tools { padding:2px; border-radius:var(--control-radius); background:var(--muted) }
 .appearance-tools .bar-tool { width:32px; height:32px; min-width:32px }
 .appearance-tools [aria-pressed=true] { color:var(--foreground); background:var(--card) }
-.workspace-tools .bar-primary { margin-left:4px; height:32px; min-width:32px; gap:6px; border-radius:99px; background:var(--primary); color:white; font-size:12px; font-weight:500; padding:0 13px }
+.workspace-tools .bar-primary { margin-left:4px; height:32px; min-width:32px; gap:6px; border-radius:var(--control-radius); background:var(--primary); color:white; font-size:12px; font-weight:500; padding:0 13px }
 .studio-columns { display:grid; grid-template-columns:230px minmax(0,1fr) 330px; flex:1; gap:12px; min-height:0 }
 .studio-columns>* { min-width:0; min-height:0 }
 .library-slot,.artboard-slot { display:flex; flex-direction:column }
@@ -45,13 +45,13 @@ main.artboard-slot { width:100%; padding:0; margin:0; max-width:none; position:r
 .studio-dialog .dialog-head { flex-shrink:0 }
 .studio-dialog .results-grid { overflow:auto; min-height:0; margin:0; padding:0 4px 12px; gap:2px }
 .studio-dialog .results-grid>.panel { border:none; box-shadow:none }
-.studio-dialog,.studio-dialog.wide,.panel { border-radius:20px!important }
+.studio-dialog,.studio-dialog.wide,.panel { border-radius:var(--panel-radius)!important }
 .option-preview { display:inline-flex; gap:4px; align-items:center; padding:4px 7px; border:1px solid var(--border); border-radius:8px; font-size:10px; white-space:nowrap }
 .option-preview:hover { background:var(--muted) }
 @media(max-width:1023px) {
   .studio-workspace { padding:8px; gap:8px }
   .workspace-bar { padding:0 12px }
-  .mobile-panes { align-self:center; display:flex; padding:3px; border:1px solid var(--border); border-radius:24px; gap:3px; background:var(--card) }
+  .mobile-panes { align-self:center; display:flex; padding:3px; border:1px solid var(--border); border-radius:var(--control-radius); gap:3px; background:var(--card) }
   .mobile-panes button { height:28px; font-size:11px; font-weight:500; gap:5px }
   .mobile-panes button[aria-pressed=true] { background:var(--muted) }
   .studio-columns { display:flex; flex-direction:column }

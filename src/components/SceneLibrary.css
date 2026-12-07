@@ -7,7 +7,7 @@
   color: var(--foreground);
   background: var(--card, var(--background));
   border: 1px solid var(--border);
-  border-radius: 1.4rem;
+  border-radius: var(--panel-radius);
 }
 .scene-library-header {
   flex: none;
@@ -31,7 +31,7 @@
   color: var(--muted-foreground);
   background: color-mix(in srgb, var(--muted) 40%, transparent);
   border: 1px solid var(--border);
-  border-radius: 9999px;
+  border-radius: var(--control-radius);
   font-family: inherit;
   font-size: 10px;
   line-height: 15px;
@@ -45,13 +45,13 @@
   margin: 12px;
   padding: 4px;
   background: var(--muted);
-  border-radius: 12px;
+  border-radius: var(--control-radius);
 }
 .scene-library .scene-library-filter {
   height: auto;
   min-height: 48px;
   padding: 0 3px;
-  border-radius: 10px;
+  border-radius: var(--control-radius);
   color: var(--muted-foreground);
   background: transparent;
   font-size: 11px;
@@ -74,7 +74,7 @@
   padding: 6px;
   gap: 12px;
   border: 1px solid var(--border);
-  border-radius: 16px;
+  border-radius: var(--item-radius);
   background: transparent;
   color: var(--foreground);
   text-align: left;
@@ -86,7 +86,7 @@
   border-color: color-mix(in srgb, var(--foreground) 20%, transparent);
 }
 .scene-library .scene-library-card:not([aria-pressed="true"]):hover { background: var(--muted); }
-.scene-library-hover { border-radius: 16px; background: var(--muted); }
+.scene-library-hover { border-radius: var(--item-radius); background: var(--muted); }
 .scene-library-thumbnail {
   display: block;
   width: 76px;
@@ -127,7 +127,7 @@
   .scene-library .scene-library-filter { min-height:32px; }
   .scene-library-scroll { padding:8px 10px; scrollbar-width:thin; }
   .scene-library-list { gap:6px; }
-  .scene-library .scene-library-card { grid-template-columns:52px minmax(0,1fr); min-height:58px; padding:5px 34px 5px 5px; gap:8px; border-radius:12px; }
+  .scene-library .scene-library-card { grid-template-columns:52px minmax(0,1fr); min-height:58px; padding:5px 34px 5px 5px; gap:8px; }
   .scene-library-thumbnail { width:52px; height:42px; border-radius:8px; }
   .scene-library-copy { padding:2px 0; }
   .scene-library-description { margin-top:2px; }
@@ -154,7 +154,7 @@
 .scene-reference-heading button span { margin-left:auto; padding:1px 5px; border-radius:5px; background:var(--muted); color:var(--muted-foreground); }
 .scenario-description-field { margin-top:14px; }
 .scenario-description-field>span { font-weight:400; font-size:11px; }
-.scenario-description-field textarea { resize:vertical; border:1px solid var(--border); border-radius:8px; padding:9px 10px; color:var(--foreground); background:var(--background); font:inherit; font-weight:400; }
+.scenario-description-field textarea { resize:vertical; border:1px solid var(--border); border-radius:var(--item-radius); padding:9px 10px; color:var(--foreground); background:var(--background); font:inherit; font-weight:400; }
 .scenario-switch-actions { flex-wrap:wrap; }
 @media(min-width:1024px) and (max-height:820px){
   .scene-working-copy { margin:6px 2px; gap:2px; }

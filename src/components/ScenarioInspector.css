@@ -13,7 +13,7 @@
   color: var(--foreground);
   background: var(--card);
   border: 1px solid var(--border);
-  border-radius: 22px;
+  border-radius: var(--panel-radius);
   font-family: var(--font-sans);
 }
 
@@ -111,7 +111,7 @@
   height: 27px;
   padding: 0 10px;
   border: 0;
-  border-radius: 100px;
+  border-radius: var(--control-radius);
   background: var(--muted);
   color: var(--muted-foreground);
   font-size: 10px;
@@ -152,7 +152,7 @@
 }
 .si-cards > span { min-width: 0; }
 .scenario-inspector .si-choice, .si-track-pair {
-  border-radius: 10px;
+  border-radius: var(--item-radius);
   border: 1px solid var(--border);
   background-color: var(--control-surface);
   box-shadow: none;
@@ -189,7 +189,7 @@
 .si-track-pair { display: flex; align-items: center; gap: 3px; padding: 2px 4px 2px 8px; }
 .si-station-code { margin-right: auto; font-size: 11px; font-weight: 640; }
 .scenario-inspector .si-track-key {
-  height: 27px; min-width: 30px; padding: 0 4px; border-radius: 6px; font-size: 11px;
+  height: 27px; min-width: 30px; padding: 0 4px; border-radius: var(--control-radius); font-size: 11px;
   font-variant-numeric: tabular-nums; color: var(--muted-foreground); background: var(--muted);
 }
 .scenario-inspector .si-track-key[aria-pressed=true] {
@@ -202,7 +202,7 @@
 }
 .scenario-inspector .si-pager button {
   width: 30px; height: 29px; padding: 0; border: 1px solid var(--border);
-  background: var(--control-surface); border-radius: 8px;
+  background: var(--control-surface); border-radius: var(--control-radius);
 }
 .scenario-inspector button:focus-visible { outline: 2px solid var(--ring); outline-offset: 1px; }
 .scenario-inspector :is(.si-tab,.si-choice):focus-visible .si-condition-icon {
@@ -267,7 +267,7 @@
   gap: 5px;
   padding-inline: 4px;
   font-size: 11px;
-  border-radius: 10px;
+  border-radius: var(--control-radius);
   border: 1px solid var(--border);
   background: var(--control-surface);
   box-shadow: none;
@@ -281,7 +281,7 @@
 .si-movement-form { display: grid; gap: 13px; }
 .si-movement-form .form-field { min-width: 0; }
 .si-movement-form .form-field :is(select, input) {
-  min-width: 0; width: 100%; min-height: 38px; border-radius: 8px;
+  min-width: 0; width: 100%; min-height: 38px; border-radius: var(--control-radius);
   padding: 6px 8px; background: var(--card); color: var(--foreground); border: 1px solid var(--border);
   font: inherit;
 }
@@ -289,7 +289,7 @@
 .si-movement-form .form-actions { margin-top: 2px; }
 .si-mission-count, .si-mission-source small { color: var(--muted-foreground); font-size: 11px; }
 .si-mission-source, .si-movement-list li {
-  padding: 10px; border-radius: 10px; background: var(--card); border: 1px solid var(--border);
+  padding: 10px; border-radius: var(--item-radius); background: var(--card); border: 1px solid var(--border);
 }
 .si-mission-source strong, .si-movement-list strong { font-size: 13px; }
 .si-mission-source p, .si-movement-list li p { font-size: 12px; line-height: 1.4; margin: 3px 0; }
@@ -324,18 +324,18 @@
 .si-mission-head>button { flex:none; width:28px; height:28px; }
 .si-mission-head p { margin:3px 0 0; color:var(--muted-foreground); font-size:11px; }
 .si-mission-search { display:grid; gap:8px; padding:12px; }
-.si-mission-search :is(input,select) { width:100%; min-width:0; padding:8px; border:1px solid var(--border); border-radius:8px; background:var(--control-surface); color:var(--foreground); font:inherit; }
+.si-mission-search :is(input,select) { width:100%; min-width:0; padding:8px; border:1px solid var(--border); border-radius:var(--control-radius); background:var(--control-surface); color:var(--foreground); font:inherit; }
 .si-mission-search :is(input,select):focus-visible { outline:2px solid var(--ring); outline-offset:1px; }
 .si-mission-scope { display:flex; gap:4px; }
 .si-mission-scope button { flex:1; min-width:0; height:27px; padding:4px 7px; font-size:11px; }
 .si-mission-scope button[aria-pressed=true] { background:var(--primary); color:var(--primary-foreground); }
-.si-mission-availability { display:flex; align-self:flex-start; flex-wrap:wrap; max-width:100%; gap:2px; padding:2px; border-radius:9px; background:var(--control-surface); }
-.si-mission-availability button { min-height:24px; height:auto; padding:3px 7px; border-radius:7px; font-size:11px; line-height:1.35; white-space:normal; }
+.si-mission-availability { display:flex; align-self:flex-start; flex-wrap:wrap; max-width:100%; gap:2px; padding:2px; border-radius:var(--control-radius); background:var(--control-surface); }
+.si-mission-availability button { min-height:24px; height:auto; padding:3px 7px; border-radius:var(--control-radius); font-size:11px; line-height:1.35; white-space:normal; }
 .si-mission-availability button[aria-pressed=true] { background:var(--accent-soft); color:var(--primary); }
 .si-mission-picks { list-style:none; display:flex; flex-wrap:wrap; gap:4px; padding:0; margin:0; max-height:72px; overflow:auto; }
 .si-mission-picks button { height:25px; padding:3px 7px; gap:4px; font-size:10px; }
 .si-mission-results { flex:1; min-height:100px; overflow:auto; overflow-anchor:none; padding:0 10px 10px; scrollbar-width:thin; }
-.si-mission-option { border:1px solid var(--border); background:var(--control-surface); border-radius:10px; padding:10px; margin-bottom:6px; }
+.si-mission-option { border:1px solid var(--border); background:var(--control-surface); border-radius:var(--item-radius); padding:10px; margin-bottom:6px; }
 .si-mission-option[data-preview] { border-color:var(--primary); background:var(--accent-soft); }
 .si-mission-choice { width:100%; gap:8px; }
 .si-mission-choice>span { overflow-wrap:anywhere; }

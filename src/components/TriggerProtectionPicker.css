@@ -4,7 +4,7 @@
   min-height: 28px;
   padding-inline: 6px;
   border: 1px solid var(--map-border);
-  border-radius: 7px;
+  border-radius: var(--control-radius);
   background-color: var(--map-paper);
   color: var(--map-ink);
   font-size: 12px;

@@ -1,7 +1,7 @@
 .alternative-trigger-menu {
   z-index:126; width:max-content; max-width:min(28rem,calc(100vw - 16px));
   max-height:min(21rem,var(--trigger-menu-space,70dvh)); overflow:auto; overscroll-behavior:contain;
-  padding:8px; border:1px solid var(--border); border-radius:10px; background:var(--card); color:var(--foreground);
+  padding:8px; border:1px solid var(--border); border-radius:var(--panel-radius); background:var(--card); color:var(--foreground);
   box-shadow:0 5px 20px rgb(0 0 0 / .18);
 }
 .alternative-trigger-menu h3 { margin:1px 5px 5px; color:var(--muted-foreground); font-size:11px; font-weight:550; }
@@ -9,6 +9,6 @@
 .alternative-trigger-menu li { display:grid; grid-template-columns:minmax(0,1fr) auto auto; align-items:center; gap:4px; padding:4px 0 4px 5px; }
 .alternative-trigger-menu li + li { border-top:1px solid var(--border); }
 .alternative-trigger-menu li > span { min-width:0; padding-inline-end:8px; overflow-wrap:anywhere; font-size:12px; line-height:1.4; }
-.alternative-trigger-menu li > button { height:30px; gap:4px; padding-inline:6px; border-radius:6px; font-size:11px; }
+.alternative-trigger-menu li > button { height:30px; gap:4px; padding-inline:6px; border-radius:var(--control-radius); font-size:11px; }
 .alternative-trigger-menu .trigger-remove:is(:hover,:focus-visible) { color:var(--control-danger); }
 .alternative-trigger-menu button:focus-visible { outline:2px solid var(--primary); outline-offset:0; }
