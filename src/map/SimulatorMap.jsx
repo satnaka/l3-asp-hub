@@ -2,6 +2,7 @@ import React, { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, u
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { Popover, PopoverButton, PopoverPanel } from '@headlessui/react';
 import { BorderBeam } from 'border-beam';
+import LiquidGlass from 'liquid-glass-react';
 import { EASE_OUT } from '../components/beui/lib/ease';
 import { Check, ChevronDown, Download, Expand, Focus, LoaderCircle, LockKeyhole, Minimize2, Minus, Pause, Pencil, Play, Plus, Redo2, RotateCcw, Save, Tags, Trash2, Undo2, X } from 'lucide-react';
 import { ActionButton, Tip } from '../components/ProUI';
@@ -26,6 +27,14 @@ import { exportGif } from './exportGif.jsx';
 import './map.css';
 
 const Base = memo(TrackDrawing);
+const fixedGlassPosition={x:0,y:0};
+const toolbarGlass=<div className="l3-toolbar-glass" aria-hidden="true">
+  <LiquidGlass children={null} padding="0" cornerRadius={12} elasticity={0} displacementScale={10}
+    saturation={100} aberrationIntensity={0} blurAmount={0.08}
+    globalMousePos={fixedGlassPosition} mouseOffset={fixedGlassPosition}
+    style={{position:'absolute',top:'50%',left:'50%',display:'grid',width:'100%',height:'100%'}}/>
+</div>;
+
 function IconButton({label,children,...props}) {
   return <Tip label={label}><ActionButton variant="ghost" size="icon" aria-label={label} title={label} {...props}>{children}</ActionButton></Tip>;
 }
@@ -493,6 +502,7 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
           {['compact','full'].map(v=><ActionButton variant="plain" type="button" key={v} onClick={()=>download(v)}><Download size={15}/><span>{v==='full'?'Full-Line GIF':'Compact GIF'}<em>{v==='full'?'Entire mainline':'Selected stations and turnbacks'}</em></span></ActionButton>)}
         </motion.div>}</AnimatePresence>
       </div>
+            {!capturing&&theme==='light'&&!reduceMotion&&toolbarGlass}
             {!capturing&&<BorderBeam className="l3-toolbar-beam" aria-hidden="true"
               size="md" colorVariant={theme==='light'?'mono':'colorful'} staticColors={theme==='light'} theme={theme} borderRadius={12}
               duration={3.8} saturation={1} strength={theme==='light'?0.25:0.68} active={!reduceMotion}/>}
