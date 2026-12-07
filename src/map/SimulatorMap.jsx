@@ -502,7 +502,7 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
                 style={{position:'absolute',top:'50%',left:'50%',display:'grid',width:'100%',height:'100%'}}/>
             </div>}
             {!capturing&&theme==='dark'&&<BorderBeam className="l3-toolbar-beam" aria-hidden="true"
-              size="md" colorVariant="colorful" theme={theme} borderRadius={12}
+              size="md" colorVariant="colorful" theme={theme} borderRadius={100}
               duration={3.8} saturation={1} strength={0.68} active={!reduceMotion}/>}
           </div>
           <p className="l3-dashboard-title">RIYADH METRO LINE 3 ALTERNATIVE SERVICE PLAN</p>
