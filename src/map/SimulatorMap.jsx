@@ -1,5 +1,6 @@
 import React, { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { BorderBeam } from 'border-beam';
 import { EASE_OUT } from '../components/beui/lib/ease';
 import { Check, ChevronDown, Download, Expand, Focus, LoaderCircle, LockKeyhole, Minimize2, Minus, Pause, Pencil, Play, Plus, Redo2, RotateCcw, Save, Tags, Trash2, Undo2, X } from 'lucide-react';
 import { ActionButton, Tip } from '../components/ProUI';
@@ -478,6 +479,9 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
           {['compact','full'].map(v=><ActionButton variant="plain" type="button" key={v} onClick={()=>download(v)}><Download size={15}/><span>{v==='full'?'Full-Line GIF':'Compact GIF'}<em>{v==='full'?'Entire mainline':'Selected stations and turnbacks'}</em></span></ActionButton>)}
         </motion.div>}</AnimatePresence>
       </div>
+            {!capturing&&<BorderBeam className="l3-toolbar-beam" aria-hidden="true"
+              size="md" colorVariant="colorful" theme={theme} borderRadius={12}
+              duration={3.8} saturation={1} strength={0.68} active={!reduceMotion}/>}
           </div>
           <p className="l3-dashboard-title">RIYADH METRO LINE 3 ALTERNATIVE SERVICE PLAN</p>
         </div>
