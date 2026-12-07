@@ -163,8 +163,7 @@ export function TrackDrawing({scene,colors:c,onPointClick,onStationClick,onInter
             <rect x={bx-stationWidth/2} y={by-badgeHeight/2} width={stationWidth} height={badgeHeight} rx="6" fill={block?c.failBg:c.badge} stroke={block?'none':c.edge}/>
             {block&&<rect className={studio?'l3-alert-pulse l3-platform-pulse':undefined} x={bx-stationWidth/2} y={by-badgeHeight/2} width={stationWidth} height={badgeHeight} rx="6" fill="none" stroke={c.fail} strokeWidth="1" opacity={.32+.68*pulseStrength}/>}
             {onStationClick&&<rect className="l3-station-hover" x={bx-stationWidth/2} y={by-badgeHeight/2} width={stationWidth} height={badgeHeight} rx="6" fill={c.failBg} stroke={c.fail} strokeWidth="1" opacity="0"/>}
-            <text {...label} x={bx} y={by+(central?-1.5:4.5)} fontSize={central?11:compactLabel?11.5:12.5} fontWeight="700">{s}</text>
-            {central&&<text {...label} x={bx} y={by+9} fontSize="8.5" fontWeight="600" fill={c.subtle}>{'PF'+t}</text>}
+            <text {...label} x={bx} y={by+4.5} fontSize={compactLabel?11.5:12.5} fontWeight="700">{s}</text>
             {block&&<title>{s+' · Out of Service: '+affected.map(track=>'Track '+track).join(' and ')}</title>}
           </g>;
         })}
