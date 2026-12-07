@@ -4,7 +4,7 @@ import { evaluate, PLANS, POINTS } from '../../tests/fixtures/published-engine.j
 import { AREAS, STATIONS, stationX, pointById } from './network.js';
 import { loops } from './routes.js';
 import { Gif } from '../map/gif.js';
-import { buildScene, displayStationX, stationBadges, railY, trainPose } from '../map/geometry.js';
+import { STATION_BADGE_HEIGHT, buildScene, displayStationX, stationBadges, railY, trainPose } from '../map/geometry.js';
 
 function assertMovement(route,scene){
   const service=route.service;
@@ -114,12 +114,12 @@ test('central stations show two platform badges with independent dashboard and G
       assert.deepEqual(badges.map(b=>b.tracks),[[2],[1]]);
       assert.ok(badges[0].y<badges[1].y);
       for(const badge of badges){
-        assert.ok(badge.y-13>railY(2)&&badge.y+13<railY(1));
+        assert.ok(badge.y-STATION_BADGE_HEIGHT/2>railY(2)&&badge.y+STATION_BADGE_HEIGHT/2<railY(1));
         assert.ok(badge.central);
       }
       if(station==='3D1'){
         const badge=badges[0],halfWidth=scene.condensed?16:21;
-        const pocketArmAtBadgeTop=scene.x(pointById.P08.x)+(scene.x(pointById.P09.x)-scene.x(pointById.P08.x))*(badge.y-13-railY(2))/(railY(0)-railY(2));
+        const pocketArmAtBadgeTop=scene.x(pointById.P08.x)+(scene.x(pointById.P09.x)-scene.x(pointById.P08.x))*(badge.y-STATION_BADGE_HEIGHT/2-railY(2))/(railY(0)-railY(2));
         assert.ok(scene.x(badge.x)-halfWidth>pocketArmAtBadgeTop+1.4,'D1 badge clears the pocket arm');
       }
       assert.deepEqual([1,2].filter(track=>scene.outages.has(station+'-'+track)),tracks);

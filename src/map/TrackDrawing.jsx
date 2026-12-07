@@ -4,7 +4,7 @@ import {StrandedTrainLabel} from './StrandedTrainLabel.jsx';
 import { D1_POCKET_END_X } from '../domain/routes.js';
 import { pointById, stationX } from '../domain/network.js';
 import { getEditableTrackBlocks } from '../domain/simulatorEngine.js';
-import { HEIGHT, displayStationX, stationBadges, lines, railY, svgPath, trainColor, routePose } from './geometry.js';
+import { HEIGHT, STATION_BADGE_HEIGHT, displayStationX, stationBadges, lines, railY, svgPath, trainColor, routePose } from './geometry.js';
 import { MARKER_CENTER_Y, MARKER_HEIGHT, markerWidth } from './trainMarkers.js';
 import { protectionAreaBounds } from './protectionAreas.js';
 
@@ -81,7 +81,7 @@ export function TrackDrawing({scene,colors:c,onPointClick,onStationClick,onInter
       {scene.stations.map(s=><g key={s} {...layers} data-station-guides={s}>
         {stationBadges(s).flatMap(b=>b.tracks.map(t=>{
           const above=b.y<railY(t);
-          return <line key={t} x1={x(b.x)+(b.offsetX||0)} y1={b.y+(above?1:-1)*(b.central?15:13)} x2={platformX(s,t)} y2={railY(t)+(above?-5:5)} stroke={c.edge} strokeDasharray="2 4"/>;
+          return <line key={t} x1={x(b.x)+(b.offsetX||0)} y1={b.y+(above?1:-1)*(STATION_BADGE_HEIGHT/2+2)} x2={platformX(s,t)} y2={railY(t)+(above?-5:5)} stroke={c.edge} strokeDasharray="2 4"/>;
         }))}
       </g>)}
       {[2,1].map(t=><g key={t} {...layers}>
@@ -143,7 +143,7 @@ export function TrackDrawing({scene,colors:c,onPointClick,onStationClick,onInter
       {scene.stations.map(s=><g key={s} {...layers}>
         {stationBadges(s).map(b=>{
           const central=!!b.central,bx=x(b.x)+(b.offsetX||0),by=b.y,t=b.tracks[0];
-          const badgeHeight=central?26:22;
+          const bounds={x:bx-stationWidth/2,y:by-STATION_BADGE_HEIGHT/2,width:stationWidth,height:STATION_BADGE_HEIGHT,rx:6};
           const affected=b.tracks.filter(track=>scene.outages.has(s+'-'+track)),block=affected.length>0;
           const selected=selectedPlatforms.has(s+'-'+t);
           const handler=onStationClick;
@@ -160,9 +160,9 @@ export function TrackDrawing({scene,colors:c,onPointClick,onStationClick,onInter
                 event.preventDefault();if(!event.repeat)activate();
               }
             }:undefined}>
-            <rect x={bx-stationWidth/2} y={by-badgeHeight/2} width={stationWidth} height={badgeHeight} rx="6" fill={block?c.failBg:c.badge} stroke={block?'none':c.edge}/>
-            {block&&<rect className={studio?'l3-alert-pulse l3-platform-pulse':undefined} x={bx-stationWidth/2} y={by-badgeHeight/2} width={stationWidth} height={badgeHeight} rx="6" fill="none" stroke={c.fail} strokeWidth="1" opacity={.32+.68*pulseStrength}/>}
-            {onStationClick&&<rect className="l3-station-hover" x={bx-stationWidth/2} y={by-badgeHeight/2} width={stationWidth} height={badgeHeight} rx="6" fill={c.failBg} stroke={c.fail} strokeWidth="1" opacity="0"/>}
+            <rect {...bounds} fill={block?c.failBg:c.badge} stroke={block?'none':c.edge}/>
+            {block&&<rect {...bounds} className={studio?'l3-alert-pulse l3-platform-pulse':undefined} fill="none" stroke={c.fail} strokeWidth="1" opacity={.32+.68*pulseStrength}/>}
+            {onStationClick&&<rect {...bounds} className="l3-station-hover" fill={c.failBg} stroke={c.fail} strokeWidth="1" opacity="0"/>}
             <text {...label} x={bx} y={by+4.5} fontSize={compactLabel?11.5:12.5} fontWeight="700">{s}</text>
             {block&&<title>{s+' · Out of Service: '+affected.map(track=>'Track '+track).join(' and ')}</title>}
           </g>;
@@ -188,7 +188,7 @@ export function TrackDrawing({scene,colors:c,onPointClick,onStationClick,onInter
           const overlap=scene.stations.some(station=>stationBadges(station).some(b=>{
             if(!b.central)return false;
             const bx=x(b.x)+(b.offsetX||0);
-            return labelX<bx+stationWidth/2+3&&labelX+labelWidth>bx-stationWidth/2-3&&labelY<b.y+16&&labelY+labelHeight>b.y-16;
+            return labelX<bx+stationWidth/2+3&&labelX+labelWidth>bx-stationWidth/2-3&&labelY<b.y+STATION_BADGE_HEIGHT/2+3&&labelY+labelHeight>b.y-STATION_BADGE_HEIGHT/2-3;
           }));
           if(!overlap)break;
           labelY-=24;

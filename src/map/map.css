@@ -136,7 +136,10 @@
 .l3-map :is(.l3-play,.l3-download):not(:disabled):hover,.l3-map .l3-download[aria-expanded=true] {background-color:rgb(255 255 255 / 9%)}
 .l3-map .l3-speed {height:28px;min-height:28px;padding:0 3px;min-width:28px;border:0;border-radius:7px;background:transparent;color:#fff;font-size:10px;font-weight:600}
 .l3-zoom {gap:0;padding:2px}
-.l3-zoom > span {min-width:27px;text-align:center;color:#fff;font-family:ui-monospace,monospace;font-size:9px;font-variant-numeric:tabular-nums}
+:is(.l3-zoom,.l3-zoom-panel) > span {min-width:27px;text-align:center;color:#fff;font-family:ui-monospace,monospace;font-size:9px;font-variant-numeric:tabular-nums}
+.l3-zoom-picker {position:relative}
+.l3-map .l3-toolbar .l3-zoom .l3-zoom-toggle {display:flex;align-items:center;justify-content:center;gap:2px;width:auto;padding-inline:3px;font-size:10px;font-variant-numeric:tabular-nums}
+.l3-zoom-panel {position:absolute;z-index:3;bottom:calc(100% + 8px);left:50%;transform:translateX(-50%);display:flex;align-items:center;padding:4px;border:1px solid #ffffff40;border-radius:10px;background:#20212a}
 .l3-scrub {width:51px;max-width:8cqw;height:3px;accent-color:#fff;color-scheme:dark;margin:0 4px;cursor:pointer}
 .l3-export-wrap {position:relative;flex-shrink:0;display:flex;align-items:center;gap:4px}
 .l3-map .l3-copy-view {width:28px;height:28px;min-height:28px;padding:0;color:#fff;border-radius:7px}
@@ -156,12 +159,28 @@
   .l3-stage-surround {--canvas-inset:12px}
   .l3-stage {border-radius:21px}
 }
+@container (max-width:680px) {
+  .l3-stage-controls {min-width:0;padding-inline:2px}
+  .l3-stage:not([data-capturing]) .l3-toolbar {--button-width:clamp(24px,7cqw,28px);flex-wrap:nowrap;padding:3px}
+  .l3-toolbar > :is(.l3-playback,.l3-zoom,.l3-history,.l3-scenario-actions,.l3-export-wrap) {gap:0;padding-inline:2px}
+  .l3-toolbar > :first-child {padding-left:0}
+  .l3-toolbar > .l3-export-wrap {padding-right:0}
+  .l3-map .l3-toolbar :is(.l3-play,.l3-speed,.l3-zoom button,.l3-history button,.l3-copy-view,.l3-download,.l3-scenario-actions button) {
+    width:var(--button-width,28px);min-width:0;height:32px;min-height:32px;padding:0;
+  }
+  .l3-toolbar .l3-scrub {width:clamp(24px,8cqw,42px);margin-inline:2px}
+  .l3-toolbar .l3-scenario-mode {position:absolute;width:1px;height:1px;min-width:0;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+  .l3-map .l3-toolbar .l3-scenario-actions .l3-trigger-start {width:var(--button-width);padding:0}
+  .l3-toolbar .l3-trigger-start span {display:none}
+}
 @container (max-width:380px) {
   .l3-map-header {padding-inline:9px}
   .l3-stage-surround {--canvas-inset:8px}
   .l3-stage {border-radius:18px}
   .l3-map .l3-tab {padding-inline:7px}
-  .l3-toolbar {row-gap:4px}
+}
+@container (max-width:330px) {
+  .l3-toolbar > :is(.l3-playback,.l3-zoom,.l3-history,.l3-scenario-actions,.l3-export-wrap) {padding-inline:0}
 }
 @media(max-width:730px) {
   .l3-map {height:auto;min-height:480px}

@@ -1,8 +1,9 @@
 import React, { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
+import { Popover, PopoverButton, PopoverPanel } from '@headlessui/react';
 import { BorderBeam } from 'border-beam';
 import { EASE_OUT } from '../components/beui/lib/ease';
-import { Check, Download, Expand, Focus, LoaderCircle, LockKeyhole, Minimize2, Minus, Pause, Pencil, Play, Plus, Redo2, RotateCcw, Save, Tags, Trash2, Undo2, X } from 'lucide-react';
+import { Check, ChevronDown, Download, Expand, Focus, LoaderCircle, LockKeyhole, Minimize2, Minus, Pause, Pencil, Play, Plus, Redo2, RotateCcw, Save, Tags, Trash2, Undo2, X } from 'lucide-react';
 import { ActionButton, Tip } from '../components/ProUI';
 import { useNotifications } from '../components/NotificationIsland';
 import TriggerProtectionPicker from '../components/TriggerProtectionPicker.jsx';
@@ -27,6 +28,23 @@ import './map.css';
 const Base = memo(TrackDrawing);
 function IconButton({label,children,...props}) {
   return <Tip label={label}><ActionButton variant="ghost" size="icon" aria-label={label} title={label} {...props}>{children}</ActionButton></Tip>;
+}
+
+function DiagramZoom({compact,zoom,onChange,onFit}) {
+  const percent=Math.round(zoom*100)+'%';
+  const controls=<>
+    <IconButton label="Zoom Out" onClick={()=>onChange(zoom-.25)}><Minus size={13}/></IconButton>
+    <span>{percent}</span>
+    <IconButton label="Zoom In" disabled={zoom>=2.5} onClick={()=>onChange(zoom+.25)}><Plus size={13}/></IconButton>
+    <IconButton label="Fit Diagram" onClick={onFit}><Focus size={14}/></IconButton>
+  </>;
+  if(!compact)return <div className="l3-zoom" role="group" aria-label="Diagram Zoom">{controls}</div>;
+  return <Popover className="l3-zoom l3-zoom-picker">
+    <PopoverButton as={ActionButton} variant="plain" className="l3-zoom-toggle" aria-label={'Diagram Zoom, '+percent}>
+      {percent}<ChevronDown size={10} aria-hidden/>
+    </PopoverButton>
+    <PopoverPanel className="l3-zoom-panel" role="group" aria-label="Diagram Zoom">{controls}</PopoverPanel>
+  </Popover>;
 }
 
 function SavedTriggerStrip({scenario,authoring,busy,headingRef}) {
@@ -436,11 +454,7 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
             <ActionButton variant="plain" type="button" className="l3-speed" disabled={!moving} title="Change Playback Speed" aria-label={'Playback speed '+speed+' times. Change speed'} onClick={()=>setSpeed(speed===1?2:speed===2?.5:1)}>{speed}×</ActionButton>
             <input className="l3-scrub" aria-label="Animation Position" disabled={!moving} type="range" min="0" max="1000" defaultValue="0" ref={slider} onInput={e=>{clock.current=Number(e.currentTarget.value)/1000;e.currentTarget.dispatchEvent(new Event('l3-scrub'));}}/>
           </div>
-          <div className="l3-zoom" role="group" aria-label="Diagram Zoom">
-            <IconButton label="Zoom Out" onClick={()=>clampZoom(zoom-.25)}><Minus size={13}/></IconButton><span>{Math.round(zoom*100)}%</span>
-            <IconButton label="Zoom In" disabled={zoom>=2.5} onClick={()=>clampZoom(zoom+.25)}><Plus size={13}/></IconButton>
-            <IconButton label="Fit Diagram" onClick={fitDiagram}><Focus size={14}/></IconButton>
-          </div>
+          <DiagramZoom compact={!capturing&&viewport<(showEditAction||exploring?470:300)} zoom={zoom} onChange={clampZoom} onFit={fitDiagram}/>
           {!capturing&&(onUndo||onRedo)&&<div className="l3-history" role="group" aria-label="Scenario History">
             <IconButton label="Undo" disabled={!canUndo} onClick={onUndo}><Undo2 size={14}/></IconButton>
             <IconButton label="Redo" disabled={!canRedo} onClick={onRedo}><Redo2 size={14}/></IconButton>
@@ -464,7 +478,7 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
             {showEditAction&&viewMode&&<IconButton label="Edit Scenario" onClick={()=>{setExpanded(false);onEditScenario?.();}}><Pencil size={15} aria-hidden/></IconButton>}
             {showEditAction&&!viewMode&&triggerAuthoring?.canStart&&triggerAuthoring.canStartDraft&&!directTargetName&&<ActionButton size="sm" variant="ghost" ref={addTriggerButton} className="l3-trigger-start"
               aria-label="Add Alternative Trigger" onClick={()=>startTrigger(triggerAuthoring.onStart)}>
-              <Plus size={13} aria-hidden/>Trigger
+              <Plus size={13} aria-hidden/><span>Trigger</span>
             </ActionButton>}
             {showEditAction&&!viewMode&&<ScenarioActionButton action="save-scenario" variant="ghost" size="icon" aria-label="Save Scenario" disabled={readOnly||scenarioSaved} onClick={()=>{setExpanded(false);onSaveScenario?.();}}><Save size={15} aria-hidden/></ScenarioActionButton>}
           </div>}

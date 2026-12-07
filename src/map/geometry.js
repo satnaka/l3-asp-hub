@@ -8,6 +8,7 @@ import { scheduleTrains } from './trafficAnimation.js';
 export { trainPose, routePose } from './trafficAnimation.js';
 
 export const HEIGHT = 294;
+export const STATION_BADGE_HEIGHT = 22;
 export const railY = track => track === 2 ? 104 : track === 1 ? 192 : 148;
 const START = 8, END = 1886, LEFT = 86, RIGHT = 26;
 const compactStations = ['3A1','3A2','3B1','3B2','3J1','3J2','3K1'];
