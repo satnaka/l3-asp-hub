@@ -2,7 +2,7 @@ import React, { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, u
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
 import { BorderBeam } from 'border-beam';
 import { EASE_OUT } from '../components/beui/lib/ease';
-import { Check, ChevronDown, Download, Expand, Focus, LoaderCircle, LockKeyhole, Minimize2, Minus, Pause, Pencil, Play, Plus, Redo2, RotateCcw, Save, Tags, Trash2, Undo2, X } from 'lucide-react';
+import { Check, Download, Expand, Focus, LoaderCircle, LockKeyhole, Minimize2, Minus, Pause, Pencil, Play, Plus, Redo2, RotateCcw, Save, Tags, Trash2, Undo2, X } from 'lucide-react';
 import { ActionButton, Tip } from '../components/ProUI';
 import { useNotifications } from '../components/NotificationIsland';
 import TriggerProtectionPicker from '../components/TriggerProtectionPicker.jsx';
@@ -470,8 +470,8 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
           </div>}
       <div className="l3-export-wrap" ref={dropdown}>
         {onCreateViewLink&&!capturing&&<CopyViewLink getLink={createViewLink} notify={notify}/>}
-        <ActionButton ref={trigger} size="sm" variant="outline" className="l3-download" aria-expanded={menu} aria-controls={id+'-export'} aria-label="Download GIF" title={hasAnimation?'Download the complete animation':'This scenario has no train movement or animated alerts'} disabled={exporting||!hasAnimation} onClick={()=>setMenu(!menu)}>
-          {exporting?<LoaderCircle size={14} className="l3-spin"/>:<Download size={14}/>}<span>{exporting?'Exporting…':'Download GIF'}</span><ChevronDown size={12}/>
+        <ActionButton ref={trigger} size="icon" variant="outline" className="l3-download" aria-expanded={menu} aria-controls={id+'-export'} aria-label={exporting?'Exporting GIF':'Download GIF'} aria-busy={exporting} title={hasAnimation?'Download GIF':'This scenario has no train movement or animated alerts'} disabled={exporting||!hasAnimation} onClick={()=>setMenu(!menu)}>
+          {exporting?<LoaderCircle size={14} className="l3-spin" aria-hidden/>:<Download size={15} aria-hidden/>}
         </ActionButton>
         <AnimatePresence>{menu&&<motion.div className="l3-export-menu" id={id+'-export'} aria-label="Download Diagram"
           initial={reduceMotion?false:{opacity:0,y:4}} animate={{opacity:1,y:0}}
