@@ -33,7 +33,10 @@
 .sm-spin { animation:sm-rotate 1.1s linear infinite; }
 @keyframes sm-rotate { to { transform:rotate(360deg); } }
 
-.sm-table { width:100%; table-layout:fixed; border-collapse:separate; border-spacing:0; text-align:left; }
+.sm-table { --sm-active-fill:color-mix(in srgb,var(--accent-soft) 50%,var(--card)); --sm-active-marker:inset 2px 0 var(--primary); width:100%; table-layout:fixed; border-collapse:separate; border-spacing:0; text-align:left; }
+.sm-table[data-published] { --sm-active-fill:var(--control-surface); --sm-active-marker:none; }
+.sm-table[data-published] .sm-state { color:var(--muted-foreground); }
+.sm-table[data-published] button:focus-visible { outline:2px solid var(--muted-foreground); outline-offset:2px; box-shadow:none; }
 .sm-table thead th { height:33px; padding:5px 14px; text-align:left; border-block:1px solid var(--border); background:var(--control-surface); color:var(--muted-foreground); font-size:11px; font-weight:550; }
 .sm-table thead th:first-child { width:31%; padding-left:48px; }
 .sm-table thead th:nth-child(2) { width:25%; }
@@ -45,8 +48,8 @@
 .sm-row:last-child > :first-child { border-bottom-left-radius:12px; }
 .sm-row:last-child > :last-child { border-bottom-right-radius:12px; }
 .sm-row[data-expanded] { background:var(--control-surface); }
-.sm-row[data-active] > * { background:color-mix(in srgb,var(--accent-soft) 50%,var(--card)); }
-.sm-row[data-active] > :first-child { box-shadow:inset 2px 0 var(--primary); }
+.sm-row[data-active] > * { background:var(--sm-active-fill); }
+.sm-row[data-active] > :first-child { box-shadow:var(--sm-active-marker); }
 .sm-row .sm-name { padding-inline:8px; }
 .sm-identity { display:flex; align-items:center; min-width:0; gap:2px; }
 .sm-expand, .sm-more { flex:none; width:32px; height:32px; color:var(--muted-foreground); }
@@ -106,7 +109,7 @@
   .sm-movement-hint { min-height:0; padding:0; }
   .sm-row .sm-edited { grid-area:edited; text-align:right; font-size:11px; }
   .sm-row .sm-actions { grid-area:actions; padding:0; }
-  .sm-row[data-active] { background:color-mix(in srgb,var(--accent-soft) 50%,var(--card)); box-shadow:inset 2px 0 var(--primary); }
+  .sm-row[data-active] { background:var(--sm-active-fill); box-shadow:var(--sm-active-marker); }
   .sm-row[data-active] > * { background:none; }
   .sm-row[data-active] > :first-child { box-shadow:none; }
   .sm-details, .sm-details > td { display:block; }
@@ -135,13 +138,16 @@
 @media (prefers-reduced-motion:reduce) { .sm-spin { animation:none; } .sm-expand svg { transition:none; } }
 
 .sm-header-actions { display:flex; align-items:center; gap:6px; }
-.tan-layer .studio-dialog { width:min(360px,calc(100vw - 32px)); }
-.tan-form { display:grid; gap:12px; }
-.tan-name { overflow-wrap:anywhere; }
-.tan-status, .tan-status > span { display:flex; align-items:center; gap:6px; }
-.tan-status { justify-content:space-between; color:var(--muted-foreground); font-size:12px; font-variant-numeric:tabular-nums; }
-.tan-code { display:block; text-align:center; font:600 26px/1.5 ui-monospace,monospace; letter-spacing:.2em; background:var(--muted); border-radius:var(--control-radius); }
-.tan-form p { font-size:13px; color:var(--muted-foreground); }
+.tan-layer .studio-dialog { width:min(340px,calc(100vw - 32px)); }
+.tan-layer .dialog-head { padding:14px 14px 0 20px; border:0; }
+.tan-layer .dialog-head h2 { margin:0; font-size:19px; letter-spacing:-.035em; }
+.tan-layer .tan-form { display:grid; gap:12px; padding:0 20px 16px; }
+.tan-form p { margin:0; font-size:13px; color:var(--muted-foreground); }
+.tan-form .tan-name { overflow-wrap:anywhere; }
+.tan-challenge, .tan-review { display:flex; align-items:center; justify-content:space-between; gap:12px; padding-top:4px; }
+.tan-code { color:var(--foreground); font:600 26px/1.3 ui-monospace,monospace; letter-spacing:.15em; }
+.tan-countdown, .tan-verified { display:inline-flex; align-items:center; gap:6px; font-size:12px; }
+.tan-countdown { color:var(--muted-foreground); font-variant-numeric:tabular-nums; }
+.tan-orbit > svg { width:18px; height:18px; color:var(--primary); }
+.tan-form .form-actions { margin:0; gap:6px; }
 .tan-form .tan-error { color:var(--control-danger); }
-
-.tan-help { display:inline-flex; align-items:center; gap:6px; cursor:help; }

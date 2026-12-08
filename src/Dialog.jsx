@@ -13,7 +13,7 @@ export function Dialog({ title, eyebrow, close, children, wide = false, drawer =
       panelClassName={panel}>
       <header className="dialog-head">
         <div>
-          <small className="eyebrow">{titleCase(eyebrow || 'Line 3 Studio')}</small>
+          {eyebrow !== null && <small className="eyebrow">{titleCase(eyebrow || 'Line 3 Studio')}</small>}
           <PanelDialogTitle as="h2">{titleCase(title)}</PanelDialogTitle>
         </div>
         <ActionButton variant="ghost" size="icon" className="icon-btn" aria-label="Close dialog" disabled={busy} onClick={()=>setOpen(false)}>

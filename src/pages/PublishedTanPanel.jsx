@@ -1,11 +1,13 @@
-import {useEffect, useRef, useState} from 'react';
-import {Check, ShieldCheck} from 'lucide-react';
+import {useEffect, useId, useRef, useState} from 'react';
+import {Check} from 'lucide-react';
 import {Dialog} from '../Dialog';
-import {ActionButton, SearchInput, Tip} from '../components/ProUI';
+import {ActionButton, SearchInput} from '../components/ProUI';
+import {AIThinkingLoader} from '../components/beui/premium/ai-thinking-loader';
 import {scenarioTan} from '../domain/sharedScenarios';
 
 export function PublishedTanPanel({request, onCancel, onFinish}) {
   const {entry, action, challenge, receivedAt} = request;
+  const codeId=useId();
   const [now,setNow] = useState(()=>performance.now());
   const [input,setInput] = useState('');
   const [verified,setVerified] = useState(false);
@@ -40,23 +42,29 @@ export function PublishedTanPanel({request, onCancel, onFinish}) {
     } catch (failure) { completed.current=false;setError(failure.message); }
     finally {inFlight.current=false;setBusy(false);}
   }
-  return <Dialog layerClassName="tan-layer" eyebrow="ASP Library" title={deleting?'Delete published ASP?':'Edit published ASP?'} close={onCancel} busy={busy}>
+  return <Dialog layerClassName="tan-layer" eyebrow={null} title={deleting?'Delete published ASP?':'Edit published ASP?'} close={onCancel} busy={busy}>
     <form className="dialog-body tan-form" onSubmit={submit}>
-      <strong className="tan-name">{entry.name}</strong>
-      {expired ? <p role="status">Confirmation expired. Close this panel to request a new TAN.</p> : <>
-        <div className="tan-status"><Tip label="This one-time code is tied to this ASP, action and sign-in session."><button type="button" className="tan-help">{verified?<Check size={15}/>:<ShieldCheck size={15}/>} {verified?'Code verified':'TAN code'}</button></Tip>
-          <span aria-label={remaining+' seconds remaining'}>{remaining}s</span></div>
-        {!verified ? <>
-          <output className="tan-code" aria-label="TAN code">{challenge.code}</output>
-          <SearchInput label="Enter the six-digit TAN" type="text" inputMode="numeric" autoComplete="off" value={input}
-            maxLength={6} autoFocus onChange={value=>setInput(value.replace(/\D/g,''))}/>
-          <p>Verify the code within 30 seconds. You can cancel during the countdown.</p>
-        </> : <p role="status">{remaining ? 'You can confirm '+(deleting?'deletion':'editing')+' when the countdown ends.' :
-          deleting ? 'Confirm to remove this published ASP from the library.' : 'Open the diagram to edit this published ASP.'}</p>}
+      <p className="tan-name">{entry.name}</p>
+      {expired ? <p role="status">TAN expired. Reopen this action for a new code.</p> : verified ? (
+        <div className="tan-review">
+          <span className="tan-verified" role="status"><Check size={15} aria-hidden/>Code verified</span>
+          {remaining > 0 && <span className="tan-countdown">Ready in {remaining}s</span>}
+        </div>
+      ) : <>
+        <div className="tan-challenge">
+          <output id={codeId} className="tan-code" aria-live="off" aria-label="TAN code">{challenge.code}</output>
+          <div className="tan-countdown">
+            <AIThinkingLoader variant="orbit" label="Waiting for TAN entry" className="tan-orbit [&>span]:sr-only"/>
+            <span role="timer" aria-label={'Code expires in '+remaining+' seconds'}>{remaining}s</span>
+          </div>
+        </div>
+        <SearchInput aria-label="Enter the six-digit TAN" aria-describedby={codeId} placeholder="Enter the six-digit TAN" type="text" inputMode="numeric"
+          autoComplete="off" maxLength={6} autoFocus value={input} disabled={busy}
+          onChange={value=>{setInput(value.replace(/\D/g,''));setError('');}}/>
       </>}
-      {error && <p className="tan-error" role="alert">{error}</p>}
+      {error && !expired && <p className="tan-error" role="alert">{error}</p>}
       <div className="form-actions">
-        <ActionButton type="button" variant="outline" disabled={busy} onClick={onCancel}>{expired?'Close':'Cancel'}</ActionButton>
+        <ActionButton type="button" variant="ghost" disabled={busy} onClick={onCancel}>{expired?'Close':'Cancel'}</ActionButton>
         {!expired && <ActionButton type="submit" variant={verified&&deleting?'outline':'primary'} className={verified&&deleting?'scenario-delete-confirm':undefined}
           disabled={busy || (verified ? remaining > 0 : input.length !== 6)}>{verified?(deleting?'Delete ASP':'Start editing'):'Verify code'}</ActionButton>}
       </div>

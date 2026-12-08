@@ -95,7 +95,7 @@ export function ScenarioManager({ published=false, canManagePublished=false, onP
       </div>
       <div role="status" className={error ? 'sm-sync-error' : 'sr-only'}>{error && <CloudOff size={15} aria-hidden/>}{syncText}</div>
       <div aria-busy={loading}>
-        {visible.length ? <FloatingDelayGroup delay={{open:150, close:80}}><table className="sm-table" data-editor={canEdit || canManagePublished || undefined}>
+        {visible.length ? <FloatingDelayGroup delay={{open:150, close:80}}><table className="sm-table" data-published={published || undefined} data-editor={canEdit || canManagePublished || undefined}>
           <caption className="sr-only">{title}. Times are shown in Riyadh time.</caption>
           <thead><tr><th scope="col">Scenario</th><th scope="col">Primary trigger</th><th scope="col">Movements</th><th scope="col">{published ? 'Published' : 'Last edited'} <span className="sm-zone">KSA</span></th>
             {(canEdit || canManagePublished) && <th scope="col"><span className="sr-only">Actions</span></th>}</tr></thead>
