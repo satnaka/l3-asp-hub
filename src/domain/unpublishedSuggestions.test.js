@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {emptyScenario, evaluate} from './simulatorEngine.js';
-import {matchingMissionScenarios, matchingMovementLineups, matchingUnpublishedScenarios, missionScenarioMatches, missionSuggestionMovements, startConditionQuery, unpublishedSuggestion, updateSimulationConditions} from './unpublishedSuggestions.js';
+import {incompleteConditionMatches, matchingMissionScenarios, matchingMovementLineups, matchingUnpublishedScenarios, missionScenarioMatches, missionSuggestionMovements, startConditionQuery, unpublishedSuggestion, updateSimulationConditions} from './unpublishedSuggestions.js';
 import {evaluateMovement} from './manualMovements.js';
 import {snapshotDiagramMovements} from './movementEditing.js';
 import {movementPreview} from '../map/movementPreview.js';
@@ -216,6 +216,24 @@ test('explicit station closures at P06 distinguish two otherwise identical saves
   const records = [record('point only',base),record('point and platform',modified)];
   assert.deepEqual(matchingUnpublishedScenarios(base,records).map(r=>r.id),['point only']);
   assert.deepEqual(matchingUnpublishedScenarios(modified,records).map(r=>r.id),['point and platform']);
+});
+
+test('incomplete condition hints choose the nearest single saved group and distinguish both platforms', () => {
+  const pf1 = {station:'3A1',track:1}, pf2 = {station:'3A1',track:2};
+  const selected = {failedPoints:['P12','P12'],blockedTracks:[pf1]};
+  const primary = {...selected,ra:[3],tp:[1]};
+  const near = {...record('near',{...primary,alternativeTriggers:[{failedPoints:['P12'],blockedTracks:[pf2,pf1]}]}),publishedAt:1};
+  const far = record('far',primary,3);
+  const exact = record('exact',{...primary,alternativeTriggers:[selected]});
+  const split = record('split',{failedPoints:['P12'],alternativeTriggers:[{blockedTracks:[pf1]}]});
+  const invalid = record('invalid',{alternativeTriggers:[{...primary,unknown:['P05']}]});
+  assert.deepEqual(incompleteConditionMatches(selected,[exact,invalid,far,split,near]),[
+    {record:near,kind:'alternative',index:1,missing:{failedPoints:[],ra:[],tp:[],blockedTracks:[pf2]}},
+    {record:far,kind:'primary',index:0,missing:{failedPoints:[],ra:[3],tp:[1],blockedTracks:[]}},
+  ]);
+  assert.deepEqual(incompleteConditionMatches({...selected,tp:[3]},[near,far]),[]);
+  assert.deepEqual(incompleteConditionMatches({movements:[mission(1541)]},[near]),[]);
+  assert.deepEqual(matchingUnpublishedScenarios(selected,[near,far]),[]);
 });
 
 test('Test 13A suggests its saved movements for either single trigger and keeps the selected incident intact', () => {

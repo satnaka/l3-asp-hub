@@ -57,6 +57,47 @@ export function matchingUnpublishedScenarios(scenario, records) {
   return records.filter(record => triggerIndex(record, key) >= 0).sort(recentFirst);
 }
 
+function primaryGroup(scenario) {
+  const {failedPoints, ra, tp, blockedTracks} = scenario ?? {};
+  return normalizeTriggerGroup({failedPoints, ra, tp, blockedTracks});
+}
+
+const platformKey = block => block.station + ':' + block.track;
+
+// A hint names conditions still required by one saved trigger. Only the
+// exact matcher above supplies movements to the simulator.
+export function incompleteConditionMatches(scenario, records) {
+  const selected = primaryGroup(scenario);
+  if (!selected) return [];
+  const selectedCount = selectionCount(selected);
+  const platforms = new Set(selected.blockedTracks.map(platformKey));
+  const results = [];
+  for (const record of records) {
+    const rawAlternatives = record.scenario?.alternativeTriggers;
+    const alternatives = Array.isArray(rawAlternatives) ? rawAlternatives.map(normalizeTriggerGroup) : [];
+    const groups = [primaryGroup(record.scenario), ...alternatives];
+    let best = null, fewest = Infinity;
+    for (const [index, group] of groups.entries()) {
+      if (!group) continue;
+      const missing = {
+        failedPoints:group.failedPoints.filter(id => !selected.failedPoints.includes(id)),
+        ra:group.ra.filter(id => !selected.ra.includes(id)),
+        tp:group.tp.filter(id => !selected.tp.includes(id)),
+        blockedTracks:group.blockedTracks.filter(block => !platforms.has(platformKey(block))),
+      };
+      const count = selectionCount(missing);
+      if (selectionCount(group) - count !== selectedCount) continue;
+      if (!count) { best = null; break; }
+      if (count < fewest) {
+        fewest = count;
+        best = {record, kind:index ? 'alternative' : 'primary', index, missing};
+      }
+    }
+    if (best) results.push(best);
+  }
+  return results.sort((a,b) => selectionCount(a.missing) - selectionCount(b.missing) || recentFirst(a.record,b.record));
+}
+
 function lineupKey(movements) {
   const keys = normaliseMovements(movements).map(movementKey).sort();
   return keys.length ? JSON.stringify(keys) : null;

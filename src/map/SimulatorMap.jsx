@@ -18,6 +18,7 @@ import { TrackDrawing, MovingTrains } from './TrackDrawing.jsx';
 import { CopyViewLink } from './CopyViewLink.jsx';
 import { AspTimer } from './AspTimer.jsx';
 import { AspInsights } from './AspInsights.jsx';
+import { ConditionAspLookup } from '../components/ConditionAspLookup.jsx';
 import { MissionRouteUsage } from '../components/MissionRouteUsage.jsx';
 import { conditionLabels } from '../domain/aspInsights.js';
 import { ActiveConditions } from './ActiveConditions.jsx';
@@ -171,7 +172,7 @@ function Playback({scene,colors,playing,speed,slider,clock,resetKey,showTrainMar
 
 export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession=timerSession,result,onPointClick,onPoint,onStationClick,onAddStrandedTrain,onRemoveStrandedTrain,onMoveStrandedTrain,onUpdateStrandedTrainId,theme='light',view:outerView,onViewChange,scenarioName,titleOverride,titleEditor,
   canUndo=false,canRedo=false,onUndo,onRedo,onConditionsChange,onStartTour,shareCamera,onCreateViewLink,showTrainMarkers=false,onTrainMarkersChange,
-  insightTrigger,matchedMissionRoutes,routeUsage,unavailableMovements=[],previewChanges,independentPreview,onReturn,onModifyPreview,onExitAspPreview,suggestions,suggestionId,onSuggestionChange,missionGlance,areaPreview,onEditScenario,onSaveScenario,scenarioSaved=false,readOnly=false,viewMode=readOnly,showEditAction=true,
+  insightTrigger,matchedMissionRoutes,routeUsage,conditionLookup,unavailableMovements=[],previewChanges,independentPreview,onReturn,onModifyPreview,onExitAspPreview,suggestions,suggestionId,onSuggestionChange,missionGlance,areaPreview,onEditScenario,onSaveScenario,scenarioSaved=false,readOnly=false,viewMode=readOnly,showEditAction=true,
   exploring=false,onResetExploration,triggerAuthoring,onReuseLineup}) {
   const reduceMotion=useReducedMotion();
   const toolbarRef=useRef(null);
@@ -396,6 +397,7 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
             <h2>ALTERNATIVE TRIGGER</h2>
             <p className="l3-trigger-selection" role="status">{triggerAuthoring.summary}</p>
           </div>}
+          {capturing&&conditionLookup&&<ConditionAspLookup {...conditionLookup}/>}
           {!capturing&&<>
           {titleEditor?<EditableScenarioTitle key={workspaceSession} heading={heading} editor={titleEditor}/>:<h2>{heading}</h2>}
           <div className="l3-heading-context">
@@ -405,6 +407,7 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
               {suggestions.map((record,index)=><option value={record.id} key={record.id}>{index+1} of {suggestions.length} · {record.name}</option>)}
             </select>
           </label>:context&&<p>{context}</p>}
+          {conditionLookup&&<ConditionAspLookup {...conditionLookup}/>}
           {routeUsage&&<MissionRouteUsage {...routeUsage}/>}
           <AspInsights trigger={insightTrigger} matchedMissionRoutes={matchedMissionRoutes} unavailable={unavailableMovements} changes={previewChanges}
             originalIncident={!!(previewChanges&&insightTrigger)&&conditionKey(scenario)!==conditionKey(insightTrigger.group)}/>

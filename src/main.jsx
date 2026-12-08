@@ -22,7 +22,7 @@ import {MAX_STRANDED_TRAINS,normaliseStrandedTrains,normaliseTrainId} from './do
 import {buildScene,strandedTrainPlacement} from './map/geometry';
 import {movementPreview} from './map/movementPreview';
 import {aspChanges} from './domain/aspInsights.js';
-import {matchedAspTrigger, matchingMovementLineups, missionScenarioMatches, missionSuggestionMovements, matchingUnpublishedScenarios, startConditionQuery, unpublishedSuggestion, updateSimulationConditions} from './domain/unpublishedSuggestions.js';
+import {incompleteConditionMatches, matchedAspTrigger, matchingMovementLineups, missionScenarioMatches, missionSuggestionMovements, matchingUnpublishedScenarios, startConditionQuery, unpublishedSuggestion, updateSimulationConditions} from './domain/unpublishedSuggestions.js';
 import {managedMovementEntries,editScenarioMovement,snapshotDiagramMovements} from './domain/movementEditing';
 import {useSharedScenarios} from './useSharedScenarios';
 import {useScenarioHistory} from './useScenarioHistory';
@@ -278,7 +278,11 @@ function Shell(){
  const baseAssessment=useMemo(()=>evaluate(scenario),[scenario]);
  const hasIncident=Boolean(scenario.failedPoints.length||scenario.ra.length||scenario.tp.length||scenario.blockedTracks.length);
  const [preferredSuggestion,setPreferredSuggestion]=useState(null);
- const conditionMatches=useMemo(()=>useSavedMovements||library.error?[]:matchingUnpublishedScenarios(scenario,records),[scenario,records,useSavedMovements,library.error]);
+ const checkConditions=hasIncident&&(!useSavedMovements||Boolean(auth.user));
+ const conditionMatches=useMemo(()=>checkConditions&&!library.error?matchingUnpublishedScenarios(scenario,records):[],
+   [scenario,records,checkConditions,library.error]);
+ const relatedConditions=useMemo(()=>auth.user&&checkConditions&&!library.error?incompleteConditionMatches(scenario,records):[],
+   [scenario,records,checkConditions,auth.user,library.error]);
  const newScenario=!activeSavedId&&!aspPreview&&scenario.emptyStart;
  const canCheckRoutes=!capturing&&(!!auth.user||newScenario);
  const routeQuery=useMemo(()=>{
@@ -295,18 +299,16 @@ function Shell(){
  const missionMatches=useMemo(()=>!missionQuery?.length||library.error?[]:routeUsage
    .filter(hit=>hit.matches.length===missionQuery.length).map(hit=>hit.record),[missionQuery,routeUsage,library.error]);
  const keepWorkingDiagram=useSavedMovements||scenario.movementsEdited||Boolean(draftTitle);
- const matches=useMemo(()=>{
-   if(keepWorkingDiagram||!scenario.includeSuggested||!missionMatches.length)return conditionMatches;
-   if(!conditionMatches.length)return missionMatches;
-   const overlap=missionMatches.filter(record=>conditionMatches.includes(record));
-   return overlap.length?overlap:conditionMatches;
- },[conditionMatches,missionMatches,keepWorkingDiagram,scenario.includeSuggested]);
- const firstLineupMatch=useMemo(()=>newScenario&&matches.length>1
-   ?matchingMovementLineups(scenario.movements,matches)[0]:null,[newScenario,scenario.movements,matches]);
+ // All ASPs with these conditions stay available, even if only one uses the selected mission.
+ const routeSuggestionEnabled=!keepWorkingDiagram&&scenario.includeSuggested&&(!hasIncident||scenario.missionQuery?.length);
+ const lookupByMission=routeSuggestionEnabled&&!conditionMatches.length;
+ const matches=useSavedMovements?[]:(lookupByMission?missionMatches:conditionMatches);
+ const firstLineupMatch=useMemo(()=>newScenario&&!conditionMatches.length&&matches.length>1
+   ?matchingMovementLineups(scenario.movements,matches)[0]:null,[newScenario,conditionMatches,matches,scenario.movements]);
  const suggestion=matches.find(record=>record.id===preferredSuggestion)??firstLineupMatch??matches[0];
  const showAspForSelection=Boolean(missionQuery?.length&&scenario.includeSuggested&&suggestion&&!keepWorkingDiagram);
  const matchedByMission=showAspForSelection&&!conditionMatches.length;
- const matchedMissionRoutes=showAspForSelection?routeUsage.find(hit=>hit.record.id===suggestion.id)?.matches:undefined;
+ const matchedMissionRoutes=matchedByMission?routeUsage.find(hit=>hit.record.id===suggestion.id)?.matches:undefined;
  const suggestedSpecs=useMemo(()=>matchedMissionRoutes?.some(match=>!match.exact)
    ?missionSuggestionMovements(suggestion.scenario.movements,missionQuery):suggestion?.scenario.movements,
    [matchedMissionRoutes,suggestion,missionQuery]);
@@ -345,7 +347,13 @@ function Shell(){
        :startConditionQuery(previous?.scenario??workspaceScenario,update);
      return {selectingConditions:true,scenario:validScenario({...incident,emptyStart:false,movements:[],movementsEdited:false,includeSuggested:false})};
    });
-   else scenarioHistory.edit(activeSavedId?update:current=>updateSimulationConditions(current,update));
+   else scenarioHistory.edit(current=>{
+     const next=activeSavedId?update(current):updateSimulationConditions(current,update);
+     // A diagram selection starts a condition lookup. Keep the chosen trains in the workspace.
+     if(!next.missionQuery?.length||conditionKey(current)===conditionKey(next))return next;
+     const {missionQuery,...incident}=next;
+     return incident;
+   });
    return true;
  }
  function set(update,queryMissions=false){
@@ -754,7 +762,7 @@ function Shell(){
  const actions=[...(page==='simulator'?[assessmentAction]:[]),...pages.map(([id,label,icon])=>({id,label,icon,group:'Workspace',onSelect:()=>go(id)})),...railwayConditionActions(scenario,applyRailwayCommand),...records.map(entry=>({id:'saved-'+entry.id,label:entry.name,icon:entry.publishedAt?BookOpen:FilePenLine,group:entry.publishedAt?'ASP Library':'Unpublished Scenarios',onSelect:()=>loadSaved(entry)})),...MISSIONS.map(m=>({id:'mission-'+m.id,label:'DID '+m.id,description:m.description,group:'Missions',icon:Route,onSelect:()=>go('missions',{detail:m})}))];
  const alt=preview?result.options.find(option=>option.status==='candidate'&&option.service?.id===preview):null;
  const explicitOnly=useSavedMovements||scenario.movementsEdited||(scenario.emptyStart&&!hasIncident&&!showAspForSelection);
- const usesIncidentTitle=hasIncident&&!movements.length&&!scenario.movementsEdited;
+ const usesIncidentTitle=hasIncident&&!scenario.movementsEdited&&(!movements.length||(conditionMatches.length>0&&scenario.includeSuggested));
  const previewSource=!aspPreview&&!capturing&&!alt&&(hasIncident||showAspForSelection)
    ? (viewMode&&(!exploring||viewingSavedAlternative)?activeSaved:(usesIncidentTitle||showAspForSelection)&&!useSavedMovements&&!draftTitle?suggestion:null)
    :null;
@@ -797,7 +805,16 @@ function Shell(){
  const reviewMatches=useMemo(()=>reviewTrigger&&!library.error?matchingMovementLineups(reviewConfiguration.movements,records):[],
    [reviewTrigger,reviewConfiguration,records,library.error]);
  const showingSuggestion=!alt&&!useSavedMovements&&((!scenario.movementsEdited&&!movements.length)||scenario.includeSuggested||showAspForSelection);
- const showSuggestionChoices=showingSuggestion&&matches.length>1;
+ const showSuggestionChoices=showingSuggestion&&!draftTitle&&matches.length>1;
+ const showsConditionResult=showingSuggestion&&!draftTitle&&(usesIncidentTitle||showAspForSelection);
+ const showConditionLookup=auth.user&&hasIncident&&!alt&&(!viewMode||exploring||aspPreview||capturing)
+   &&(!showsConditionResult||relatedConditions.length>0||(matchedByMission&&!conditionMatches.length));
+ const lookupMatches=showsConditionResult?[]:conditionMatches;
+ function previewConditionMatch(entry){
+   if(operation.current||aspPreview||capturing||!conditionMatches.includes(entry))return;
+   clearScenarioPreview();
+   setAspPreview(openAspPreview(entry,scenario));
+ }
  const insightSource=previewSource??(showingSuggestion?suggestion:null);
  const insightTrigger=useMemo(()=>alt||capturing?null:aspPreview?.matchedTrigger??matchedAspTrigger(insightSource,scenario),[alt,capturing,aspPreview?.matchedTrigger,insightSource,scenario]);
  const unavailableMovements=insightSource&&!useSavedMovements?result.blocked:movements.filter(entry=>!entry.service);
@@ -954,7 +971,7 @@ function Shell(){
    onToggleArea:(family,id)=>{if(capturing&&(family==='ra'||family==='tp'))setConditions(s=>({...s,[family]:s[family].includes(id)?s[family].filter(key=>key!==id):[...s[family],id]}));},
  };
  const titleOverride=!aspPreview&&!viewMode&&!capturing&&!alt?draftTitle:null;
- const titleSuggestion=(usesIncidentTitle||(showAspForSelection&&!newScenario))&&!useSavedMovements&&!titleOverride?suggestion:null;
+ const titleSuggestion=((usesIncidentTitle&&!movements.length)||(showAspForSelection&&!newScenario))&&!useSavedMovements&&!titleOverride?suggestion:null;
  const titleEditor=auth.user&&(!activeSaved?.publishedAt||editingPublished)&&!titleSuggestion?.publishedAt&&!aspPreview&&!capturing&&!alt&&!importing&&(!viewMode||activeSaved||titleSuggestion)
    ?{available:!exploring||viewingSavedAlternative||!!titleSuggestion,sourceSuggestion:titleSuggestion,
      value:titleSuggestion?.name??(viewMode?activeSaved?.name:workingTitle),saving,onSave:saveInlineTitle,onBlur:viewMode?null:stageTitle}:null;
@@ -992,6 +1009,8 @@ function Shell(){
            triggerAuthoring={triggerAuthoring} onReuseLineup={lineupMatches.length?saveFromDiagram:undefined} exploring={exploring&&!aspPreview} onResetExploration={resetExploration}
            readOnly={saving||importing} viewMode={viewMode} showEditAction={!!auth.user&&!aspPreview&&(!!activeSaved||newScenario||!previewSource?.publishedAt)} onEditScenario={()=>beginEdit()} onSaveScenario={saveFromDiagram} scenarioSaved={viewMode}
            suggestions={showSuggestionChoices?matches:undefined} suggestionId={suggestion?.id} onSuggestionChange={setPreferredSuggestion}
+           conditionLookup={showConditionLookup?{matches:lookupMatches,related:relatedConditions,loading:library.loading,error:library.error,
+             onPreview:!capturing&&!aspPreview?previewConditionMatch:undefined}:undefined}
            matchedMissionRoutes={!alt&&matchedByMission?matchedMissionRoutes:undefined} routeUsage={!alt&&routeQuery.length?{...usageStatus,results:routeUsage}:undefined}
            independentPreview={alt} onReturn={()=>setPreview(null)}/>
        </main>
