@@ -52,6 +52,10 @@ async function writeSharedTrigger(id, method, data) {
 export function addSharedScenarioTrigger(id, trigger, revision) {
   return writeSharedTrigger(id, 'POST', {trigger, revision});
 }
+export async function addPublishedScenarioTrigger(id, trigger, revision, tan) {
+  await scenarioTan(id, {step:'edit', tan});
+  return writeSharedTrigger(id, 'POST', {trigger, revision, tan});
+}
 export function updateSharedScenarioTrigger(id, original, trigger, revision) {
   return writeSharedTrigger(id, 'PUT', {original, trigger, revision});
 }

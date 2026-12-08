@@ -1,4 +1,4 @@
-import {evaluateMovement, movementRouteKey, normaliseMovements} from './manualMovements.js';
+import {evaluateMovement, movementKey, movementRouteKey, normaliseMovements} from './manualMovements.js';
 import {conditionKey, normalizeTriggerGroup} from './scenarioTriggers.js';
 import {emptyScenario} from './simulatorEngine.js';
 
@@ -55,6 +55,19 @@ export function matchingUnpublishedScenarios(scenario, records) {
   const key = conditionKey(scenario);
   if (key === null) return [];
   return records.filter(record => triggerIndex(record, key) >= 0).sort(recentFirst);
+}
+
+function lineupKey(movements) {
+  const keys = normaliseMovements(movements).map(movementKey).sort();
+  return keys.length ? JSON.stringify(keys) : null;
+}
+
+export function matchingMovementLineups(movements, records) {
+  const key = lineupKey(movements);
+  if (!key) return [];
+  return records.filter(record => lineupKey(record.scenario?.movements) === key)
+    .sort((left, right) => Number(Boolean(right.publishedAt)) - Number(Boolean(left.publishedAt))
+      || recentFirst(left, right));
 }
 
 function selectedMissions(ids) {

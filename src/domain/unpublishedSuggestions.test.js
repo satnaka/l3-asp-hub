@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {emptyScenario, evaluate} from './simulatorEngine.js';
-import {matchingMissionScenarios, matchingUnpublishedScenarios, missionScenarioMatches, missionSuggestionMovements, startConditionQuery, unpublishedSuggestion, updateSimulationConditions} from './unpublishedSuggestions.js';
+import {matchingMissionScenarios, matchingMovementLineups, matchingUnpublishedScenarios, missionScenarioMatches, missionSuggestionMovements, startConditionQuery, unpublishedSuggestion, updateSimulationConditions} from './unpublishedSuggestions.js';
 import {evaluateMovement} from './manualMovements.js';
 import {snapshotDiagramMovements} from './movementEditing.js';
 import {movementPreview} from '../map/movementPreview.js';
@@ -9,6 +9,34 @@ import {movementPreview} from '../map/movementPreview.js';
 const mission = id => ({kind:'mission', mission:id});
 const shuttle = (from,to,track) => ({kind:'shuttle', from, to, track});
 const record = (id,scenario,updatedAt=1) => ({id, name:id, updatedAt, scenario});
+
+test('complete lineup lookup compares all Mission IDs and shuttle tracks independently of entry order', () => {
+  const track1 = shuttle('3E4','3E6',1), track2 = shuttle('3E4','3E6',2);
+  const movements = [mission(1541),mission(1594),track1,track2];
+  const published = {...record('published',{movements}),publishedAt:1};
+  const draft = record('draft',{movements:[track2,mission('1594'),shuttle('3E6','3E4','1'),mission('1541')]},2);
+  const cases = [draft,
+    record('missing track',{movements:[mission(1541),mission(1594),track1]}),
+    record('missing mission',{movements:[mission(1541),track1,track2]}),
+    record('extra train',{movements:[...movements,mission(1533)]}),
+    record('different shuttle endpoint',{movements:[mission(1541),mission(1594),track1,shuttle('3E3','3E6',2)]}),
+    published];
+  assert.deepEqual(matchingMovementLineups([...movements,mission('1594')],cases),[published,draft]);
+});
+
+test('identical mission-only and shuttle-only lineups qualify, but route aliases and empty lists do not', () => {
+  const missions = record('ASP 08',{movements:[mission(1541),mission(1594)]});
+  const shuttleOnly = record('shuttle',{movements:[shuttle('3B1','3A1',1)]});
+  const sameGeometry = record('other Mission ID',{movements:[mission(1586)]});
+  const sameShuttle = record('registered shuttle',{movements:[mission(1331)]});
+  const records = [shuttleOnly,missions,sameGeometry,sameShuttle,record('empty',{})];
+  assert.deepEqual(matchingMovementLineups([mission('1594'),mission(1541)],records),[missions]);
+  assert.deepEqual(matchingMovementLineups([mission(1541)],records),[]);
+  assert.deepEqual(matchingMovementLineups([shuttle('3A1','3B1',1)],records),[shuttleOnly]);
+  assert.deepEqual(matchingMovementLineups([shuttle('3A1','3B1',2)],records),[]);
+  assert.deepEqual(matchingMovementLineups([mission(1617)],records),[]);
+  assert.deepEqual(matchingMovementLineups([],records),[]);
+});
 
 test('mission suggestions rank complete matches first and preserve published order for ties', () => {
   const full = {movements:[mission('1563'), shuttle('3E4','3E6',1), mission(1616)]};

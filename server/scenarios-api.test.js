@@ -685,3 +685,27 @@ test('published TAN is scoped to one revision, session and action and requires v
   assert.equal((await remove(deletion,3)).status,200);
   assert.equal((await send(db,'GET',path)).status,404);
 });
+
+test('adding conditions to a published ASP needs an active edit TAN and preserves the stored lineup and primary', async t => {
+  const db = context(t), id = 'existing-asp', path = '/' + id;
+  const original = {...scenario(), alternativeTriggers:[{ra:[2]}]};
+  await send(db, 'POST', '', draft({id, scenario:original}));
+  const {entry} = (await send(db, 'POST', path + '/approve', {revision:1})).data;
+  const trigger = {failedPoints:['P12'], ra:[], tp:[], blockedTracks:[]};
+  const add = (body,options) => send(db, 'POST', path + '/triggers', {revision:entry.revision, trigger, ...body}, options);
+  const {tan,code} = (await send(db, 'POST', path + '/tan', {step:'request', action:'edit', revision:entry.revision})).data;
+
+  assert.equal((await add({tan},{anonymous:true})).status,401);
+  assert.equal((await add({})).status,409);
+  await send(db, 'POST', path + '/tan', {step:'verify', tan, code});
+  assert.equal((await add({tan})).status,409);
+  db.sqlite.prepare('UPDATE scenario_tans SET expires_at=? WHERE id=?').run(Date.now()-1,tan);
+  assert.equal((await send(db, 'POST', path + '/tan', {step:'edit', tan})).status,200);
+  assert.equal((await add({tan,trigger:{ra:[2]}})).data.code,'trigger_exists');
+  const saved = await add({tan});
+  assert.equal(saved.status,200);
+  assert.deepEqual(saved.data.entry,{...entry,updatedAt:saved.data.entry.updatedAt,revision:entry.revision+1,
+    scenario:{...entry.scenario,alternativeTriggers:[...entry.scenario.alternativeTriggers,trigger]}});
+  assert.deepEqual((await send(db, 'GET', '?scope=all')).data.items,[saved.data.entry]);
+  assert.equal((await add({tan,revision:saved.data.entry.revision,trigger:{tp:[3]}})).status,409);
+});

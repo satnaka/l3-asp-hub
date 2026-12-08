@@ -172,7 +172,7 @@ function Playback({scene,colors,playing,speed,slider,clock,resetKey,showTrainMar
 export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession=timerSession,result,onPointClick,onPoint,onStationClick,onAddStrandedTrain,onRemoveStrandedTrain,onMoveStrandedTrain,onUpdateStrandedTrainId,theme='light',view:outerView,onViewChange,scenarioName,titleOverride,titleEditor,
   canUndo=false,canRedo=false,onUndo,onRedo,onConditionsChange,onStartTour,shareCamera,onCreateViewLink,showTrainMarkers=false,onTrainMarkersChange,
   insightTrigger,matchedMissionRoutes,routeUsage,unavailableMovements=[],previewChanges,independentPreview,onReturn,onModifyPreview,onExitAspPreview,suggestions,suggestionId,onSuggestionChange,missionGlance,areaPreview,onEditScenario,onSaveScenario,scenarioSaved=false,readOnly=false,viewMode=readOnly,showEditAction=true,
-  exploring=false,onResetExploration,triggerAuthoring}) {
+  exploring=false,onResetExploration,triggerAuthoring,onReuseLineup}) {
   const reduceMotion=useReducedMotion();
   const toolbarRef=useRef(null);
   const activeViewButton=useRef(null);
@@ -353,7 +353,7 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
   const loopsWithTurnbacks=committedRoutes.filter(({service:s,path})=>path&&s.kind==='loop'&&s.westPoints?.length&&s.eastPoints?.length);
   const viewingTriggerTarget=triggerAuthoring?.viewingTarget;
   const triggerInToolbar=viewingTriggerTarget&&viewport>680;
-  const savedTriggerButton=showEditAction&&directTargetName&&<ScenarioActionButton action="add-trigger" size="sm"
+  const savedTriggerButton=showEditAction&&!onReuseLineup&&directTargetName&&<ScenarioActionButton action="add-trigger" size="sm"
     variant={viewingTriggerTarget&&!triggerInToolbar?'outline':'ghost'} ref={addTriggerButton}
     className={triggerInToolbar?'l3-trigger-start':'l3-preview-action l3-saved-trigger-start'}
     aria-label={'Add trigger to '+directTargetName} disabled={readOnly} onClick={()=>startTrigger(triggerAuthoring.onStartDirect)}>
@@ -409,6 +409,8 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
           <AspInsights trigger={insightTrigger} matchedMissionRoutes={matchedMissionRoutes} unavailable={unavailableMovements} changes={previewChanges}
             originalIncident={!!(previewChanges&&insightTrigger)&&conditionKey(scenario)!==conditionKey(insightTrigger.group)}/>
           {onModifyPreview&&<ActionButton size="sm" variant="ghost" className="l3-preview-action" onClick={onModifyPreview}><Pencil size={12} aria-hidden/>Modify preview</ActionButton>}
+          {onReuseLineup&&<ActionButton size="sm" variant="ghost" className="l3-preview-action" disabled={readOnly}
+            onClick={()=>{setExpanded(false);onReuseLineup();}}><Plus size={13} aria-hidden/>Save as alternative trigger</ActionButton>}
           {!triggerInToolbar&&savedTriggerButton}
           {showEditAction&&triggerAuthoring?.directTarget&&<AlternativeTriggerMenu key={triggerAuthoring.directTarget.id} entry={triggerAuthoring.directTarget}
             onMenuOpenChange={triggerAuthoring.onManageMenuOpenChange}

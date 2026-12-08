@@ -136,7 +136,7 @@ function checkTriggerAvailable(scenario, key, alternatives) {
   }
 }
 const triggerConflict = () => conflict('This scenario changed. Refresh it before changing its triggers.');
-async function writeAlternatives(db, source, alternatives) {
+async function writeAlternatives(db, source, alternatives, publishedEdit = null) {
   const scenario = {...source.scenario};
   if (alternatives.length) scenario.alternativeTriggers = alternatives;
   else delete scenario.alternativeTriggers;
@@ -144,24 +144,26 @@ async function writeAlternatives(db, source, alternatives) {
   const editable = JSON.stringify({name:source.name, description:source.description, scenario, revision:source.revision + 1});
   if (new TextEncoder().encode(editable).length > MAX_BODY_BYTES) throw new ApiError(413, 'body_too_large', 'Scenario data is too large.');
   const row = await db.prepare(`UPDATE shared_scenarios SET scenario_json=?, updated_at=?, revision=revision+1
-    WHERE id=? AND revision=? AND deleted_at IS NULL AND published_at IS NULL RETURNING ${rowColumns}`)
-    .bind(JSON.stringify(scenario), Date.now(), source.id, source.revision).first();
+    WHERE id=? AND revision=? AND deleted_at IS NULL AND ${publishedEdit ? publishedGuard('edit') : 'published_at IS NULL'} RETURNING ${rowColumns}`)
+    .bind(JSON.stringify(scenario), Date.now(), source.id, source.revision, ...(publishedEdit ?? [])).first();
   if (!row) {
     await getScenario(db, source.id); // A concurrent deletion returns 404.
     throw triggerConflict();
   }
   return {entry:record(row)};
 }
-async function addTrigger(db, id, body) {
-  allowedKeys(body, ['revision', 'trigger'], 'Request');
+async function addTrigger(db, id, body, session) {
+  allowedKeys(body, ['revision', 'trigger', 'tan'], 'Request');
   const revision = validateRevision(body.revision);
   const trigger = requiredTrigger(body.trigger);
   const source = await getScenario(db, id);
-  if (source.publishedAt) throw conflict('This ASP is already published.');
+  if (source.publishedAt && !body.tan) throw conflict('This published ASP requires TAN confirmation.');
+  if (!source.publishedAt && body.tan) throw triggerConflict();
   const alternatives = source.scenario.alternativeTriggers ?? [];
   checkTriggerAvailable(source.scenario, conditionKey(trigger), alternatives);
   if (source.revision !== revision) throw triggerConflict();
-  return writeAlternatives(db, source, [...alternatives, trigger]);
+  const publishedEdit = source.publishedAt ? publishedParams('edit', body.tan, session) : null;
+  return writeAlternatives(db, source, [...alternatives, trigger], publishedEdit);
 }
 async function changeTrigger(db, id, body, method) {
   const removing = method === 'DELETE';
@@ -266,6 +268,7 @@ export async function handleScenarioRequest(request, env) {
       // Visitors may explore a working copy, but every persistent write needs
       // an authenticated editor, including new saves, imports and duplicates.
       const user = await requireAuth(request,env);
+      if (action === 'triggers' && request.method === 'POST') return response(await addTrigger(db,id,await jsonBody(request),user),200,allowedOrigin);
       if (action === 'tan' && ['POST','DELETE'].includes(request.method)) return response(await handleTan(db,id,await jsonBody(request),user,request.method),200,allowedOrigin);
       if (action === 'published' && request.method === 'PUT') return response(await updateScenario(db,id,await jsonBody(request),user),200,allowedOrigin);
       if (action === 'published' && request.method === 'DELETE') return response(await deleteScenario(db,id,await jsonBody(request),user),200,allowedOrigin);
@@ -278,7 +281,6 @@ export async function handleScenarioRequest(request, env) {
       const {entry, created} = await duplicateScenario(db, id, await jsonBody(request));
       return response({entry}, created ? 201 : 200, allowedOrigin);
     }
-    if (request.method === 'POST' && action === 'triggers') return response(await addTrigger(db, id, await jsonBody(request)), 200, allowedOrigin);
     if (action === 'triggers' && (request.method === 'PUT' || request.method === 'DELETE')) {
       return response(await changeTrigger(db, id, await jsonBody(request), request.method), 200, allowedOrigin);
     }
