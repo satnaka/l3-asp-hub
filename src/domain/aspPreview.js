@@ -4,9 +4,9 @@ import {normaliseMovements} from './manualMovements.js';
 
 // A preview owns its copy of the selected incident. It never replaces the
 // workspace snapshot used by draft recovery, the library, or Save.
-export function openAspPreview(record, incident) {
+export function openAspPreview(record, incident, movements=record.scenario.movements) {
   const history = createScenarioHistory({...incident,
-    movements:normaliseMovements(record.scenario.movements),
+    movements:normaliseMovements(movements),
     movementsEdited:true, includeSuggested:false,
   });
   return {name:record.name, matchedTrigger:matchedAspTrigger(record, incident), original:history.present, history};

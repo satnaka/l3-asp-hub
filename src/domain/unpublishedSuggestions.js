@@ -46,12 +46,25 @@ export function matchedAspTrigger(record, incident) {
   return index < 0 ? null : {kind:index === 0 ? 'primary' : 'alternative', index, group:JSON.parse(key)};
 }
 
+function recentFirst(left, right) {
+  return (right.updatedAt ?? right.createdAt ?? 0) - (left.updatedAt ?? left.createdAt ?? 0)
+    || left.id.localeCompare(right.id);
+}
+
 export function matchingUnpublishedScenarios(scenario, records) {
   const key = conditionKey(scenario);
   if (key === null) return [];
-  return records.filter(record => triggerIndex(record, key) >= 0)
-    .sort((left, right) => (right.updatedAt ?? right.createdAt ?? 0) - (left.updatedAt ?? left.createdAt ?? 0)
-      || left.id.localeCompare(right.id));
+  return records.filter(record => triggerIndex(record, key) >= 0).sort(recentFirst);
+}
+
+export function matchingMissionScenarios(selectedMissionIds, records) {
+  if (!selectedMissionIds.length) return [];
+  const selected = selectedMissionIds.map(Number);
+  return records.filter(record => {
+    const saved = normaliseMovements(record.scenario?.movements);
+    return selected.every(id => saved.some(spec => spec.kind === 'mission' && spec.mission === id));
+  }).sort((left, right) => Number(Boolean(right.publishedAt)) - Number(Boolean(left.publishedAt))
+    || recentFirst(left, right));
 }
 
 export function unpublishedSuggestion(record, scenario, assessment) {

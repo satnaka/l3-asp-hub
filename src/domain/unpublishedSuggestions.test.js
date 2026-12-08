@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {emptyScenario, evaluate} from './simulatorEngine.js';
-import {matchingUnpublishedScenarios, startConditionQuery, unpublishedSuggestion, updateSimulationConditions} from './unpublishedSuggestions.js';
+import {matchingMissionScenarios, matchingUnpublishedScenarios, startConditionQuery, unpublishedSuggestion, updateSimulationConditions} from './unpublishedSuggestions.js';
 import {evaluateMovement} from './manualMovements.js';
 import {snapshotDiagramMovements} from './movementEditing.js';
 import {movementPreview} from '../map/movementPreview.js';
@@ -9,6 +9,29 @@ import {movementPreview} from '../map/movementPreview.js';
 const mission = id => ({kind:'mission', mission:id});
 const shuttle = (from,to,track) => ({kind:'shuttle', from, to, track});
 const record = (id,scenario,updatedAt=1) => ({id, name:id, updatedAt, scenario});
+
+test('mission suggestions use all selected IDs and rank matching published ASPs before drafts', () => {
+  const full = {movements:[mission('1563'), shuttle('3E4','3E6',1), mission(1616)]};
+  const published = {...record('published',full,1), publishedAt:10};
+  const recent = record('newest',full,7);
+  const olderA = record('older-A',full,3);
+  const olderB = record('older-B',full,3);
+  const single = record('one mission',{movements:[mission(1563)]},9);
+  const records = [olderB, single, recent, published, olderA];
+  const before = structuredClone(records);
+  assert.deepEqual(matchingMissionScenarios([1563],records),[published,single,recent,olderA,olderB]);
+  assert.deepEqual(matchingMissionScenarios([1616,'1563'],records),[published,recent,olderA,olderB]);
+  assert.deepEqual(matchingMissionScenarios([1563,1539],records),[]);
+  assert.deepEqual(records,before);
+});
+
+test('empty choices, implicit normal service and manual shuttles do not create a mission match', () => {
+  const numberedShuttle = {...shuttle('3A1','3A2',1),mission:1539};
+  const records = [record('shuttle',{movements:[numberedShuttle]}),record('legacy',{}),
+    record('legitimate mission',{movements:[mission(1539)]})];
+  assert.deepEqual(matchingMissionScenarios([],records),[]);
+  assert.deepEqual(matchingMissionScenarios([1539],records),[records[2]]);
+});
 
 test('each incident replaces normal service with matching movements until the final condition is cleared', () => {
   const alternatives = [

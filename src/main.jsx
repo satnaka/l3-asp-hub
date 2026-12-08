@@ -15,14 +15,14 @@ import {NotificationProvider,useNotifications} from './components/NotificationIs
 import {SceneLibrary} from './components/SceneLibrary';
 import {ScenarioInspector} from './components/ScenarioInspector';
 import {StudioPanels} from './components/StudioPanels';
-import {STATIONS,POINTS,MISSIONS,PRESETS,emptyScenario,evaluate,toggleTrackBlock} from './domain/simulatorEngine.js';
+import {STATIONS,POINTS,MISSIONS,emptyScenario,evaluate,toggleTrackBlock} from './domain/simulatorEngine.js';
 import {SimulatorMap} from './map/SimulatorMap';
 import {evaluateMovement,movementKey,normaliseMovements} from './domain/manualMovements';
 import {MAX_STRANDED_TRAINS,normaliseStrandedTrains,normaliseTrainId} from './domain/strandedTrains';
 import {buildScene,strandedTrainPlacement} from './map/geometry';
 import {movementPreview} from './map/movementPreview';
 import {aspChanges} from './domain/aspInsights.js';
-import {matchedAspTrigger, matchingUnpublishedScenarios, startConditionQuery, unpublishedSuggestion, updateSimulationConditions} from './domain/unpublishedSuggestions.js';
+import {matchedAspTrigger, matchingMissionScenarios, matchingUnpublishedScenarios, startConditionQuery, unpublishedSuggestion, updateSimulationConditions} from './domain/unpublishedSuggestions.js';
 import {managedMovementEntries,editScenarioMovement,snapshotDiagramMovements} from './domain/movementEditing';
 import {useSharedScenarios} from './useSharedScenarios';
 import {useScenarioHistory} from './useScenarioHistory';
@@ -57,6 +57,7 @@ function validScenario(raw) {
  if(!raw||typeof raw!=='object')return defaults;
  const list=(v,pass)=>[...new Set((Array.isArray(v)?v:[]).filter(pass))];
  const movements=normaliseMovements(raw.movements);
+ const missionQuery=list(raw.missionQuery,id=>movements.some(spec=>spec.kind==='mission'&&spec.mission===id));
  const alternativeTriggers=normalizeAlternativeTriggers(raw.alternativeTriggers);
  // Older working copies stored some explicit platform selections in a separate field.
  const selectedBlocks = Array.isArray(raw.blockedTracks) ? raw.blockedTracks : [];
@@ -76,6 +77,7 @@ function validScenario(raw) {
    tp:list(raw.tp,n=>Number.isInteger(n)&&n>0&&n<18),
    blockedTracks:[...platforms.values()],plan:null,
    ...(alternativeTriggers.length?{alternativeTriggers}:{}),
+   ...(missionQuery.length?{missionQuery}:{}),
    movements,strandedTrains:normaliseStrandedTrains(raw.strandedTrains),includeSuggested:movements.length>0&&raw.includeSuggested===true,emptyStart:raw.emptyStart===true || raw.plan!=null || raw.sourcePlan!=null,...(raw.movementsEdited===true?{movementsEdited:true}:{}),
  };
 }
@@ -99,13 +101,18 @@ function initialWorkspace(){
  const link=readViewLink(location.hash);
  if(link)return {scenario:validScenario(null),...(link.error?{linkError:link.error}:{sharedView:link})};
  if(defaultPage()==='simulator'){
-   const params=new URLSearchParams(location.search);
+   const url=new URL(location.href);
+   const params=url.searchParams;
+   const retiredPreset=['normal','p03','p06','p02','p31','dual','epaf'].includes(params.get('scenario'));
+   if(retiredPreset){
+     params.delete('scenario');
+     history.replaceState(history.state,'',url);
+   }
    const point=params.get('point')?.toUpperCase();
    const selectedPoint=POINTS.some(p=>p.id===point);
    const keyList=family=>(params.get(family)||'').split(',').filter(n=>/^\d+$/.test(n)).map(Number);
    if(selectedPoint)return {scenario:validScenario({failedPoints:[point],ra:keyList('ra'),tp:keyList('tp')})};
-   const preset=PRESETS.find(item=>item.id===params.get('scenario'));
-   if(preset)return {scenario:validScenario(preset.scenario)};
+   if(retiredPreset)return {scenario:validScenario(null)};
  }
  // A refresh or history traversal continues this tab. A newly opened URL
  // starts normal service even if the browser has a draft from another visit.
@@ -270,14 +277,25 @@ function Shell(){
  const baseAssessment=useMemo(()=>evaluate(scenario),[scenario]);
  const hasIncident=Boolean(scenario.failedPoints.length||scenario.ra.length||scenario.tp.length||scenario.blockedTracks.length);
  const [preferredSuggestion,setPreferredSuggestion]=useState(null);
- const matches=useMemo(()=>useSavedMovements||library.error?[]:matchingUnpublishedScenarios(scenario,records),[scenario,records,useSavedMovements,library.error]);
+ const conditionMatches=useMemo(()=>useSavedMovements||library.error?[]:matchingUnpublishedScenarios(scenario,records),[scenario,records,useSavedMovements,library.error]);
+ const missionQuery=auth.user&&!capturing?scenario.missionQuery:null;
+ const missionMatches=useMemo(()=>missionQuery?.length&&!library.error?matchingMissionScenarios(missionQuery,records):[],[missionQuery,records,library.error]);
+ const keepWorkingDiagram=useSavedMovements||scenario.movementsEdited||Boolean(draftTitle);
+ const matches=useMemo(()=>{
+   if(keepWorkingDiagram||!scenario.includeSuggested||!missionMatches.length)return conditionMatches;
+   if(!conditionMatches.length)return missionMatches;
+   const overlap=missionMatches.filter(record=>conditionMatches.includes(record));
+   return overlap.length?overlap:conditionMatches;
+ },[conditionMatches,missionMatches,keepWorkingDiagram,scenario.includeSuggested]);
  const suggestion=matches.find(record=>record.id===preferredSuggestion)??matches[0];
+ const showAspForSelection=Boolean(missionQuery?.length&&scenario.includeSuggested&&suggestion&&!keepWorkingDiagram);
+ const matchedByMission=showAspForSelection&&!conditionMatches.length;
  const result=useMemo(()=>{
    if(aspPreview)return {...baseAssessment,title:aspPreviewTitle(aspPreview),services:[],movementContext:aspPreview.history.present===aspPreview.original?(aspPreview.context??'Preview only'):'Preview only'};
    if(useSavedMovements)return {...baseAssessment,title:capturing?'Alternative Trigger':activeSaved?.name||'Unpublished Scenario',
      summary:'Saved train movements for this scenario.',services:[],
      movementContext:viewingSavedAlternative?'Alternative Trigger · '+triggerSummary(scenario):activeSaved?.publishedAt?'Published ASP':'Unpublished Scenario'};
-   if(!hasIncident)return baseAssessment;
+   if(!hasIncident&&!suggestion)return baseAssessment;
    if(!suggestion){
      const title=library.error?'Scenario Library Unavailable':library.loading?'Loading Scenarios…':'No Matching ASP';
      return {...baseAssessment,title,summary:library.error||title,services:[],movementContext:''};
@@ -310,9 +328,9 @@ function Shell(){
    else scenarioHistory.edit(activeSavedId?update:current=>updateSimulationConditions(current,update));
    return true;
  }
- function set(update){
+ function set(update,queryMissions=false){
    if(operation.current||capturing)return false;
-   if(aspPreview||previewSource){editAspPreview(update);return true;}
+   if(aspPreview||(previewSource&&!queryMissions)){editAspPreview(update);return true;}
    if(viewMode){
      clearScenarioPreview();
      setExploration(previous=>({
@@ -345,9 +363,8 @@ function Shell(){
  },[page,modal,drawer,loginOpen,accountOpen,canUndo,canRedo,undoScenario,redoScenario]);
  const missionGlance=useMemo(()=>glanceMission?evaluateMovement({kind:'mission',mission:glanceMission},scenario,result):null,[glanceMission,scenario,result]);
  const scenarioKey=scenarioSignature(workspaceScenario);
- const preset=PRESETS.find(p=>scenarioSignature(p.scenario)===scenarioKey);
  const configurationDirty=scenarioSnapshot(workspaceScenario)!==draftBaseline;
- const defaultTitle=activeSaved?.name||titleCase(preset?.label||'New Scenario');
+ const defaultTitle=activeSaved?.name||'New Scenario';
  const workingTitle=draftTitle??defaultTitle;
  const titleChanged=draftTitle!==null&&draftTitle!==defaultTitle;
  const dirty=configurationDirty||titleChanged;
@@ -386,16 +403,23 @@ function Shell(){
  function addMovements(specs) {
    if(capturing||operation.current)return [];
    const entries=normaliseMovements(specs).map(spec=>evaluateMovement(spec,scenario,result));
-   const present=previewSource?previewSource.scenario.movements.map(movementKey):movements.map(item=>item.key);
+   const picked=auth.user?entries.filter(entry=>entry.spec.kind==='mission').map(entry=>entry.spec.mission):[];
+   const queryMissions=picked.length>0&&!useSavedMovements;
+   const present=previewSource&&!queryMissions?previewSource.scenario.movements.map(movementKey):movements.map(item=>item.key);
    const added=entries.filter(entry=>!present.includes(entry.key));
    if(!added.length){notify('Movements already selected');return entries;}
-   set(s=>({...s,movements:normaliseMovements([...s.movements,...added.map(entry=>entry.spec)]),includeSuggested:s.movementsEdited?false:s.movements.length?s.includeSuggested:!s.emptyStart&&added.some(entry=>entry.spec.kind==='shuttle')}));
+   const addingShuttle=added.some(entry=>entry.spec.kind==='shuttle');
+   set(s=>({...s,movements:normaliseMovements([...s.movements,...added.map(entry=>entry.spec)]),
+     ...(picked.length?{missionQuery:[...(s.missionQuery??[]),...picked]}:{}),
+     includeSuggested:!s.movementsEdited&&(queryMissions||s.includeSuggested||(!s.movements.length&&!s.emptyStart&&addingShuttle))}),queryMissions);
    if(added.length>1){const hidden=added.filter(entry=>!entry.service).length;notify(added.length+' movements added'+(hidden?' · '+hidden+' unavailable for preview':''));}
    return entries;
  }
  function editMovement(s,key,spec){
    const entries=aspPreview||previewSource?s.movements.map(item=>({spec:item,key:movementKey(item)})):managedMovements;
-   return editScenarioMovement(s,entries,key,spec);
+   const next=editScenarioMovement(s,entries,key,spec);
+   if(next===s)return s;
+   return {...next,missionQuery:auth.user&&spec?.kind==='mission'?[spec.mission]:undefined};
  }
  function removeMovement(key){set(s=>editMovement(s,key,null));}
  function updateMovement(key,spec){
@@ -472,7 +496,7 @@ function Shell(){
    const id=copy?null:activeSavedId;
    const movements=snapshotDiagramMovements(workspaceScenario.movements,displayed.services);
    const configuration={
-     ...validScenario({...workspaceScenario,movements,movementsEdited:true,includeSuggested:false}),
+     ...validScenario({...workspaceScenario,movements,missionQuery:undefined,movementsEdited:true,includeSuggested:false}),
      alternativeTriggers:normalizeAlternativeTriggers(workspaceScenario.alternativeTriggers,workspaceScenario),
    };
    // A pure rename may preserve legacy stored fields. A newly drawn mission
@@ -668,16 +692,17 @@ function Shell(){
  }
  const actions=[...(page==='simulator'?[assessmentAction]:[]),...pages.map(([id,label,icon])=>({id,label,icon,group:'Workspace',onSelect:()=>go(id)})),...railwayConditionActions(scenario,applyRailwayCommand),...records.map(entry=>({id:'saved-'+entry.id,label:entry.name,icon:entry.publishedAt?BookOpen:FilePenLine,group:entry.publishedAt?'ASP Library':'Unpublished Scenarios',onSelect:()=>loadSaved(entry)})),...MISSIONS.map(m=>({id:'mission-'+m.id,label:'DID '+m.id,description:m.description,group:'Missions',icon:Route,onSelect:()=>go('missions',{detail:m})}))];
  const alt=preview?result.options.find(option=>option.status==='candidate'&&option.service?.id===preview):null;
- const explicitOnly=useSavedMovements||scenario.movementsEdited||(scenario.emptyStart&&!hasIncident);
+ const explicitOnly=useSavedMovements||scenario.movementsEdited||(scenario.emptyStart&&!hasIncident&&!showAspForSelection);
  const usesIncidentTitle=hasIncident&&!movements.length&&!scenario.movementsEdited;
- const previewSource=!aspPreview&&!capturing&&!alt&&hasIncident
-   ? (viewMode&&(!exploring||viewingSavedAlternative)?activeSaved:usesIncidentTitle&&!useSavedMovements&&!draftTitle?suggestion:null)
+ const previewSource=!aspPreview&&!capturing&&!alt&&(hasIncident||showAspForSelection)
+   ? (viewMode&&(!exploring||viewingSavedAlternative)?activeSaved:(usesIncidentTitle||showAspForSelection)&&!useSavedMovements&&!draftTitle?suggestion:null)
    :null;
  function editAspPreview(update){
    if(operation.current||(!aspPreview&&!previewSource))return;
    clearScenarioPreview();
    setAspPreview(previous=>{
-     const current=previous??openAspPreview(previewSource,scenario);
+     const current=previous??openAspPreview(previewSource,scenario,
+       showAspForSelection?snapshotDiagramMovements([...previewSource.scenario.movements,...scenario.movements],workingDisplay.services):undefined);
      return update?changeAspPreview(current,{type:'edit',value:update},validScenario):current;
    });
  }
@@ -686,16 +711,17 @@ function Shell(){
    if(sharedView){setSharedView(null);history.replaceState(history.state,'','#simulator');}
  }
  const workingDisplay=useMemo(()=>{
-   const display=movementPreview(result,movements,!useSavedMovements&&scenario.includeSuggested,explicitOnly);
-   if(useSavedMovements||usesIncidentTitle){
+   const includeSuggested=!useSavedMovements&&scenario.includeSuggested&&(!scenario.missionQuery?.length||hasIncident||showAspForSelection);
+   const display=movementPreview(result,movements,includeSuggested,explicitOnly);
+   if(useSavedMovements||usesIncidentTitle||showAspForSelection){
      return {...display,title:result.title,movementContext:result.movementContext,manualPreview:true};
    }
    return display;
- },[result,movements,scenario.includeSuggested,explicitOnly,usesIncidentTitle,useSavedMovements]);
+ },[result,movements,scenario.includeSuggested,scenario.missionQuery,hasIncident,explicitOnly,usesIncidentTitle,useSavedMovements,showAspForSelection]);
  const managedMovements=useMemo(()=>managedMovementEntries(movements,workingDisplay.services),[movements,workingDisplay.services]);
  const displayed=useMemo(()=>alt?{...result,status:'candidate',services:[alt.service],manualPreview:true,
    title:'Independent Mission Preview · '+(alt.mission?'DID '+alt.mission:alt.label),movementContext:'',summary:alt.reason}:workingDisplay,[alt,result,workingDisplay]);
- const showingSuggestion=!alt&&!useSavedMovements&&((!scenario.movementsEdited&&!movements.length)||scenario.includeSuggested);
+ const showingSuggestion=!alt&&!useSavedMovements&&((!scenario.movementsEdited&&!movements.length)||scenario.includeSuggested||showAspForSelection);
  const showSuggestionChoices=showingSuggestion&&matches.length>1;
  const insightSource=previewSource??(showingSuggestion?suggestion:null);
  const insightTrigger=useMemo(()=>alt||capturing?null:aspPreview?.matchedTrigger??matchedAspTrigger(insightSource,scenario),[alt,capturing,aspPreview?.matchedTrigger,insightSource,scenario]);
@@ -853,11 +879,11 @@ function Shell(){
    onToggleArea:(family,id)=>{if(capturing&&(family==='ra'||family==='tp'))setConditions(s=>({...s,[family]:s[family].includes(id)?s[family].filter(key=>key!==id):[...s[family],id]}));},
  };
  const titleOverride=!aspPreview&&!viewMode&&!capturing&&!alt?draftTitle:null;
- const titleSuggestion=usesIncidentTitle&&!useSavedMovements&&!titleOverride?suggestion:null;
+ const titleSuggestion=(usesIncidentTitle||showAspForSelection)&&!useSavedMovements&&!titleOverride?suggestion:null;
  const titleEditor=auth.user&&(!activeSaved?.publishedAt||editingPublished)&&!titleSuggestion?.publishedAt&&!aspPreview&&!capturing&&!alt&&!importing&&(!viewMode||activeSaved||titleSuggestion)
    ?{available:!exploring||viewingSavedAlternative||!!titleSuggestion,sourceSuggestion:titleSuggestion,
      value:titleSuggestion?.name??(viewMode?activeSaved?.name:workingTitle),saving,onSave:saveInlineTitle,onBlur:viewMode?null:stageTitle}:null;
- const scenarioName=titleOverride||activeSaved?.name||preset?.label||'Custom Scenario';
+ const scenarioName=titleOverride||activeSaved?.name||'Custom Scenario';
  function createViewLink({heading,context,camera}){
    const sharedSpecs=sharedMovements({selected:scenario.movements,suggested:showingSuggestion?suggestion?.scenario.movements:null,
      displayed:displayed.services,explicitOnly,independent:!!alt});
@@ -878,7 +904,7 @@ function Shell(){
          onNew={fresh} onResumeDraft={previousDraft?resumeDraft:null} onSaveCopy={()=>saveDialog(true)} onManage={()=>go('saved')} onPublished={()=>go('asp-library')}/>}
        inspector={<ScenarioInspector key={timerSession} assessment={result} capturingTrigger={capturing} readOnly={saving||importing} movements={managedMovements} onUpdateMovement={updateMovement} onAddMovements={addMovements} onRemoveMovement={removeMovement}
          missionGlance={missionGlance} onPreviewMission={previewMissionGlance}
-         includeSuggested={scenario.includeSuggested} onIncludeSuggestedChange={aspPreview?undefined:value=>set(s=>({...s,includeSuggested:value}))}
+         canQueryMissions={!!auth.user&&!useSavedMovements} includeSuggested={scenario.includeSuggested} onIncludeSuggestedChange={aspPreview?undefined:value=>set(s=>({...s,includeSuggested:value}),!!missionQuery?.length)}
          scenario={scenario} update={setConditions} resultTitle={result.title} onPreviewPoint={previewPoint} onPreviewArea={previewArea} onShowCanvas={()=>setMobilePane('canvas')}/>}
      >
        <main className="artboard-slot" id="content" tabIndex={-1} ref={canvasRef}><h1 className="sr-only">Line 3 Service Simulator</h1>
@@ -890,6 +916,7 @@ function Shell(){
            triggerAuthoring={triggerAuthoring} exploring={exploring&&!aspPreview} onResetExploration={resetExploration}
            readOnly={saving||importing} viewMode={viewMode} showEditAction={!!auth.user&&!aspPreview&&(!!activeSaved||!previewSource?.publishedAt)} onEditScenario={()=>beginEdit()} onSaveScenario={saveFromDiagram} scenarioSaved={viewMode}
            suggestions={showSuggestionChoices?matches:undefined} suggestionId={suggestion?.id} onSuggestionChange={setPreferredSuggestion}
+           missionMatchIds={!alt&&matchedByMission?missionQuery:undefined} editingMissionMatches={!alt&&keepWorkingDiagram?missionMatches:undefined}
            independentPreview={alt} onReturn={()=>setPreview(null)}/>
        </main>
      </StudioPanels>
@@ -943,5 +970,6 @@ function Shell(){
  </TipProvider>;
 }
 function Guide({n,title,copy}){return <div className="guide"><b>{n}</b><div><h3>{titleCase(title)}</h3><p>{copy}</p></div></div>;}
+try{localStorage.removeItem('line3-studio:hiddenPresets');}catch{ /* Browser storage is optional. */ }
 redirectLegacyLibrary();
 createRoot(document.getElementById('root')).render(<MotionConfig reducedMotion="user" transition={{duration:0.16,ease:EASE_OUT}}><NotificationProvider><Shell/></NotificationProvider></MotionConfig>);

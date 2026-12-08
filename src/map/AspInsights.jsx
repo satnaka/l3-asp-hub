@@ -21,12 +21,15 @@ function DetailList({title, entries}) {
   return <section><h3>{title}</h3><ul>{entries.map((entry,index)=><li key={index}>{entry}</li>)}</ul></section>;
 }
 
-export function AspInsights({trigger, unavailable, changes, originalIncident}) {
-  if (!trigger && !changes) return null;
+export function AspInsights({trigger, missionMatchIds = [], unavailable, changes, originalIncident}) {
+  const matchedByMission = missionMatchIds.length > 0;
+  if (!trigger && !matchedByMission && !changes) return null;
   return <PopoverGroup className="l3-insights">
-    {trigger&&<Insight label="Why this ASP?">
-      <DetailList title={(originalIncident ? 'Originally matched ' : 'Matched ') + (trigger.kind === 'primary' ? 'primary trigger' : 'alternative trigger ' + trigger.index)}
-        entries={conditionLabels(trigger.group)}/>
+    {(matchedByMission || trigger)&&<Insight label="Why this ASP?">
+      {matchedByMission
+        ? <DetailList title="Selected missions in this ASP" entries={missionMatchIds.map(id=>'Mission ID '+id)}/>
+        : <DetailList title={(originalIncident ? 'Originally matched ' : 'Matched ') + (trigger.kind === 'primary' ? 'primary trigger' : 'alternative trigger ' + trigger.index)}
+            entries={conditionLabels(trigger.group)}/>}
       {unavailable.length>0&&<section><h3>Unavailable movements</h3><ul>
         {unavailable.map(({title,reason})=><li key={title}><strong>{title}</strong> · {reason}</li>)}
       </ul></section>}

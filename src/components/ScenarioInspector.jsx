@@ -89,7 +89,7 @@ function useChoiceCapacity(space, tabKey, count) {
 }
 
 export function ScenarioInspector({ scenario, assessment, update, resultTitle, onShowCanvas, onPreviewPoint, onPreviewArea,
-  movements = [], onAddMovements, onRemoveMovement, onUpdateMovement, includeSuggested, onIncludeSuggestedChange,
+  movements = [], onAddMovements, onRemoveMovement, onUpdateMovement, includeSuggested, onIncludeSuggestedChange, canQueryMissions = false,
   missionGlance, onPreviewMission, readOnly = false, capturingTrigger = false, requestedTab, requestedMovement, movementTrigger, onMovementRequestHandled, panelCollapsed = false }) {
   const [missionOpen,setMissionOpen]=useState(false);
   const reduceMotion = useReducedMotion();
@@ -188,7 +188,7 @@ export function ScenarioInspector({ scenario, assessment, update, resultTitle, o
     if (!panelCollapsed) requestAnimationFrame(()=>inspector.current?.querySelector('[data-open-missions]')?.focus({preventScroll:true}));
   }, [onPreviewMission, panelCollapsed]);
 
-  const missionBrowser = showMissions && <MissionBrowser titleId={baseId+'-mission-title'} scenario={scenario} assessment={assessment} movements={movements} replacing={missionReplacement}
+  const missionBrowser = showMissions && <MissionBrowser titleId={baseId+'-mission-title'} scenario={scenario} assessment={assessment} movements={canQueryMissions?movements.filter(entry=>!entry.suggested):movements} replacing={missionReplacement}
     floating={panelCollapsed} onPreview={onPreviewMission} glance={missionGlance} onClose={closeMissions} onShowCanvas={onShowCanvas}
     onAdd={specs=>{if(!canModifyMovements)return;if(missionReplacement)onUpdateMovement(missionReplacement.key,specs[0]);else onAddMovements(specs);closeMissions();if(window.matchMedia('(max-width:1023px)').matches)onShowCanvas();}}/>;
 

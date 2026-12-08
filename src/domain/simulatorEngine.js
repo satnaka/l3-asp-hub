@@ -6,16 +6,6 @@ import {screenRoute} from './routeScreening.js';
 export {MISSIONS, AREAS, POINTS, STATIONS};
 
 export const emptyScenario=()=>({failedPoints:[],ra:[],tp:[],blockedTracks:[],plan:null});
-const scenario=(patch)=>({...emptyScenario(),...patch});
-export const PRESETS=[
-  {id:'normal',label:'Normal service',scenario:scenario({})},
-  {id:'p03',label:'P03 failure',scenario:scenario({failedPoints:['P03']})},
-  {id:'p06',label:'P06 failure',scenario:scenario({failedPoints:['P06']})},
-  {id:'p02',label:'P02 rectification',scenario:scenario({failedPoints:['P02'],ra:[1],tp:[1]})},
-  {id:'p31',label:'P31 failure',scenario:scenario({failedPoints:['P31']})},
-  {id:'dual',label:'P31 failure with western protection',scenario:scenario({failedPoints:['P02','P31'],ra:[1],tp:[1]})},
-  {id:'epaf',label:'P31 emergency possession',scenario:scenario({failedPoints:['P02','P31'],ra:[1,17],tp:[1,17]})}
-];
 
 const eastG1Conflict='The 3G1 front crossover needs confirmation. ASP 19 names P18/P22 but P22 is drawn at 3J1.';
 export const unresolvedMission={
