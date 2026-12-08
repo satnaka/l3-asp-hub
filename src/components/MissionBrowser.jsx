@@ -1,6 +1,6 @@
 import {useEffect, useLayoutEffect, useMemo, useRef, useState} from 'react';
 import {motion, useReducedMotion} from 'motion/react';
-import {ArrowLeft, Eye, GripHorizontal, Plus, X} from 'lucide-react';
+import {ArrowLeft, Eye, GripHorizontal, Plus, Search, X} from 'lucide-react';
 import {MISSIONS} from '../domain/catalog';
 import {evaluateMovement} from '../domain/manualMovements';
 import {missionClarifications, missionDescription} from '../domain/missionClarifications';
@@ -23,7 +23,7 @@ function AvailabilityChoices({resultsId}) {
   </div>;
 }
 
-export function MissionBrowser({titleId,scenario,assessment,movements,onAdd,onClose,onPreview,glance,onShowCanvas,replacing=null,floating=false,missionLookup}) {
+export function MissionBrowser({titleId,scenario,assessment,movements,onAdd,onClose,onPreview,glance,onShowCanvas,replacing=null,floating=false,missionLookup,canQueryMissions=false}) {
   const reduceMotion=useReducedMotion();
   const entryMotion={initial:reduceMotion?false:{opacity:0},animate:{opacity:1},transition:{duration:reduceMotion?0:0.14,ease:EASE_OUT}};
   const [query,setQuery]=useState('');
@@ -43,16 +43,19 @@ export function MissionBrowser({titleId,scenario,assessment,movements,onAdd,onCl
   const {station,exactId}=searchResult;
   const matches=useMemo(()=>onlyAvailable?searchResult.matches.filter(item=>screened.get(item.id)?.service)
     :searchResult.matches,[onlyAvailable,screened,searchResult]);
-  const canApplyTypedId=exactId!==null&&!added.has(exactId)&&(!onlyAvailable||Boolean(screened.get(exactId)?.service));
-  const submitIds=pending.length?pending:canApplyTypedId?[exactId]:[];
+  const repeatLookup=canQueryMissions&&!replacing&&added.has(exactId);
+  const canApplyTypedId=exactId!==null&&(!added.has(exactId)||repeatLookup)&&(!onlyAvailable||Boolean(screened.get(exactId)?.service));
+  let submitIds=pending;
+  if(canApplyTypedId)submitIds=replacing?[exactId]:[...new Set([...pending,exactId])];
+  const lookupOnly=repeatLookup&&canApplyTypedId&&!pending.length;
   const currentIds=missionLookup?.missionIds;
   const replacementId=replacing?.spec.mission;
   const lookupIds=useMemo(()=>{
     if(!currentIds||(!selected.length&&exactId===null))return [];
     const existing=currentIds.filter(id=>id!==replacementId);
-    const picking=replacementId ? [selected[0]??exactId] : [...selected,...(exactId===null?[]:[exactId])];
+    const picking=replacementId ? [canApplyTypedId?exactId:selected[0]??exactId] : [...selected,...(exactId===null?[]:[exactId])];
     return [...new Set([...existing,...picking])];
-  },[currentIds,replacementId,selected,exactId]);
+  },[currentIds,replacementId,selected,exactId,canApplyTypedId]);
   const usage=useMemo(()=>lookupIds.length?missionScenarioMatches(lookupIds,missionLookup.records):[],[lookupIds,missionLookup?.records]);
   useLayoutEffect(()=>{if(results.current)results.current.scrollTop=0;},[query,scope,from,to,availability]);
   useEffect(()=>{search.current?.focus();return()=>onPreview(null);},[onPreview]);
@@ -68,8 +71,8 @@ export function MissionBrowser({titleId,scenario,assessment,movements,onAdd,onCl
     // can add a mission without an explicit selection.
     event.preventDefault();
     if(event.repeat)return;
-    if(canApplyTypedId)apply(replacing?[exactId]:[...new Set([...pending,exactId])]);
-    else if(exactId===null&&(!query.trim()||matches.some(item=>pending.includes(item.id))))apply(pending);
+    const hasVisibleSelection=exactId===null&&(!query.trim()||matches.some(item=>pending.includes(item.id)));
+    if(canApplyTypedId||hasVisibleSelection)apply(submitIds);
   }
 
   return <form className="si-mission-browser" aria-label="Mission ID Browser" onKeyDown={event=>{
@@ -143,6 +146,7 @@ export function MissionBrowser({titleId,scenario,assessment,movements,onAdd,onCl
       {glance.service&&<ActionButton variant="ghost" size="sm" className="si-mobile-preview" onClick={onShowCanvas}><Eye size={13}/>View Route</ActionButton>}
     </div>}
     </div>
-    <footer className="si-mission-submit"><ActionButton type="submit" disabled={!submitIds.length}><Plus size={14}/>{replacing?'Replace Mission':submitIds.length?'Add '+submitIds.length+(submitIds.length===1?' Mission':' Missions'):'Add Missions'}</ActionButton></footer>
+    <footer className="si-mission-submit"><ActionButton type="submit" disabled={!submitIds.length}>{lookupOnly?<Search size={14}/>:<Plus size={14}/>}
+      {lookupOnly?'Find matching ASPs':replacing?'Replace Mission':submitIds.length?'Add '+submitIds.length+(submitIds.length===1?' Mission':' Missions'):'Add Missions'}</ActionButton></footer>
   </form>;
 }

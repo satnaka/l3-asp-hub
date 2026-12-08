@@ -27,9 +27,8 @@ export function AspInsights({trigger, matchedMissionRoutes = [], unavailable, ch
   if (!trigger && !matchedByMission && !changes) return null;
   return <PopoverGroup className="l3-insights">
     {(matchedByMission || trigger)&&<Insight label="Why this ASP?">
-      {matchedByMission
-        ? <DetailList title="Matching missions and routes" entries={matchedMissionRoutes.map(describeMissionMatch)}/>
-        : <DetailList title={(originalIncident ? 'Originally matched ' : 'Matched ') + (trigger.kind === 'primary' ? 'primary trigger' : 'alternative trigger ' + trigger.index)}
+      {matchedByMission&&<DetailList title="Matching missions and routes" entries={matchedMissionRoutes.map(describeMissionMatch)}/>}
+      {trigger&&<DetailList title={(originalIncident ? 'Originally matched ' : 'Matched ') + (trigger.kind === 'primary' ? 'primary trigger' : 'alternative trigger ' + trigger.index)}
             entries={conditionLabels(trigger.group)}/>}
       {unavailable.length>0&&<section><h3>Unavailable movements</h3><ul>
         {unavailable.map(({title,reason})=><li key={title}><strong>{title}</strong> · {reason}</li>)}

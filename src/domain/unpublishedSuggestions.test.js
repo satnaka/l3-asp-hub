@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {emptyScenario, evaluate} from './simulatorEngine.js';
-import {incompleteConditionMatches, matchingMissionScenarios, matchingMovementLineups, matchingUnpublishedScenarios, missionScenarioMatches, missionSuggestionMovements, startConditionQuery, unpublishedSuggestion, updateSimulationConditions} from './unpublishedSuggestions.js';
+import {chooseAspSuggestions, incompleteConditionMatches, matchingMissionScenarios, matchingMovementLineups, matchingUnpublishedScenarios, missionScenarioMatches, missionSuggestionMovements, startConditionQuery, unpublishedSuggestion, updateSimulationConditions} from './unpublishedSuggestions.js';
 import {evaluateMovement} from './manualMovements.js';
 import {snapshotDiagramMovements} from './movementEditing.js';
 import {movementPreview} from '../map/movementPreview.js';
@@ -9,6 +9,41 @@ import {movementPreview} from '../map/movementPreview.js';
 const mission = id => ({kind:'mission', mission:id});
 const shuttle = (from,to,track) => ({kind:'shuttle', from, to, track});
 const record = (id,scenario,updatedAt=1) => ({id, name:id, updatedAt, scenario});
+
+test('the most recent mission or condition lookup drives suggestions when results differ', () => {
+  const point = record('point',{failedPoints:['P12']});
+  const missionAsp = record('mission',{movements:[mission(1541)]});
+  const records = [point, missionAsp];
+  const conditions = matchingUnpublishedScenarios({failedPoints:['P12']}, records);
+  const missions = matchingMissionScenarios([1541], records);
+  assert.deepEqual(chooseAspSuggestions(conditions, missions, true), {matches:[missionAsp], byMission:true, preferred:null});
+  assert.deepEqual(chooseAspSuggestions(conditions, missions, false), {matches:[point], byMission:false, preferred:null});
+  assert.deepEqual(chooseAspSuggestions([], missions, true), {matches:[missionAsp], byMission:true, preferred:null});
+  assert.deepEqual(chooseAspSuggestions(conditions, [], true), {matches:[point], byMission:false, preferred:null});
+  assert.deepEqual(chooseAspSuggestions([], missions, false), {matches:[], byMission:false, preferred:null});
+});
+
+test('either lookup order prefers the shared ASP and retains all matches for the latest selection', () => {
+  const other = record('mission only',{}), joint = record('both',{}), platform = record('platform only',{});
+  const conditions = [platform, {...joint}], missions = [other, joint];
+  const pickedMission = chooseAspSuggestions(conditions, missions, true);
+  assert.deepEqual(pickedMission.matches, [other, joint]);
+  assert.equal(pickedMission.byMission, true);
+  assert.equal(pickedMission.preferred, joint);
+  const pickedTrigger = chooseAspSuggestions(conditions, missions, false);
+  assert.equal(pickedTrigger.byMission, false);
+  assert.equal(pickedTrigger.matches, conditions);
+  assert.equal(pickedTrigger.preferred, conditions[1]);
+  assert.equal(pickedMission.preferred.id, pickedTrigger.preferred.id);
+});
+
+test('multiple shared ASPs use the same tie break when mission and trigger results arrive in different orders', () => {
+  const missions = [record('exact ID',{}), record('same route',{})];
+  const conditions = missions.map(entry => ({...entry})).reverse();
+  for (const missionLast of [true,false]) {
+    assert.equal(chooseAspSuggestions(conditions, missions, missionLast).preferred.id, 'exact ID');
+  }
+});
 
 test('complete lineup lookup compares all Mission IDs and shuttle tracks independently of entry order', () => {
   const track1 = shuttle('3E4','3E6',1), track2 = shuttle('3E4','3E6',2);

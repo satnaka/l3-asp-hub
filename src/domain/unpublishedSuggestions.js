@@ -145,6 +145,17 @@ export function matchingMissionScenarios(selectedMissionIds, records) {
   return missionScenarioMatches(selectedMissionIds, records).map(result => result.record);
 }
 
+export function chooseAspSuggestions(conditionMatches, missionMatches, missionLookupActive) {
+  const byMission = Boolean(missionLookupActive && missionMatches.length);
+  const matches = byMission ? missionMatches : conditionMatches;
+  // Mission rank already accounts for coverage and exact IDs. Use the same
+  // order to resolve ties across the two lists regardless of the last click.
+  const conditionsById = new Map(conditionMatches.map(record => [record.id, record]));
+  const shared = missionMatches.find(record => conditionsById.has(record.id));
+  const preferred = shared && (byMission ? shared : conditionsById.get(shared.id));
+  return {matches, byMission, preferred:preferred ?? null};
+}
+
 export function missionSuggestionMovements(savedSpecs, selectedMissionIds) {
   const saved = normaliseMovements(savedSpecs);
   const replacements = new Map();

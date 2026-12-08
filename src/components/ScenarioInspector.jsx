@@ -189,7 +189,7 @@ export function ScenarioInspector({ scenario, assessment, update, resultTitle, o
   }, [onPreviewMission, panelCollapsed]);
 
   const missionBrowser = showMissions && <MissionBrowser titleId={baseId+'-mission-title'} scenario={scenario} assessment={assessment} movements={canQueryMissions?movements.filter(entry=>!entry.suggested):movements} replacing={missionReplacement}
-    floating={panelCollapsed} missionLookup={missionLookup} onPreview={onPreviewMission} glance={missionGlance} onClose={closeMissions} onShowCanvas={onShowCanvas}
+    floating={panelCollapsed} canQueryMissions={canQueryMissions} missionLookup={missionLookup} onPreview={onPreviewMission} glance={missionGlance} onClose={closeMissions} onShowCanvas={onShowCanvas}
     onAdd={specs=>{if(!canModifyMovements)return;if(missionReplacement)onUpdateMovement(missionReplacement.key,specs[0]);else onAddMovements(specs);closeMissions();if(window.matchMedia('(max-width:1023px)').matches)onShowCanvas();}}/>;
 
   return (
