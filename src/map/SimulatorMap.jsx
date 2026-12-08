@@ -350,6 +350,14 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
   }
   const context=result.manualPreview?result.movementContext:statusLabel.toUpperCase()!==heading?statusLabel:'';
   const loopsWithTurnbacks=committedRoutes.filter(({service:s,path})=>path&&s.kind==='loop'&&s.westPoints?.length&&s.eastPoints?.length);
+  const viewingTriggerTarget=triggerAuthoring?.viewingTarget;
+  const triggerInToolbar=viewingTriggerTarget&&viewport>680;
+  const savedTriggerButton=showEditAction&&directTargetName&&<ScenarioActionButton action="add-trigger" size="sm"
+    variant={viewingTriggerTarget&&!triggerInToolbar?'outline':'ghost'} ref={addTriggerButton}
+    className={triggerInToolbar?'l3-trigger-start':'l3-preview-action l3-saved-trigger-start'}
+    aria-label={'Add trigger to '+directTargetName} disabled={readOnly} onClick={()=>startTrigger(triggerAuthoring.onStartDirect)}>
+    <Plus size={13} aria-hidden/><span>{viewingTriggerTarget?'Add trigger':'Add trigger to '+directTargetName}</span>
+  </ScenarioActionButton>;
   return <section className={'l3-map'+(expanded?' l3-map-expanded':'')} data-theme={theme}
     data-movement-preview={result.manualPreview || undefined} aria-label="Network Canvas">
     <div className="l3-map-header">
@@ -399,10 +407,7 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
           <AspInsights trigger={insightTrigger} unavailable={unavailableMovements} changes={previewChanges}
             originalIncident={!!(previewChanges&&insightTrigger)&&conditionKey(scenario)!==conditionKey(insightTrigger.group)}/>
           {onModifyPreview&&<ActionButton size="sm" variant="ghost" className="l3-preview-action" onClick={onModifyPreview}><Pencil size={12} aria-hidden/>Modify preview</ActionButton>}
-          {showEditAction&&directTargetName&&<ScenarioActionButton action="add-trigger" size="sm" variant="ghost" className="l3-preview-action l3-saved-trigger-start" ref={addTriggerButton}
-            disabled={readOnly} onClick={()=>startTrigger(triggerAuthoring.onStartDirect)}>
-            <Plus size={12} aria-hidden/><span>Add trigger to {directTargetName}</span>
-          </ScenarioActionButton>}
+          {!triggerInToolbar&&savedTriggerButton}
           {showEditAction&&triggerAuthoring?.directTarget&&<AlternativeTriggerMenu key={triggerAuthoring.directTarget.id} entry={triggerAuthoring.directTarget}
             onMenuOpenChange={triggerAuthoring.onManageMenuOpenChange}
             buttonRef={manageTriggerButton} disabled={readOnly} onManage={(group,action)=>{
@@ -479,6 +484,7 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
             <span className="l3-scenario-mode" role="status">{viewMode&&!exploring&&<LockKeyhole size={11} aria-hidden/>}{exploring?'Exploring':viewMode?'View Mode':'Edit Mode'}</span>
             {exploring&&<IconButton label="Return to Saved Scenario" onClick={onResetExploration}><RotateCcw size={15} aria-hidden/></IconButton>}
             {showEditAction&&viewMode&&<IconButton label="Edit Scenario" onClick={()=>{setExpanded(false);onEditScenario?.();}}><Pencil size={15} aria-hidden/></IconButton>}
+            {triggerInToolbar&&savedTriggerButton}
             {showEditAction&&!viewMode&&triggerAuthoring?.canStart&&triggerAuthoring.canStartDraft&&!directTargetName&&<ActionButton size="sm" variant="ghost" ref={addTriggerButton} className="l3-trigger-start"
               aria-label="Add Alternative Trigger" onClick={()=>startTrigger(triggerAuthoring.onStart)}>
               <Plus size={13} aria-hidden/><span>Trigger</span>

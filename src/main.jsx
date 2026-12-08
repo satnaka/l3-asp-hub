@@ -843,6 +843,7 @@ function Shell(){
  }
  const triggerAuthoring={
    active:capturing,canStart:!saving&&!importing,canApply,alternatives,editingIndex:capture?.index,
+   viewingTarget:viewMode&&directTarget?.id===activeSavedId,
    directTarget,directTargetName:directTarget?.name,directAction:capture?.action,canStartDraft:!activeSavedId,
    summary:capture?.unavailable||(primaryDuplicate?'Already used as the primary trigger':otherDuplicate?'Already used by another alternative':capture?.error||(selectedKey?triggerSummary(capture.scenario):'')),
    onManageDirect:(group,action)=>startDirectTrigger(directTarget,'diagram',group,action),
