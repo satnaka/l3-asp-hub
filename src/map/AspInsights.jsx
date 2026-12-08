@@ -3,6 +3,7 @@ import { Popover, PopoverButton, PopoverGroup, PopoverPanel } from '@headlessui/
 import { ChevronDown } from 'lucide-react';
 import { ActionButton } from '../components/ProUI';
 import { conditionLabels } from '../domain/aspInsights.js';
+import { describeMissionMatch } from '../components/MissionRouteUsage.jsx';
 import './aspInsights.css';
 
 function Insight({label, children}) {
@@ -21,13 +22,13 @@ function DetailList({title, entries}) {
   return <section><h3>{title}</h3><ul>{entries.map((entry,index)=><li key={index}>{entry}</li>)}</ul></section>;
 }
 
-export function AspInsights({trigger, missionMatchIds = [], unavailable, changes, originalIncident}) {
-  const matchedByMission = missionMatchIds.length > 0;
+export function AspInsights({trigger, matchedMissionRoutes = [], unavailable, changes, originalIncident}) {
+  const matchedByMission = matchedMissionRoutes.length > 0;
   if (!trigger && !matchedByMission && !changes) return null;
   return <PopoverGroup className="l3-insights">
     {(matchedByMission || trigger)&&<Insight label="Why this ASP?">
       {matchedByMission
-        ? <DetailList title="Selected missions in this ASP" entries={missionMatchIds.map(id=>'Mission ID '+id)}/>
+        ? <DetailList title="Matching missions and routes" entries={matchedMissionRoutes.map(describeMissionMatch)}/>
         : <DetailList title={(originalIncident ? 'Originally matched ' : 'Matched ') + (trigger.kind === 'primary' ? 'primary trigger' : 'alternative trigger ' + trigger.index)}
             entries={conditionLabels(trigger.group)}/>}
       {unavailable.length>0&&<section><h3>Unavailable movements</h3><ul>

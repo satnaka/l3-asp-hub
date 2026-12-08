@@ -42,9 +42,7 @@ export function shuttleSelections(from, to, track) {
     .map(selectedTrack => ({kind:'shuttle', from, to, track:selectedTrack})));
 }
 
-function registeredRoute(record, assessment) {
-  const listed = assessment.services.find(route => route.mission === record.id);
-  if (listed) return listed;
+function registeredRoute(record) {
   // The user confirmed same-platform SH rows. Only row 8's explicit shuttle
   // note supports interpreting REVSH here; other REV codes are separate.
   const namedShuttle = /^(3[A-Z]\d) P[LF]([12]) TO (3[A-Z]\d) P[LF]\2 SH$/.exec(record.description);
@@ -59,6 +57,22 @@ function registeredRoute(record, assessment) {
   return loops.get(record.id);
 }
 
+// A saved route can be recognized even while a restriction prevents its train
+// from running. Only verified geometry can establish equivalence between IDs.
+function registeredRouteKey(route) {
+  if (route?.animation !== 'verified') return null;
+  if (route.kind === 'shuttle') {
+    return movementKey({kind:'shuttle', from:route.from, to:route.to, track:route.fromTrack});
+  }
+  return JSON.stringify([route.kind, route.from, route.to, route.westPoints, route.eastPoints, route.spans]);
+}
+
+const missionRouteKeys = new Map(MISSIONS.map(record => [record.id, registeredRouteKey(registeredRoute(record))]));
+
+export function movementRouteKey(spec) {
+  return spec.kind === 'shuttle' ? movementKey(spec) : missionRouteKeys.get(spec.mission) ?? null;
+}
+
 export function evaluateMovement(input, scenario = {}, assessment = evaluate(scenario)) {
   const spec = readSpec(input);
   if (!spec) return {key:'', spec:null, title:'Invalid Movement', service:null,
@@ -69,7 +83,8 @@ export function evaluateMovement(input, scenario = {}, assessment = evaluate(sce
   const title = record ? 'DID ' + record.id : spec.from + ' ↔ ' + spec.to + ' · Track ' + spec.track;
   const entry = {key, spec, title, service:null};
   if (assessment.status === 'suspended') return {...entry, status:'blocked', reason:assessment.summary};
-  const route = record ? registeredRoute(record, assessment) : shuttle(spec.from, spec.to, spec.track);
+  const route = record ? assessment.services.find(service => service.mission === record.id) ?? registeredRoute(record)
+    : shuttle(spec.from, spec.to, spec.track);
   if (!route) {
     const issue = unresolvedMission[record.id] || (record.id === 2257 &&
       'The origin is printed as 2J1. Its identity on Line 3 needs confirmation.') ||

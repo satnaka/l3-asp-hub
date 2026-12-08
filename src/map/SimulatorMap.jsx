@@ -18,6 +18,7 @@ import { TrackDrawing, MovingTrains } from './TrackDrawing.jsx';
 import { CopyViewLink } from './CopyViewLink.jsx';
 import { AspTimer } from './AspTimer.jsx';
 import { AspInsights } from './AspInsights.jsx';
+import { MissionRouteUsage } from '../components/MissionRouteUsage.jsx';
 import { conditionLabels } from '../domain/aspInsights.js';
 import { ActiveConditions } from './ActiveConditions.jsx';
 import { StrandedTrainMenu } from './StrandedTrainMenu.jsx';
@@ -30,15 +31,6 @@ const Base = memo(TrackDrawing);
 
 function IconButton({label,children,...props}) {
   return <Tip label={label}><ActionButton variant="ghost" size="icon" aria-label={label} title={label} {...props}>{children}</ActionButton></Tip>;
-}
-
-function EditingMissionMatches({records}) {
-  if (!records.length) return null;
-  if (records.length === 1) return <p className="l3-mission-matches">Suggested ASP · {records[0].name}</p>;
-  return <details className="l3-route-details l3-mission-matches">
-    <summary>Suggested ASPs · {records.length}</summary>
-    <div><ul>{records.map(record=><li key={record.id}>{record.name}</li>)}</ul></div>
-  </details>;
 }
 
 function DiagramZoom({compact,zoom,onChange,onFit}) {
@@ -179,7 +171,7 @@ function Playback({scene,colors,playing,speed,slider,clock,resetKey,showTrainMar
 
 export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession=timerSession,result,onPointClick,onPoint,onStationClick,onAddStrandedTrain,onRemoveStrandedTrain,onMoveStrandedTrain,onUpdateStrandedTrainId,theme='light',view:outerView,onViewChange,scenarioName,titleOverride,titleEditor,
   canUndo=false,canRedo=false,onUndo,onRedo,onConditionsChange,onStartTour,shareCamera,onCreateViewLink,showTrainMarkers=false,onTrainMarkersChange,
-  insightTrigger,missionMatchIds,editingMissionMatches=[],unavailableMovements=[],previewChanges,independentPreview,onReturn,onModifyPreview,onExitAspPreview,suggestions,suggestionId,onSuggestionChange,missionGlance,areaPreview,onEditScenario,onSaveScenario,scenarioSaved=false,readOnly=false,viewMode=readOnly,showEditAction=true,
+  insightTrigger,matchedMissionRoutes,routeUsage,unavailableMovements=[],previewChanges,independentPreview,onReturn,onModifyPreview,onExitAspPreview,suggestions,suggestionId,onSuggestionChange,missionGlance,areaPreview,onEditScenario,onSaveScenario,scenarioSaved=false,readOnly=false,viewMode=readOnly,showEditAction=true,
   exploring=false,onResetExploration,triggerAuthoring}) {
   const reduceMotion=useReducedMotion();
   const toolbarRef=useRef(null);
@@ -413,8 +405,8 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
               {suggestions.map((record,index)=><option value={record.id} key={record.id}>{index+1} of {suggestions.length} · {record.name}</option>)}
             </select>
           </label>:context&&<p>{context}</p>}
-          <EditingMissionMatches records={editingMissionMatches}/>
-          <AspInsights trigger={insightTrigger} missionMatchIds={missionMatchIds} unavailable={unavailableMovements} changes={previewChanges}
+          {routeUsage&&<MissionRouteUsage {...routeUsage}/>}
+          <AspInsights trigger={insightTrigger} matchedMissionRoutes={matchedMissionRoutes} unavailable={unavailableMovements} changes={previewChanges}
             originalIncident={!!(previewChanges&&insightTrigger)&&conditionKey(scenario)!==conditionKey(insightTrigger.group)}/>
           {onModifyPreview&&<ActionButton size="sm" variant="ghost" className="l3-preview-action" onClick={onModifyPreview}><Pencil size={12} aria-hidden/>Modify preview</ActionButton>}
           {!triggerInToolbar&&savedTriggerButton}

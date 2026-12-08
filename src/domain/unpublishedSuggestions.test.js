@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {emptyScenario, evaluate} from './simulatorEngine.js';
-import {matchingMissionScenarios, matchingUnpublishedScenarios, startConditionQuery, unpublishedSuggestion, updateSimulationConditions} from './unpublishedSuggestions.js';
+import {matchingMissionScenarios, matchingUnpublishedScenarios, missionScenarioMatches, missionSuggestionMovements, startConditionQuery, unpublishedSuggestion, updateSimulationConditions} from './unpublishedSuggestions.js';
 import {evaluateMovement} from './manualMovements.js';
 import {snapshotDiagramMovements} from './movementEditing.js';
 import {movementPreview} from '../map/movementPreview.js';
@@ -10,7 +10,7 @@ const mission = id => ({kind:'mission', mission:id});
 const shuttle = (from,to,track) => ({kind:'shuttle', from, to, track});
 const record = (id,scenario,updatedAt=1) => ({id, name:id, updatedAt, scenario});
 
-test('mission suggestions use all selected IDs and rank matching published ASPs before drafts', () => {
+test('mission suggestions rank complete matches first and preserve published order for ties', () => {
   const full = {movements:[mission('1563'), shuttle('3E4','3E6',1), mission(1616)]};
   const published = {...record('published',full,1), publishedAt:10};
   const recent = record('newest',full,7);
@@ -20,9 +20,76 @@ test('mission suggestions use all selected IDs and rank matching published ASPs 
   const records = [olderB, single, recent, published, olderA];
   const before = structuredClone(records);
   assert.deepEqual(matchingMissionScenarios([1563],records),[published,single,recent,olderA,olderB]);
-  assert.deepEqual(matchingMissionScenarios([1616,'1563'],records),[published,recent,olderA,olderB]);
-  assert.deepEqual(matchingMissionScenarios([1563,1539],records),[]);
+  assert.deepEqual(matchingMissionScenarios([1616,'1563'],records),[published,recent,olderA,olderB,single]);
+  assert.deepEqual(matchingMissionScenarios([1563,1539],records),[published,single,recent,olderA,olderB]);
   assert.deepEqual(records,before);
+});
+
+test('1541 and 1594 find either existing ASP separately or together, excluding other turnbacks', () => {
+  const west = record('west',{movements:[mission('1541')]});
+  const east = record('east',{movements:[mission(1594)]});
+  const both = record('both',{movements:[mission(1541),mission(1594)]});
+  const different = record('other turnbacks',{movements:[mission(1540),mission(1593),mission(1596)]});
+  const records = [different, east, west, both];
+  assert.deepEqual(matchingMissionScenarios([1541],records),[both,west]);
+  assert.deepEqual(matchingMissionScenarios([1594],records),[both,east]);
+  const exact = id => ({mission:id,saved:mission(id),exact:true});
+  assert.deepEqual(missionScenarioMatches([1541,'1594','1541'],records),[
+    {record:both,matches:[exact(1541),exact(1594)]},
+    {record:east,matches:[exact(1594)]},
+    {record:west,matches:[exact(1541)]},
+  ]);
+});
+
+test('verified loop aliases find the same physical route while keeping the selected and stored IDs distinct', () => {
+  const alias = {...record('alias',{movements:[mission(1586)]}),publishedAt:10};
+  const exact = record('exact',{movements:[mission(1586),mission(1617)]});
+  const different = record('other turnback',{movements:[mission(1618)]});
+  assert.deepEqual(missionScenarioMatches([1617],[alias,exact,different]),[
+    {record:exact,matches:[{mission:1617,saved:mission(1617),exact:true}]},
+    {record:alias,matches:[{mission:1617,saved:mission(1586),exact:false}]},
+  ]);
+});
+
+test('named shuttles recognize reversed manual shuttles on the same track and alternate mission IDs', () => {
+  const reverse = shuttle('3B1','3A1',1);
+  const manual = record('manual',{movements:[reverse]});
+  const otherId = record('registered',{movements:[mission(2226)]});
+  const different = record('different track or endpoints',{movements:[shuttle('3B1','3A1',2),shuttle('3B2','3A1',1)]});
+  assert.deepEqual(missionScenarioMatches([1331],[different,otherId,manual]),[
+    {record:manual,matches:[{mission:1331,saved:reverse,exact:false}]},
+    {record:otherId,matches:[{mission:1331,saved:mission(2226),exact:false}]},
+  ]);
+});
+
+test('untraced missions still match their own ID without treating missing geometry as a common route', () => {
+  const exact = record('exact',{movements:[mission(1115)]});
+  const unknown = record('different unknown',{movements:[mission(1114)]});
+  assert.deepEqual(missionScenarioMatches([1115],[unknown,exact]),[
+    {record:exact,matches:[{mission:1115,saved:mission(1115),exact:true}]},
+  ]);
+});
+
+test('using a saved route alias in a suggestion draws one train with the selected ID and preserves the source', () => {
+  const saved = record('east',{movements:[mission(1617),shuttle('3A1','3B1',2)]});
+  const before = structuredClone(saved);
+  const specs = missionSuggestionMovements(saved.scenario.movements,[1586]);
+  const live = {emptyStart:true, movements:[mission(1586)]};
+  const assessment = evaluate(live);
+  const suggestion = unpublishedSuggestion(saved,live,assessment,specs);
+  const diagram = movementPreview({...assessment,...suggestion},[evaluateMovement(mission(1586),live,assessment)],true);
+  assert.deepEqual(diagram.services.map(service=>service.mission??service.id),['sh-3A1-3B1-2',1586]);
+  assert.deepEqual(saved,before);
+});
+
+test('projection retains explicit IDs on a shared route, including reversed shuttles, and unknown exact IDs', () => {
+  const manual = shuttle('3B1','3A1',1);
+  const saved = [mission(1115),manual,mission(1541),mission(2226)];
+  assert.deepEqual(missionSuggestionMovements(saved,[1115,1331,2226,1594]),[
+    mission(1115),mission(1331),mission(2226),mission(1541),
+  ]);
+  assert.deepEqual(missionSuggestionMovements([mission(1617)],[1586,1617]),[mission(1586),mission(1617)]);
+  assert.deepEqual(missionSuggestionMovements(saved,[]),saved);
 });
 
 test('empty choices, implicit normal service and manual shuttles do not create a mission match', () => {

@@ -1,4 +1,4 @@
-import {evaluateMovement, normaliseMovements} from './manualMovements.js';
+import {evaluateMovement, movementRouteKey, normaliseMovements} from './manualMovements.js';
 import {conditionKey, normalizeTriggerGroup} from './scenarioTriggers.js';
 import {emptyScenario} from './simulatorEngine.js';
 
@@ -57,20 +57,64 @@ export function matchingUnpublishedScenarios(scenario, records) {
   return records.filter(record => triggerIndex(record, key) >= 0).sort(recentFirst);
 }
 
-export function matchingMissionScenarios(selectedMissionIds, records) {
-  if (!selectedMissionIds.length) return [];
-  const selected = selectedMissionIds.map(Number);
-  return records.filter(record => {
-    const saved = normaliseMovements(record.scenario?.movements);
-    return selected.every(id => saved.some(spec => spec.kind === 'mission' && spec.mission === id));
-  }).sort((left, right) => Number(Boolean(right.publishedAt)) - Number(Boolean(left.publishedAt))
-    || recentFirst(left, right));
+function selectedMissions(ids) {
+  return normaliseMovements(ids.map(mission => ({kind:'mission',mission})));
 }
 
-export function unpublishedSuggestion(record, scenario, assessment) {
+export function missionScenarioMatches(selectedMissionIds, records) {
+  const selected = selectedMissions(selectedMissionIds).map(spec => ({mission:spec.mission, route:movementRouteKey(spec)}));
+  if (!selected.length) return [];
+  const results = [];
+  for (const record of records) {
+    const movements = normaliseMovements(record.scenario?.movements);
+    const byId = new Map(), byRoute = new Map();
+    for (const spec of movements) {
+      if (spec.kind === 'mission') byId.set(spec.mission, spec);
+      const route = movementRouteKey(spec);
+      if (route && !byRoute.has(route)) byRoute.set(route, spec);
+    }
+    const matches = [];
+    for (const {mission, route} of selected) {
+      const saved = byId.get(mission) ?? byRoute.get(route);
+      if (saved) matches.push({mission, saved, exact:saved.kind === 'mission' && saved.mission === mission});
+    }
+    if (matches.length) results.push({record, matches});
+  }
+  const exactCount = result => result.matches.filter(match => match.exact).length;
+  return results.sort((left, right) => right.matches.length - left.matches.length
+    || exactCount(right) - exactCount(left)
+    || Number(Boolean(right.record.publishedAt)) - Number(Boolean(left.record.publishedAt))
+    || recentFirst(left.record, right.record));
+}
+
+export function matchingMissionScenarios(selectedMissionIds, records) {
+  return missionScenarioMatches(selectedMissionIds, records).map(result => result.record);
+}
+
+export function missionSuggestionMovements(savedSpecs, selectedMissionIds) {
+  const saved = normaliseMovements(savedSpecs);
+  const replacements = new Map();
+  for (const mission of selectedMissions(selectedMissionIds)) {
+    const route = movementRouteKey(mission);
+    if (!route) continue;
+    if (!replacements.has(route)) replacements.set(route, []);
+    replacements.get(route).push(mission);
+  }
+  if (!replacements.size) return saved;
+  return saved.flatMap(spec => {
+    const route = movementRouteKey(spec);
+    const chosen = replacements.get(route);
+    if (!chosen) return [spec];
+    // Emit all explicitly chosen IDs at the first saved occurrence of this route.
+    replacements.set(route, []);
+    return chosen;
+  });
+}
+
+export function unpublishedSuggestion(record, scenario, assessment, specs=record.scenario.movements) {
   const services = [];
   const blocked = [];
-  for (const spec of normaliseMovements(record.scenario.movements)) {
+  for (const spec of normaliseMovements(specs)) {
     const checked = evaluateMovement(spec, scenario, assessment);
     if (checked.service) services.push(checked.service);
     else blocked.push({title:checked.title, reason:checked.reason});

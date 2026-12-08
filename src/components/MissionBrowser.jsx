@@ -5,6 +5,8 @@ import {MISSIONS} from '../domain/catalog';
 import {evaluateMovement} from '../domain/manualMovements';
 import {missionClarifications, missionDescription} from '../domain/missionClarifications';
 import {searchMissions} from '../domain/missionSearch';
+import {missionScenarioMatches} from '../domain/unpublishedSuggestions.js';
+import {MissionRouteUsage} from './MissionRouteUsage.jsx';
 import {STATIONS} from '../domain/network';
 import {ActionButton} from './ProUI';
 import {Checkbox} from './beui/motion/checkbox';
@@ -21,7 +23,7 @@ function AvailabilityChoices({resultsId}) {
   </div>;
 }
 
-export function MissionBrowser({titleId,scenario,assessment,movements,onAdd,onClose,onPreview,glance,onShowCanvas,replacing=null,floating=false}) {
+export function MissionBrowser({titleId,scenario,assessment,movements,onAdd,onClose,onPreview,glance,onShowCanvas,replacing=null,floating=false,missionLookup}) {
   const reduceMotion=useReducedMotion();
   const entryMotion={initial:reduceMotion?false:{opacity:0},animate:{opacity:1},transition:{duration:reduceMotion?0:0.14,ease:EASE_OUT}};
   const [query,setQuery]=useState('');
@@ -43,6 +45,15 @@ export function MissionBrowser({titleId,scenario,assessment,movements,onAdd,onCl
     :searchResult.matches,[onlyAvailable,screened,searchResult]);
   const canApplyTypedId=exactId!==null&&!added.has(exactId)&&(!onlyAvailable||Boolean(screened.get(exactId)?.service));
   const submitIds=pending.length?pending:canApplyTypedId?[exactId]:[];
+  const currentIds=missionLookup?.missionIds;
+  const replacementId=replacing?.spec.mission;
+  const lookupIds=useMemo(()=>{
+    if(!currentIds||(!selected.length&&exactId===null))return [];
+    const existing=currentIds.filter(id=>id!==replacementId);
+    const picking=replacementId ? [selected[0]??exactId] : [...selected,...(exactId===null?[]:[exactId])];
+    return [...new Set([...existing,...picking])];
+  },[currentIds,replacementId,selected,exactId]);
+  const usage=useMemo(()=>lookupIds.length?missionScenarioMatches(lookupIds,missionLookup.records):[],[lookupIds,missionLookup?.records]);
   useLayoutEffect(()=>{if(results.current)results.current.scrollTop=0;},[query,scope,from,to,availability]);
   useEffect(()=>{search.current?.focus();return()=>onPreview(null);},[onPreview]);
   useEffect(()=>{onPreview(query.trim()||from||to?matches[0]?.id??null:null);},[query,from,to,matches,onPreview]);
@@ -102,6 +113,7 @@ export function MissionBrowser({titleId,scenario,assessment,movements,onAdd,onCl
         <AvailabilityChoices resultsId={titleId+'-results'}/>
       </AnimatedSelect>
       <small className="si-mission-count" role="status" aria-atomic="true">{matches.length} {matches.length===1?'match':'matches'} · {pending.length} selected{added.size?' · '+added.size+' added':''}</small>
+      {missionLookup&&<MissionRouteUsage {...missionLookup} missionIds={lookupIds} results={usage}/>}
       {pending.length>0&&<ul className="si-mission-picks" aria-label={replacing?'Replacement Mission':'Missions to Add'}>{pending.map(id=><motion.li key={id} {...entryMotion}>
         <ActionButton variant="outline" size="sm" aria-label={'Remove DID '+id+' from selection'} onClick={()=>setSelected(ids=>ids.filter(value=>value!==id))}>DID {id}<X size={11}/></ActionButton>
       </motion.li>)}</ul>}
