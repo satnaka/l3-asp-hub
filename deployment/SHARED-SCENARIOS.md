@@ -11,7 +11,7 @@ User scenarios are stored in Cloudflare D1 and exposed by Cloudflare Pages Funct
 
 Apply the numbered SQL files in `migrations/` in order to each database. The API uses the environment's `SCENARIOS_DB` binding. Preview deployments use the preview database. Migration 0003 transfers Test 13A’s existing alternative trigger to its saved record and preserves its last-edited timestamp.
 
-Unpublished Scenarios supplies the simulator’s saved suggestions. The API accepts historical document identifiers on older payloads. The retired 23-plan data resides in `tests/fixtures/published-plans.js` for archived regression tests.
+Both libraries supply simulator suggestions. Migration 0004 adds nullable approval metadata. Existing records start as drafts. Approval retains the record ID, scenario content and edit history, and records the publication time and approver. Published ASPs open in view mode. Migration 0005 provides session-bound TAN confirmations for editing and deleting individual published ASPs. Editors enter the on-screen code during its 30-second lifetime and explicitly confirm the action after the countdown. A verified confirmation awaits this final click for up to two minutes. Opening the editor grants one save of the reviewed revision within the same sign-in session. The API accepts historical document identifiers on older payloads. The retired 23-plan data resides in `tests/fixtures/published-plans.js` for archived regression tests.
 
 ## Collaboration Contract
 
@@ -61,3 +61,5 @@ node --test server/scenarios-api.test.js
 ```
 
 The integration suite exercises actual SQLite, including concurrent revision conflicts, idempotent saves/imports, soft deletion, revision history, validation and protection of all 23 source plans. The local adapter is never imported by production Pages Functions or the browser bundle.
+
+The default collection lists drafts. Use `?scope=published` for the ASP Library or `?scope=all` for both. Editors publish one draft with `POST /api/scenarios/:id/approve` and its current revision. For a bulk action, read `?scope=draft-summary`, then POST its count and version to `?bulk=approve` or `?bulk=delete`. A concurrent library change requires fresh confirmation.

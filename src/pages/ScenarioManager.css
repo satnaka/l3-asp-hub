@@ -133,3 +133,15 @@
   .sm-row .sm-trigger { padding-inline-start:32px; }
 }
 @media (prefers-reduced-motion:reduce) { .sm-spin { animation:none; } .sm-expand svg { transition:none; } }
+
+.sm-header-actions { display:flex; align-items:center; gap:6px; }
+.tan-layer .studio-dialog { width:min(360px,calc(100vw - 32px)); }
+.tan-form { display:grid; gap:12px; }
+.tan-name { overflow-wrap:anywhere; }
+.tan-status, .tan-status > span { display:flex; align-items:center; gap:6px; }
+.tan-status { justify-content:space-between; color:var(--muted-foreground); font-size:12px; font-variant-numeric:tabular-nums; }
+.tan-code { display:block; text-align:center; font:600 26px/1.5 ui-monospace,monospace; letter-spacing:.2em; background:var(--muted); border-radius:var(--control-radius); }
+.tan-form p { font-size:13px; color:var(--muted-foreground); }
+.tan-form .tan-error { color:var(--control-danger); }
+
+.tan-help { display:inline-flex; align-items:center; gap:6px; cursor:help; }

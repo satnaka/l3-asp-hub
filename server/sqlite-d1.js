@@ -9,6 +9,12 @@ export function createSqliteD1(filename = ':memory:') {
   sqlite.exec(readFileSync(new URL('../migrations/0001_shared_scenarios.sql', import.meta.url), 'utf8'));
   sqlite.exec(readFileSync(new URL('../migrations/0002_editor_accounts.sql', import.meta.url), 'utf8'));
   sqlite.exec(readFileSync(new URL('../migrations/0003_test13a_alternative_trigger.sql', import.meta.url), 'utf8'));
+  if (!sqlite.prepare("SELECT 1 FROM pragma_table_info('shared_scenarios') WHERE name='published_at'").get()) {
+    sqlite.exec('BEGIN');
+    sqlite.exec(readFileSync(new URL('../migrations/0004_publish_scenarios.sql', import.meta.url), 'utf8'));
+    sqlite.exec('COMMIT');
+  }
+  sqlite.exec(readFileSync(new URL('../migrations/0005_scenario_tans.sql', import.meta.url), 'utf8'));
   return {
     sqlite,
     prepare(sql) {

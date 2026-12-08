@@ -29,12 +29,13 @@ import {useScenarioHistory} from './useScenarioHistory';
 import {scenarioHistoryShortcut} from './domain/scenarioHistory';
 import {makeViewLink,readViewLink,sharedMovements} from './domain/viewLink.js';
 import {openAspPreview, changeAspPreview, aspPreviewTitle} from './domain/aspPreview.js';
-import {getSharedScenario,createSharedScenario,duplicateSharedScenario,updateSharedScenario,deleteSharedScenario,addSharedScenarioTrigger,updateSharedScenarioTrigger,removeSharedScenarioTrigger,sharedRevisionNumber} from './domain/sharedScenarios';
+import {scenarioTan,updatePublishedScenario,deletePublishedScenario,approveSharedScenario,changeAllDrafts,draftSummary,getSharedScenario,createSharedScenario,duplicateSharedScenario,updateSharedScenario,deleteSharedScenario,addSharedScenarioTrigger,updateSharedScenarioTrigger,removeSharedScenarioTrigger,sharedRevisionNumber} from './domain/sharedScenarios';
 import {resetAspTimer} from './map/AspTimer';
 import {Controls} from './ScenarioControls';
 import {ResultPanel} from './Results';
 import {Catalog} from './pages/Catalog';
 import {ScenarioManager} from './pages/ScenarioManager';
+import {PublishedTanPanel} from './pages/PublishedTanPanel';
 import {normalizeSavedScenarios,scenarioSnapshot,scenarioRecordRevision} from './domain/scenarioLibrary';
 import {Dialog} from './Dialog';
 import {titleCase} from './titleCase';
@@ -42,7 +43,7 @@ import './studio.css';
 import './workspace.css';
 import './beui-theme.css';
 import './interaction-motion.css';
-const pages=[['simulator','Service Simulator',Activity],['saved','Unpublished Scenarios',FilePenLine],['missions','Mission Register',Route],['areas','Protection Areas',ShieldCheck]];
+const pages=[['simulator','Service Simulator',Activity],['saved','Unpublished Scenarios',FilePenLine],['asp-library','ASP Library',BookOpen],['missions','Mission Register',Route],['areas','Protection Areas',ShieldCheck]];
 function hasEditableAlternatives(entry){
  return !!entry&&normalizeAlternativeTriggers(entry.scenario.alternativeTriggers,entry.scenario).length>0;
 }
@@ -182,7 +183,11 @@ function Shell(){
    if(id)canvas.querySelector('[data-point="'+CSS.escape(id)+'"]')?.setAttribute('data-inspector-preview','');
  },[]);
  const [drawer,setDrawer]=useState(null),[modal,setModal]=useState(null);
- const library=useSharedScenarios(validScenario),saved=library.items;
+ const library=useSharedScenarios(validScenario), records=library.items;
+ const saved=useMemo(()=>records.filter(item=>!item.publishedAt),[records]);
+ const published=useMemo(()=>records.filter(item=>item.publishedAt),[records]);
+ const [review,setReview]=useState(null);
+ const [tanRequest,setTanRequest]=useState(null),[publishedGrant,setPublishedGrant]=useState(null);
  const [localSaved]=useState(()=>normalizeSavedScenarios(read('saved',[]),validScenario));
  const [publishedLocal,setPublishedLocal]=useState(()=>read('publishedLocal',{}));
  const localPending=localSaved.filter(entry=>!publishedLocal[entry.id]?.done);
@@ -190,10 +195,11 @@ function Shell(){
  const operation=useRef(false),pendingCreates=useRef(new Map()),draftCreateId=useRef(null);
  const [name,setName]=useState(''),[description,setDescription]=useState(''),[saveIntent,setSaveIntent]=useState(null);
  const [catalog,setCatalog]=useState({key:0,q:'',detail:null});
- const [hiddenPresets,setHiddenPresets]=useState(()=>{const ids=read('hiddenPresets',[]);return Array.isArray(ids)?ids.filter(id=>PRESETS.some(p=>p.id===id)):[];});
  const [activeSavedId,setActiveSavedId]=useState(()=>sharedRevisionNumber(startup.editing?.revision)!==null?startup.editing.activeId??null:null);
  const [editMode,setEditMode]=useState(false);
- const viewMode=Boolean(activeSavedId)&&!editMode;
+ const activeSaved=records.find(item=>item.id===activeSavedId);
+ const editingPublished=!!activeSaved?.publishedAt&&publishedGrant?.id===activeSaved.id&&publishedGrant.revision===activeSaved.revision&&auth.user?.id===publishedGrant.userId;
+ const viewMode=Boolean(activeSavedId)&&(!editMode||(activeSaved?.publishedAt&&!editingPublished));
  const exploring=viewMode&&exploration!==null;
  const removingTrigger=capture?.action==='remove';
  const capturing=Boolean(capture&&!removingTrigger&&auth.user&&(capture.target||!viewMode));
@@ -226,7 +232,7 @@ function Shell(){
    await auth.logout();setAccountOpen(false);setEditMode(false);setDrawer(null);notify('Signed Out');
  }
  useEffect(()=>{if(!auth.user){
-   setTour(null);setCapture(null);setEditMode(false);setAccountOpen(false);setDrawer(null);setDeleteTarget(null);
+   setTanRequest(null);setPublishedGrant(null);setReview(null);setTour(null);setCapture(null);setEditMode(false);setAccountOpen(false);setDrawer(null);setDeleteTarget(null);
    setModal(current=>current==='delete'||current==='save'?null:current);
  }},[auth.user?.id]);
  useEffect(()=>{
@@ -264,23 +270,22 @@ function Shell(){
  const baseAssessment=useMemo(()=>evaluate(scenario),[scenario]);
  const hasIncident=Boolean(scenario.failedPoints.length||scenario.ra.length||scenario.tp.length||scenario.blockedTracks.length);
  const [preferredSuggestion,setPreferredSuggestion]=useState(null);
- const matches=useMemo(()=>useSavedMovements||library.error?[]:matchingUnpublishedScenarios(scenario,saved),[scenario,saved,useSavedMovements,library.error]);
+ const matches=useMemo(()=>useSavedMovements||library.error?[]:matchingUnpublishedScenarios(scenario,records),[scenario,records,useSavedMovements,library.error]);
  const suggestion=matches.find(record=>record.id===preferredSuggestion)??matches[0];
- const activeSaved=saved.find(item=>item.id===activeSavedId);
  const result=useMemo(()=>{
    if(aspPreview)return {...baseAssessment,title:aspPreviewTitle(aspPreview),services:[],movementContext:aspPreview.history.present===aspPreview.original?(aspPreview.context??'Preview only'):'Preview only'};
    if(useSavedMovements)return {...baseAssessment,title:capturing?'Alternative Trigger':activeSaved?.name||'Unpublished Scenario',
      summary:'Saved train movements for this scenario.',services:[],
-     movementContext:viewingSavedAlternative?'Alternative Trigger · '+triggerSummary(scenario):'Unpublished Scenario'};
+     movementContext:viewingSavedAlternative?'Alternative Trigger · '+triggerSummary(scenario):activeSaved?.publishedAt?'Published ASP':'Unpublished Scenario'};
    if(!hasIncident)return baseAssessment;
    if(!suggestion){
-     const title=library.error?'Unpublished Scenarios Unavailable':library.loading?'Loading Unpublished Scenarios…':'No Matching Unpublished Scenario';
+     const title=library.error?'Scenario Library Unavailable':library.loading?'Loading Scenarios…':'No Matching ASP';
      return {...baseAssessment,title,summary:library.error||title,services:[],movementContext:''};
    }
    const {services,blocked}=unpublishedSuggestion(suggestion,scenario,baseAssessment);
    return {...baseAssessment,title:suggestion.name,status:services.length?'candidate':baseAssessment.status,
-     summary:'Suggested ASP from Unpublished Scenarios.',movementContext:'Suggested ASP',services,blocked};
- },[aspPreview,useSavedMovements,viewingSavedAlternative,capturing,activeSaved?.name,baseAssessment,hasIncident,suggestion,scenario,library.error,library.loading]);
+     summary:suggestion.publishedAt?'Suggested ASP from the ASP Library.':'Suggested ASP from Unpublished Scenarios.',movementContext:'Suggested ASP',services,blocked};
+ },[aspPreview,useSavedMovements,viewingSavedAlternative,capturing,activeSaved?.name,activeSaved?.publishedAt,baseAssessment,hasIncident,suggestion,scenario,library.error,library.loading]);
  const clearScenarioPreview=()=>{clearPresetLink();setPreview(null);setGlanceMission(null);setAreaPreview(null);};
  const applyScenario=(v,mode='edit')=>{clearScenarioPreview();scenarioHistory[mode](v);};
  function resetExploration(){clearScenarioPreview();setPreferredSuggestion(null);setExploration(null);}
@@ -377,7 +382,6 @@ function Shell(){
    return()=>window.removeEventListener('storage',sync);
  },[dirty]);
  useEffect(()=>{if(!dirty)return;const warn=event=>{event.preventDefault();event.returnValue='';};window.addEventListener('beforeunload',warn);return()=>window.removeEventListener('beforeunload',warn);},[dirty]);
- const libraryPresets=PRESETS.filter(item=>!hiddenPresets.includes(item.id));
  const movements=useMemo(()=>scenario.movements.map(spec=>evaluateMovement(spec,scenario,result)),[scenario,result]);
  function addMovements(specs) {
    if(capturing||operation.current)return [];
@@ -400,23 +404,22 @@ function Shell(){
    return Array.isArray(spec)?normaliseMovements(spec).map(item=>evaluateMovement(item,scenario,result)):evaluateMovement(spec,scenario,result);
  }
  function go(id,options={}){setMobilePane('canvas');setCatalog({key:Date.now(),q:options.q||'',detail:options.detail||null});setPage(id);setModal(null);setDrawer(null);if(location.hash!=='#'+id&&!(sharedView&&id==='simulator'&&page==='simulator'))location.hash=id;window.scrollTo({top:0});}
- function switchWorkspace(next,id=null,revision=scenarioRecordRevision(saved.find(item=>item.id===id)),startingNew=false){
+ function switchWorkspace(next,id=null,revision=scenarioRecordRevision(records.find(item=>item.id===id)),startingNew=false){
    setTour(current=>startingNew&&current?.kind==='create'?{...current,started:true}:null);
-   draftCreateId.current=null;
+   draftCreateId.current=null;setPublishedGrant(null);
    if(sharedView){history.replaceState(history.state,'','#simulator');setSharedView(null);}
    setAspPreview(null);
    setDraftTitle(null);setCapture(null);setExploration(null);setPreferredSuggestion(null);resetAspTimer();setTimerSession(i=>i+1);applyScenario(next,'reset');setActiveSavedId(id);setEditMode(!id);
    setDraftBaseline(scenarioSnapshot(validScenario(next)));setActiveRevision(revision);go('simulator');
  }
  function requestSwitch(action){if(operation.current){notify('Please wait for the unpublished library update.');return;}if(dirty){pendingSwitch.current=action;setModal('unsaved');}else action();}
- function loadPreset(id){const p=PRESETS.find(x=>x.id===id);if(p)requestSwitch(()=>switchWorkspace(p.scenario));}
  function loadSaved(entry,editing=false){
    if(editing&&!requireLogin(()=>loadSaved(entry,true)))return;
    requestSwitch(async()=>{
      operation.current=true;setSaving(true);
      try{
        const current=library.accept(await getSharedScenario(entry.id));
-       switchWorkspace(current.scenario,current.id,scenarioRecordRevision(current));if(editing)setEditMode(true);notify((editing?'Editing ':'Viewing ')+current.name);
+       switchWorkspace(current.scenario,current.id,scenarioRecordRevision(current));if(editing&&!current.publishedAt)setEditMode(true);notify((editing&&!current.publishedAt?'Editing ':'Viewing ')+current.name);
      }catch(error){setModal(null);notify(error.message,'error');library.refresh();}
      finally{operation.current=false;setSaving(false);}
    });
@@ -504,7 +507,7 @@ function Shell(){
    setDescription(activeSaved?.description||'');setSaveIntent({...diagramSaveIntent(copy),after});setModal('save');
  }
  function renameScenario(entry){if(!requireLogin(()=>renameScenario(entry)))return;setName(entry.name);setDescription(entry.description||'');setSaveIntent({kind:'metadata',id:entry.id,revision:scenarioRecordRevision(entry)});setModal('save');}
- function beginEdit(tab=null){if(operation.current||aspPreview||capturing)return;if(!requireLogin(()=>beginEdit(tab)))return;resetExploration();setCapture(null);setEditMode(true);setModal(null);setDrawer(tab);}
+ function beginEdit(tab=null){if(activeSaved?.publishedAt){requestPublished('edit',activeSaved);return;}if(operation.current||aspPreview||capturing)return;if(!requireLogin(()=>beginEdit(tab)))return;resetExploration();setCapture(null);setEditMode(true);setModal(null);setDrawer(tab);}
  function saveFromDiagram(){
    if(aspPreview||viewMode||!requireLogin(saveFromDiagram))return;
    if(capturing||operation.current)return;
@@ -524,8 +527,9 @@ function Shell(){
      const savedConfiguration=intent.kind==='metadata'||intent.titleOnly
        ?(await getSharedScenario(intent.id)).scenario:intent.configuration;
      const data={name:saveName,description:direct?.description??description,scenario:savedConfiguration};
+     const changes={...data,revision:sharedRevisionNumber(intent.revision)};
      const returned=intent?.id
-       ?await updateSharedScenario(intent.id,{...data,revision:sharedRevisionNumber(intent.revision)})
+       ?(editingPublished&&intent.id===activeSavedId?await updatePublishedScenario(intent.id,changes,publishedGrant.tan):await updateSharedScenario(intent.id,changes))
        :await createSharedScenario({...data,id:intent?.createId??crypto.randomUUID()});
      const entry=library.accept(returned);
      if(intent?.kind!=='metadata'){
@@ -535,6 +539,7 @@ function Shell(){
        setDraftTitle(null);setCapture(null);applyScenario(entry.scenario,'replace');setActiveSavedId(entry.id);setDraftBaseline(scenarioSnapshot(entry.scenario));
        setActiveRevision(scenarioRecordRevision(entry));setEditMode(false);setDrawer(null);
      }else if(entry.id===activeSavedId&&activeRevision===intent.revision)setActiveRevision(scenarioRecordRevision(entry));
+     if(editingPublished)setPublishedGrant(null);
      if(!intent.id)setTour(current=>current?.kind==='create'&&current.started?null:current);
      setModal(null);notify(intent?.id?'Scenario updated':'Saved to Unpublished Scenarios');
      after=intent?.after;pendingSwitch.current=null;
@@ -556,22 +561,82 @@ function Shell(){
    }catch(error){if(error.status===409)pendingCreates.current.delete(key);notify(error.message,'error');}
    finally{operation.current=false;setSaving(false);}
  }
- function requestDelete(kind,entry){if(operation.current)return;if(!requireLogin(()=>requestDelete(kind,entry)))return;setDeleteTarget({kind,id:entry.id,revision:kind==='saved'?scenarioRecordRevision(entry):null,name:entry.name||titleCase(entry.label)});setModal('delete');}
+ function requestPublished(action,entry){
+   if(!entry?.publishedAt||operation.current||!auth.userRef.current)return;
+   const open=async()=>{
+     operation.current=true;setSaving(true);
+     try{
+       const challenge=await scenarioTan(entry.id,{step:'request',action,revision:entry.revision});
+       setTanRequest({action,entry,challenge,receivedAt:performance.now()});setModal('published-tan');
+     }catch(error){notify(error.message,'error');library.refresh();}
+     finally{operation.current=false;setSaving(false);}
+   };
+   if(action==='edit')requestSwitch(open);else open();
+ }
+ async function finishPublished({action,entry,challenge}){
+   if(!auth.userRef.current)throw new Error('Sign in again to continue.');
+   if(action==='edit'){
+     const current=await getSharedScenario(entry.id);
+     await scenarioTan(entry.id,{step:'edit',tan:challenge.tan});
+     const record=library.accept(current);
+     switchWorkspace(record.scenario,record.id,scenarioRecordRevision(record));
+     setPublishedGrant({id:record.id,revision:record.revision,userId:auth.userRef.current.id,tan:challenge.tan});
+     setEditMode(true);notify('Editing '+record.name);
+   }else{
+     await deletePublishedScenario(entry.id,entry.revision,challenge.tan);
+     library.remove(entry.id);
+     if(activeSavedId===entry.id){setActiveSavedId(null);setActiveRevision(null);setEditMode(true);setPublishedGrant(null);setDraftTitle(null);}
+     notify(entry.name+' deleted from ASP Library');
+   }
+ }
+ async function reviewDrafts(action,entry=null){
+   if(operation.current||!auth.userRef.current)return;
+   if(entry){
+     setReview({action,entry});
+   }else{
+     operation.current=true;setSaving(true);
+     try{
+       const summary=await draftSummary();
+       if(!summary.count){await library.refresh();notify('There are no unpublished scenarios.');return;}
+       setReview({action,summary});
+     }catch(error){notify(error.message,'error');return;}
+     finally{operation.current=false;setSaving(false);}
+   }
+   setModal('review-drafts');
+ }
+ async function confirmDrafts(){
+   if(!review||operation.current||!auth.userRef.current)return;
+   operation.current=true;setSaving(true);
+   const {action,entry,summary}=review;
+   try{
+     if(entry){
+       library.accept(await approveSharedScenario(entry.id,entry.revision));
+     }else{
+       await changeAllDrafts(action,summary);
+       if(action==='delete'&&activeSaved&&!activeSaved.publishedAt){
+         setActiveSavedId(null);setActiveRevision(null);setEditMode(true);setDraftTitle(null);
+         setDraftBaseline(scenarioSnapshot(validScenario({...emptyScenario(),emptyStart:true})));
+       }
+       await library.refresh();
+     }
+     setModal(null);setReview(null);
+     const subject=entry?entry.name:summary.count+(summary.count===1?' scenario':' scenarios');
+     notify(subject+(action==='delete'?' deleted':' published to ASP Library'));
+   }catch(error){
+     notify(error.message,'error');
+     if(error.status===409){setModal(null);setReview(null);await library.refresh();}
+   }finally{operation.current=false;setSaving(false);}
+ }
+ function requestDelete(entry){if(operation.current)return;if(!requireLogin(()=>requestDelete(entry)))return;setDeleteTarget(entry);setModal('delete');}
  async function deleteScenario(){
    if(!deleteTarget||operation.current)return;
    if(!requireLogin(deleteScenario))return;
    operation.current=true;setSaving(true);
    try{
-     if(deleteTarget.kind==='saved'){
-       await deleteSharedScenario(deleteTarget.id,sharedRevisionNumber(deleteTarget.revision));
-       library.remove(deleteTarget.id);
-       if(activeSavedId===deleteTarget.id){setDraftTitle(null);setActiveSavedId(null);setActiveRevision(null);setEditMode(true);setDraftBaseline(scenarioSnapshot(validScenario({...emptyScenario(),emptyStart:true})));}
-     }else{
-       const next=[...new Set([...hiddenPresets,deleteTarget.id])];
-       if(!write('hiddenPresets',next))throw new Error('Browser storage is unavailable');
-       setHiddenPresets(next);
-     }
-     setModal(null);setDeleteTarget(null);notify(deleteTarget.kind==='saved'?'Scenario removed from the unpublished library':'Quick scenario hidden on this browser');
+     await deleteSharedScenario(deleteTarget.id,deleteTarget.revision);
+     library.remove(deleteTarget.id);
+     if(activeSavedId===deleteTarget.id){setDraftTitle(null);setActiveSavedId(null);setActiveRevision(null);setEditMode(true);setDraftBaseline(scenarioSnapshot(validScenario({...emptyScenario(),emptyStart:true})));}
+     setModal(null);setDeleteTarget(null);notify('Scenario removed from the unpublished library');
    }catch(error){notify(error.message,'error');library.refresh();}
    finally{operation.current=false;setSaving(false);}
  }
@@ -594,7 +659,6 @@ function Shell(){
    }catch(error){notify((done?done+' saved. ':'')+error.message,'error');}
    finally{operation.current=false;setImporting(false);library.refresh();}
  }
- function restorePresets(){if(!requireLogin(restorePresets))return;if(write('hiddenPresets',[])){setHiddenPresets([]);notify('Built-in scenarios restored');}else notify('Browser storage is unavailable','error');}
  const assessmentAction={id:'assessment',label:'Service Assessment',icon:BookOpen,group:'Workspace',onSelect:()=>setModal('assessment')};
  function applyRailwayCommand({type,id,station,track}){
    go('simulator');
@@ -602,7 +666,7 @@ function Shell(){
    else if(type==='platform')toggleStation(station,track);
    else setConditions(current=>({...current,[type]:current[type].includes(id)?current[type].filter(key=>key!==id):[...current[type],id]}));
  }
- const actions=[...(page==='simulator'?[assessmentAction]:[]),...pages.map(([id,label,icon])=>({id,label,icon,group:'Workspace',onSelect:()=>go(id)})),...railwayConditionActions(scenario,applyRailwayCommand),...libraryPresets.map(p=>({id:'preset-'+p.id,label:titleCase(p.label),icon:SlidersHorizontal,group:'Load Scenario',onSelect:()=>loadPreset(p.id)})),...saved.map(entry=>({id:'saved-'+entry.id,label:entry.name,icon:FilePenLine,group:'Unpublished Scenarios',onSelect:()=>loadSaved(entry)})),...MISSIONS.map(m=>({id:'mission-'+m.id,label:'DID '+m.id,description:m.description,group:'Missions',icon:Route,onSelect:()=>go('missions',{detail:m})}))];
+ const actions=[...(page==='simulator'?[assessmentAction]:[]),...pages.map(([id,label,icon])=>({id,label,icon,group:'Workspace',onSelect:()=>go(id)})),...railwayConditionActions(scenario,applyRailwayCommand),...records.map(entry=>({id:'saved-'+entry.id,label:entry.name,icon:entry.publishedAt?BookOpen:FilePenLine,group:entry.publishedAt?'ASP Library':'Unpublished Scenarios',onSelect:()=>loadSaved(entry)})),...MISSIONS.map(m=>({id:'mission-'+m.id,label:'DID '+m.id,description:m.description,group:'Missions',icon:Route,onSelect:()=>go('missions',{detail:m})}))];
  const alt=preview?result.options.find(option=>option.status==='candidate'&&option.service?.id===preview):null;
  const explicitOnly=useSavedMovements||scenario.movementsEdited||(scenario.emptyStart&&!hasIncident);
  const usesIncidentTitle=hasIncident&&!movements.length&&!scenario.movementsEdited;
@@ -637,8 +701,9 @@ function Shell(){
  const insightTrigger=useMemo(()=>alt||capturing?null:aspPreview?.matchedTrigger??matchedAspTrigger(insightSource,scenario),[alt,capturing,aspPreview?.matchedTrigger,insightSource,scenario]);
  const unavailableMovements=insightSource&&!useSavedMovements?result.blocked:movements.filter(entry=>!entry.service);
  const previewChanges=useMemo(()=>aspPreview&&!alt&&!capturing?aspChanges(JSON.parse(aspPreview.original),temporaryScenario):null,[aspPreview,temporaryScenario,alt,capturing]);
- const directTarget=capturing?capture.target:auth.user&&!aspPreview&&!alt
+ const candidateTarget=capturing?capture.target:auth.user&&!aspPreview&&!alt
    ?previewSource??(!exploring?activeSaved:null):null;
+ const directTarget=candidateTarget?.publishedAt?null:candidateTarget;
  const triggerBase=capture?.target?.scenario??workspaceScenario;
  const alternatives=triggerBase.alternativeTriggers??[];
  const selectedKey=capturing?conditionKey(capture.scenario):null;
@@ -686,7 +751,7 @@ function Shell(){
    targetId:capture?.target?.id??tour?.menuId,action:capture?.action,
    originalSummary:capture?.original?triggerSummary(capture.original):null,libraryState:tourLibraryState()}:null;
  function startDirectTrigger(entry,origin,group=null,action='add'){
-   if(!entry?.id||!auth.userRef.current||operation.current||capture)return;
+   if(!entry?.id||entry.publishedAt||!auth.userRef.current||operation.current||capture)return;
    const key=conditionKey(group);
    const original=action==='add'?null:entry.scenario.alternativeTriggers?.find(item=>conditionKey(item)===key);
    if(action!=='add'&&(!original||key===conditionKey(entry.scenario)))return;
@@ -788,7 +853,7 @@ function Shell(){
  };
  const titleOverride=!aspPreview&&!viewMode&&!capturing&&!alt?draftTitle:null;
  const titleSuggestion=usesIncidentTitle&&!useSavedMovements&&!titleOverride?suggestion:null;
- const titleEditor=auth.user&&!aspPreview&&!capturing&&!alt&&!importing&&(!viewMode||activeSaved||titleSuggestion)
+ const titleEditor=auth.user&&(!activeSaved?.publishedAt||editingPublished)&&!titleSuggestion?.publishedAt&&!aspPreview&&!capturing&&!alt&&!importing&&(!viewMode||activeSaved||titleSuggestion)
    ?{available:!exploring||viewingSavedAlternative||!!titleSuggestion,sourceSuggestion:titleSuggestion,
      value:titleSuggestion?.name??(viewMode?activeSaved?.name:workingTitle),saving,onSave:saveInlineTitle,onBlur:viewMode?null:stageTitle}:null;
  const scenarioName=titleOverride||activeSaved?.name||preset?.label||'Custom Scenario';
@@ -807,11 +872,9 @@ function Shell(){
      user={auth.user} onlineUsers={auth.onlineUsers} authLoading={auth.loading} onAccount={()=>{if(auth.user){setAccountOpen(true);auth.refreshUsers();}else{pendingLogin.current=null;setLoginOpen(true);}}}/>
    {page==='simulator'?<>
      <nav className="mobile-panes" aria-label="Studio panels">{[['canvas','Canvas',MonitorPlay],['library','Scenarios',Layers3],['inspector','Configure',SlidersHorizontal]].map(([id,label,Icon])=><ActionButton variant="ghost" size="sm" key={id} aria-pressed={mobilePane===id} onClick={()=>setMobilePane(id)}><Icon size={13}/>{label}</ActionButton>)}</nav>
-     <StudioPanels scenario={scenario} mobilePane={commandPreview?'canvas':mobilePane} onNew={fresh} onManage={()=>go('saved')}
-       library={<SceneLibrary presets={libraryPresets} activeId={activeSaved?null:preset?.id} activeSaved={activeSaved} previewTitle={aspPreview?aspPreviewTitle(aspPreview):null} workingTitle={viewMode?null:draftTitle} canManage={!!auth.user} canSave={!!auth.user&&!aspPreview&&!exploring&&!capturing} dirty={dirty} savedCount={saved.length} libraryLoading={library.loading} libraryError={library.error}
-         onSelect={loadPreset} onNew={fresh} onResumeDraft={previousDraft?resumeDraft:null} onSaveCopy={()=>saveDialog(true)} onManage={()=>go('saved')}
-         onDeletePreset={entry=>requestDelete('preset',entry)}
-         hiddenPresetCount={hiddenPresets.length} onRestorePresets={restorePresets}/>}
+     <StudioPanels scenario={scenario} mobilePane={commandPreview?'canvas':mobilePane} onNew={fresh} onManage={()=>go('saved')} onPublished={()=>go('asp-library')}
+       library={<SceneLibrary activeSaved={activeSaved} previewTitle={aspPreview?aspPreviewTitle(aspPreview):null} workingTitle={viewMode?null:draftTitle} canManage={!!auth.user} canSave={!!auth.user&&!aspPreview&&!exploring&&!capturing} dirty={dirty} savedCount={saved.length} publishedCount={published.length} libraryLoading={library.loading} libraryError={library.error}
+         onNew={fresh} onResumeDraft={previousDraft?resumeDraft:null} onSaveCopy={()=>saveDialog(true)} onManage={()=>go('saved')} onPublished={()=>go('asp-library')}/>}
        inspector={<ScenarioInspector key={timerSession} assessment={result} capturingTrigger={capturing} readOnly={saving||importing} movements={managedMovements} onUpdateMovement={updateMovement} onAddMovements={addMovements} onRemoveMovement={removeMovement}
          missionGlance={missionGlance} onPreviewMission={previewMissionGlance}
          includeSuggested={scenario.includeSuggested} onIncludeSuggestedChange={aspPreview?undefined:value=>set(s=>({...s,includeSuggested:value}))}
@@ -824,12 +887,12 @@ function Shell(){
            canUndo={canUndo} canRedo={canRedo} onUndo={undoScenario} onRedo={redoScenario}
            onAddStrandedTrain={addStrandedTrain} onRemoveStrandedTrain={removeStrandedTrain} onMoveStrandedTrain={moveStrandedTrain} onUpdateStrandedTrainId={updateStrandedTrainId}
            triggerAuthoring={triggerAuthoring} exploring={exploring&&!aspPreview} onResetExploration={resetExploration}
-           readOnly={saving||importing} viewMode={viewMode} showEditAction={!!auth.user&&!aspPreview} onEditScenario={()=>beginEdit()} onSaveScenario={saveFromDiagram} scenarioSaved={viewMode}
+           readOnly={saving||importing} viewMode={viewMode} showEditAction={!!auth.user&&!aspPreview&&(!!activeSaved||!previewSource?.publishedAt)} onEditScenario={()=>beginEdit()} onSaveScenario={saveFromDiagram} scenarioSaved={viewMode}
            suggestions={showSuggestionChoices?matches:undefined} suggestionId={suggestion?.id} onSuggestionChange={setPreferredSuggestion}
            independentPreview={alt} onReturn={()=>setPreview(null)}/>
        </main>
      </StudioPanels>
-   </>:<main className="reference-page" id="content" tabIndex={-1}><ActionButton variant="ghost" size="icon" className="reference-back" aria-label="Back to Simulator" onClick={()=>go('simulator')}><ArrowLeft size={17} aria-hidden/></ActionButton>{page==='saved'?<ScenarioManager readOnly={viewMode} items={saved} loading={library.loading} error={library.error} busy={saving} onRefresh={library.refresh} localCount={localPending.length} onImportLocal={importLocalScenarios} importing={importing} activeId={activeSaved?.id} dirty={dirty} onCreate={fresh} onLoad={loadSaved} onEdit={entry=>loadSaved(entry,true)} onAddTrigger={entry=>startDirectTrigger(entry,'library')} onManageTrigger={(entry,group,action)=>startDirectTrigger(entry,'library',group,action)} onManageMenuOpenChange={manageTour?onManageMenuOpenChange:undefined} canEdit={!!auth.user} onRename={renameScenario} onDuplicate={duplicateScenario} onDelete={entry=>requestDelete('saved',entry)} onContinue={()=>go('simulator')}/>:<Catalog key={page+'-'+catalog.key} page={page} initialQuery={catalog.q} openDetail={catalog.detail} addArea={addArea}/>}</main>}
+   </>:<main className="reference-page" id="content" tabIndex={-1}><ActionButton variant="ghost" size="icon" className="reference-back" aria-label="Back to Simulator" onClick={()=>go('simulator')}><ArrowLeft size={17} aria-hidden/></ActionButton>{page==='saved'||page==='asp-library'?<ScenarioManager key={page} published={page==='asp-library'} readOnly={viewMode} items={page==='saved'?saved:published} loading={library.loading} error={library.error} busy={saving} onRefresh={library.refresh} localCount={localPending.length} onImportLocal={importLocalScenarios} importing={importing} activeId={activeSaved?.id} dirty={dirty} onCreate={fresh} onLoad={loadSaved} onEdit={entry=>loadSaved(entry,true)} onAddTrigger={entry=>startDirectTrigger(entry,'library')} onManageTrigger={(entry,group,action)=>startDirectTrigger(entry,'library',group,action)} onManageMenuOpenChange={manageTour?onManageMenuOpenChange:undefined} canEdit={!!auth.user&&page==='saved'} canManagePublished={!!auth.user&&page==='asp-library'} onPublishedAction={requestPublished} onBulkAction={reviewDrafts} onApprove={entry=>reviewDrafts('approve',entry)} onRename={renameScenario} onDuplicate={duplicateScenario} onDelete={requestDelete} onContinue={()=>go('simulator')}/>:<Catalog key={page+'-'+catalog.key} page={page} initialQuery={catalog.q} openDetail={catalog.detail} addArea={addArea}/>}</main>}
  </div>
  {tourHint&&<ScenarioTourHint tour={tourHint} onClose={()=>setTour(null)}/>}
  {modal==='assessment'&&<Dialog title="Service assessment" eyebrow={scenarioName} close={()=>setModal(null)} wide><ResultPanel result={workingDisplay} onPreview={previewMission} edit={beginEdit}/></Dialog>}
@@ -846,7 +909,17 @@ function Shell(){
      </div>
    </div>
  </Dialog>}
- {modal==='delete'&&deleteTarget&&auth.user&&<Dialog title="Delete Scenario?" close={()=>setModal(null)}><div className="dialog-body"><p>{deleteTarget.kind==='saved'?'Remove “'+deleteTarget.name+'” from Unpublished Scenarios for everyone?':'Hide “'+deleteTarget.name+'” on this browser?'}</p><p className="subcopy">{deleteTarget.kind==='preset'?'You can restore built-in scenarios from the library.':'The current diagram will stay open.'}</p><div className="form-actions"><ActionButton variant="outline" onClick={()=>setModal(null)}>Cancel</ActionButton><ActionButton variant="outline" className="scenario-delete-confirm" disabled={saving} onClick={deleteScenario}><Trash2 size={15} aria-hidden/>Delete Scenario</ActionButton></div></div></Dialog>}
+ {modal==='published-tan'&&tanRequest&&auth.user&&<PublishedTanPanel key={tanRequest.challenge.tan} request={tanRequest}
+   onCancel={()=>{setTanRequest(null);setModal(null);}} onFinish={finishPublished}/>}
+ {modal==='review-drafts'&&review&&auth.user&&<Dialog busy={saving} title={review.action==='delete'?'Delete all unpublished scenarios?':review.entry?'Publish this ASP?':'Publish all unpublished scenarios?'} close={()=>{if(!saving)setModal(null);}}>
+   <div className="dialog-body"><p>{review.entry?'Approve “'+review.entry.name+'” and move it to the ASP Library for everyone to view?':
+     review.action==='delete'?'Delete all '+review.summary.count+' unpublished scenarios for everyone? Published ASPs stay in the ASP Library.':
+     'Approve all '+review.summary.count+' unpublished scenarios and move them to the ASP Library for everyone to view?'}</p>
+     <div className="form-actions"><ActionButton variant="outline" disabled={saving} onClick={()=>setModal(null)}>Cancel</ActionButton>
+       <ActionButton variant={review.action==='delete'?'outline':'primary'} className={review.action==='delete'?'scenario-delete-confirm':undefined}
+         disabled={saving} onClick={confirmDrafts}>{saving?'Working…':review.action==='delete'?'Delete all drafts':'Approve and publish'}</ActionButton></div>
+   </div></Dialog>}
+ {modal==='delete'&&deleteTarget&&auth.user&&<Dialog title="Delete Scenario?" close={()=>setModal(null)}><div className="dialog-body"><p>Remove “{deleteTarget.name}” from Unpublished Scenarios for everyone?</p><div className="form-actions"><ActionButton variant="outline" onClick={()=>setModal(null)}>Cancel</ActionButton><ActionButton variant="outline" className="scenario-delete-confirm" disabled={saving} onClick={deleteScenario}><Trash2 size={15} aria-hidden/>Delete Scenario</ActionButton></div></div></Dialog>}
  {modal==='unsaved'&&<Dialog title="Unsaved Changes" eyebrow="UNPUBLISHED SCENARIOS" close={()=>{pendingSwitch.current=null;setModal(null);}}><div className="dialog-body"><p>{aspPreview?'Discard this preview and leave the working scenario?':auth.user?'Save your changes before opening another scenario?':'Discard your simulator changes before opening another scenario?'}</p><div className="form-actions scenario-switch-actions"><ActionButton variant="ghost" onClick={()=>{pendingSwitch.current=null;setModal(null);}}>Cancel</ActionButton><ActionButton variant="outline" onClick={()=>{const next=pendingSwitch.current;pendingSwitch.current=null;setModal(null);next?.();}}>Discard Changes</ActionButton>{!aspPreview&&<ActionButton onClick={()=>saveDialog(false,pendingSwitch.current)}>{auth.user?'Save and Continue':'Sign In to Save'}</ActionButton>}</div></div></Dialog>}
  {modal==='save'&&auth.user&&<Dialog title={saveIntent?.kind==='metadata'?'Edit Scenario Details':saveIntent?.id?'Save Changes':'Save Scenario'}
    eyebrow="UNPUBLISHED SCENARIOS" close={()=>{pendingSwitch.current=null;setModal(null);}}>

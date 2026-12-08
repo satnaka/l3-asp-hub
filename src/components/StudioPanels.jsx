@@ -1,5 +1,5 @@
 import { Children, cloneElement, useEffect, useId, useRef, useState } from 'react';
-import { ArrowLeftRight, ChevronLeft, ChevronRight, FilePenLine, FilePlus2, GitBranch, PanelLeftClose, PanelLeftOpen, PanelRightOpen, PanelsLeftBottom, Route, Shield, Building2, Zap } from 'lucide-react';
+import { ArrowLeftRight, BookOpen, ChevronLeft, ChevronRight, FilePenLine, FilePlus2, GitBranch, PanelLeftClose, PanelLeftOpen, PanelRightOpen, PanelsLeftBottom, Route, Shield, Building2, Zap } from 'lucide-react';
 import { ActionButton, Tip } from './ProUI';
 import { ScenarioActionButton } from './ScenarioActionButton';
 import { getEditableTrackBlocks } from '../domain/simulatorEngine.js';
@@ -29,7 +29,7 @@ function initialExpandedWidths() {
 }
 
 /** Keep dragging in CSS rather than re-rendering the animated diagram per pixel. */
-export function StudioPanels({ library, inspector, children, mobilePane, onNew, onManage, scenario = {} }) {
+export function StudioPanels({ library, inspector, children, mobilePane, onNew, onManage, onPublished, scenario = {} }) {
   const [layout, setLayout] = useState({ left: RAIL, right: RAIL });
   const [desktop, setDesktop] = useState(() => window.matchMedia('(min-width: 1024px)').matches);
   const [requestedTab, setRequestedTab] = useState(null);
@@ -227,6 +227,7 @@ export function StudioPanels({ library, inspector, children, mobilePane, onNew, 
         <span className="studio-rail-divider" />
         <ScenarioActionButton action="new-scenario" signedIn={library.props.canManage} side="right" variant="ghost" size="icon" className="studio-pane-icon" aria-label="New Scenario" onClick={onNew}><FilePlus2 size={17} aria-hidden/></ScenarioActionButton>
         <ActionButton variant="ghost" size="icon" className="studio-pane-icon" aria-label="Unpublished Scenarios" onClick={onManage}><FilePenLine size={17} aria-hidden/></ActionButton>
+        <ActionButton variant="ghost" size="icon" className="studio-pane-icon" aria-label="ASP Library" title="ASP Library" onClick={onPublished}><BookOpen size={17} aria-hidden/></ActionButton>
       </nav>
       <ActionButton variant="ghost" size="icon" className="studio-pane-collapse" aria-label="Collapse Workspace" aria-expanded={true} aria-controls={id + '-left'} onClick={() => toggle('left')}><ChevronLeft size={15} aria-hidden/></ActionButton>
       {separator('left')}

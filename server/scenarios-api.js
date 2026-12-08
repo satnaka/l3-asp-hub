@@ -1,3 +1,4 @@
+import {handleTan,publishedGuard,publishedParams} from './scenario-tan.js';
 import {ApiError, allowedKeys, object, validateId, validateRevision, validateScenario, validateText, validateTimestamp} from './scenario-validation.js';
 import {requireAuth,requireSameOrigin} from './auth-api.js';
 import {conditionKey, normalizeTriggerGroup} from '../src/domain/scenarioTriggers.js';
@@ -8,13 +9,14 @@ const knownOrigins = new Set([
   'https://riyadh-line3-asp-studio.thrivingrobin.chatgpt.site',
   'http://localhost:5193', 'http://127.0.0.1:5193',
 ]);
-const rowColumns = 'id, name, description, scenario_json, created_at, updated_at, revision';
+const rowColumns = 'id, name, description, scenario_json, created_at, updated_at, revision, published_at, approved_by';
 const notFound = () => new ApiError(404, 'not_found', 'This scenario is no longer in the unpublished library.');
 const conflict = (message = 'This scenario changed or was deleted by another user. Reopen it or save your changes as a copy.') => new ApiError(409, 'revision_conflict', message);
 
 function record(row) {
   return {id:row.id, name:row.name, description:row.description, scenario:JSON.parse(row.scenario_json),
-    createdAt:row.created_at, updatedAt:row.updated_at, revision:row.revision};
+    createdAt:row.created_at, updatedAt:row.updated_at, revision:row.revision,
+    ...(row.published_at ? {publishedAt:row.published_at, approvedBy:row.approved_by} : {})};
 }
 async function getScenario(db, id) {
   const row = await db.prepare(`SELECT ${rowColumns} FROM shared_scenarios WHERE id=? AND deleted_at IS NULL`).bind(id).first();
@@ -68,7 +70,10 @@ async function listScenarios(db, url) {
   const limit = rawLimit === null ? 200 : Number(rawLimit);
   if (!Number.isInteger(limit) || limit < 1 || limit > 200) throw new ApiError(400, 'invalid_input', 'Page size must be between 1 and 200.');
   const cursor = url.searchParams.has('cursor') ? validateId(url.searchParams.get('cursor')) : '';
-  const {results} = await db.prepare(`SELECT ${rowColumns} FROM shared_scenarios WHERE deleted_at IS NULL AND id > ? ORDER BY id LIMIT ?`).bind(cursor, limit + 1).all();
+  const scope = url.searchParams.get('scope') ?? 'draft';
+  if (!['draft','published','all'].includes(scope)) throw new ApiError(400, 'invalid_input', 'Unknown library.');
+  const filter = scope === 'all' ? '' : scope === 'published' ? 'AND published_at IS NOT NULL' : 'AND published_at IS NULL';
+  const {results} = await db.prepare(`SELECT ${rowColumns} FROM shared_scenarios WHERE deleted_at IS NULL ${filter} AND id > ? ORDER BY id LIMIT ?`).bind(cursor, limit + 1).all();
   const rows = results.slice(0, limit);
   return {items:rows.map(record), nextCursor:results.length > limit ? rows.at(-1).id : null};
 }
@@ -97,8 +102,8 @@ async function createScenario(db, body) {
   }
   throw conflict();
 }
-async function updateScenario(db, id, body) {
-  allowedKeys(body, ['name', 'description', 'scenario', 'revision'], 'Request');
+async function updateScenario(db, id, body, session=null) {
+  allowedKeys(body, ['name', 'description', 'scenario', 'revision', ...(session ? ['tan'] : [])], 'Request');
   const revision = validateRevision(body.revision);
   let scenario = object(body.scenario, 'Scenario');
   // An older tab may omit the field when editing a saved scenario. Only an
@@ -113,10 +118,10 @@ async function updateScenario(db, id, body) {
   // An unchanged save retains its last-edited date and revision.
   const row = await db.prepare(`UPDATE shared_scenarios SET name=?, description=?, scenario_json=?,
     updated_at=CASE WHEN name<>? OR description<>? OR scenario_json<>? THEN ? ELSE updated_at END,
-    revision=revision+CASE WHEN name<>? OR description<>? OR scenario_json<>? THEN 1 ELSE 0 END
-    WHERE id=? AND revision=? AND deleted_at IS NULL RETURNING ${rowColumns}`)
+    revision=revision+CASE WHEN ? OR name<>? OR description<>? OR scenario_json<>? THEN 1 ELSE 0 END
+    WHERE id=? AND revision=? AND deleted_at IS NULL AND ${session ? publishedGuard('edit') : 'published_at IS NULL'} RETURNING ${rowColumns}`)
     .bind(data.name, data.description, data.scenario_json, data.name, data.description, data.scenario_json, now,
-      data.name, data.description, data.scenario_json, id, revision).first();
+      session ? 1 : 0, data.name, data.description, data.scenario_json, id, revision, ...(session ? publishedParams('edit',body.tan,session) : [])).first();
   if (!row) throw conflict();
   return {entry:record(row)};
 }
@@ -139,7 +144,7 @@ async function writeAlternatives(db, source, alternatives) {
   const editable = JSON.stringify({name:source.name, description:source.description, scenario, revision:source.revision + 1});
   if (new TextEncoder().encode(editable).length > MAX_BODY_BYTES) throw new ApiError(413, 'body_too_large', 'Scenario data is too large.');
   const row = await db.prepare(`UPDATE shared_scenarios SET scenario_json=?, updated_at=?, revision=revision+1
-    WHERE id=? AND revision=? AND deleted_at IS NULL RETURNING ${rowColumns}`)
+    WHERE id=? AND revision=? AND deleted_at IS NULL AND published_at IS NULL RETURNING ${rowColumns}`)
     .bind(JSON.stringify(scenario), Date.now(), source.id, source.revision).first();
   if (!row) {
     await getScenario(db, source.id); // A concurrent deletion returns 404.
@@ -152,6 +157,7 @@ async function addTrigger(db, id, body) {
   const revision = validateRevision(body.revision);
   const trigger = requiredTrigger(body.trigger);
   const source = await getScenario(db, id);
+  if (source.publishedAt) throw conflict('This ASP is already published.');
   const alternatives = source.scenario.alternativeTriggers ?? [];
   checkTriggerAvailable(source.scenario, conditionKey(trigger), alternatives);
   if (source.revision !== revision) throw triggerConflict();
@@ -164,6 +170,7 @@ async function changeTrigger(db, id, body, method) {
   const originalKey = conditionKey(requiredTrigger(body.original));
   const replacement = removing ? null : requiredTrigger(body.trigger);
   const source = await getScenario(db, id);
+  if (source.publishedAt) throw conflict('This ASP is already published.');
   if (conditionKey(source.scenario) === originalKey) {
     throw new ApiError(400, 'primary_trigger', 'Choose an alternative trigger to edit or remove.');
   }
@@ -190,13 +197,45 @@ async function duplicateScenario(db, sourceId, body) {
   return createScenario(db, {id:targetId, name:source.name.slice(0,85).trimEnd() + ' Copy',
     description:source.description, scenario:source.scenario});
 }
-async function deleteScenario(db, id, body) {
-  allowedKeys(body, ['revision'], 'Request');
+async function deleteScenario(db, id, body, session=null) {
+  allowedKeys(body, ['revision', ...(session ? ['tan'] : [])], 'Request');
   const revision = validateRevision(body.revision); const now = Date.now();
-  const row = await db.prepare('UPDATE shared_scenarios SET deleted_at=?,updated_at=?,revision=revision+1 WHERE id=? AND revision=? AND deleted_at IS NULL RETURNING id')
-    .bind(now, now, id, revision).first();
+  const row = await db.prepare(`UPDATE shared_scenarios SET deleted_at=?,updated_at=?,revision=revision+1 WHERE id=? AND revision=? AND deleted_at IS NULL AND ${session ? publishedGuard('delete') : 'published_at IS NULL'} RETURNING id`)
+    .bind(now, now, id, revision, ...(session ? publishedParams('delete',body.tan,session) : [])).first();
   if (!row) throw conflict();
   return {deleted:true, id:row.id};
+}
+
+async function approveScenario(db, id, body, user) {
+  allowedKeys(body, ['revision'], 'Request');
+  const row = await db.prepare(`UPDATE shared_scenarios SET published_at=?, approved_by=?, revision=revision+1
+    WHERE id=? AND revision=? AND published_at IS NULL AND deleted_at IS NULL RETURNING ${rowColumns}`)
+    .bind(Date.now(), user.display_name, id, validateRevision(body.revision)).first();
+  if (!row) throw conflict('This draft changed or is no longer unpublished. Refresh the library.');
+  return {entry:record(row)};
+}
+
+// Every create, edit, approval and deletion appends a version. Check the same
+// snapshot inside the write so a confirmation cannot apply to a newer draft.
+const draftFilter = 'deleted_at IS NULL AND published_at IS NULL';
+const libraryVersion = '(SELECT COALESCE(MAX(rowid),0) FROM shared_scenario_versions)';
+async function draftSummary(db) {
+  return db.prepare(`SELECT COUNT(*) AS count, ${libraryVersion} AS version FROM shared_scenarios WHERE ${draftFilter}`).first();
+}
+async function changeAllDrafts(db, action, body, user) {
+  allowedKeys(body, ['count','version'], 'Request');
+  if (!['delete','approve'].includes(action) || !Number.isSafeInteger(body.count) || body.count < 1
+    || !Number.isSafeInteger(body.version) || body.version < 1) throw new ApiError(400,'invalid_input','Review the drafts before confirming.');
+  const now = Date.now();
+  const approve = action === 'approve';
+  const change = approve ? 'published_at=?, approved_by=?' : 'deleted_at=?, updated_at=?';
+  const result = await db.prepare(`WITH snapshot AS MATERIALIZED (
+    SELECT COUNT(*) AS count, ${libraryVersion} AS version FROM shared_scenarios WHERE ${draftFilter}
+  ) UPDATE shared_scenarios SET ${change}, revision=revision+1 WHERE ${draftFilter}
+    AND EXISTS (SELECT 1 FROM snapshot WHERE count=? AND version=?)`)
+    .bind(now, approve ? user.display_name : now, body.count, body.version).run();
+  if (!result.meta.changes) throw conflict('The drafts changed. Review the updated library and confirm again.');
+  return {count:body.count};
 }
 
 export async function handleScenarioRequest(request, env) {
@@ -204,7 +243,7 @@ export async function handleScenarioRequest(request, env) {
   const allowedOrigin = suppliedOrigin && (suppliedOrigin === url.origin || knownOrigins.has(suppliedOrigin)) ? suppliedOrigin : null;
   try {
     if (suppliedOrigin && !allowedOrigin) throw new ApiError(403, 'origin_not_allowed', 'This website cannot change the unpublished library.');
-    const match = /^\/api\/scenarios(?:\/([A-Za-z0-9_-]+)(?:\/(duplicate|triggers))?)?\/?$/.exec(url.pathname);
+    const match = /^\/api\/scenarios(?:\/([A-Za-z0-9_-]+)(?:\/(duplicate|triggers|approve|tan|published))?)?\/?$/.exec(url.pathname);
     if (!match) throw notFound();
     const id = match[1] ? validateId(match[1]) : null;
     const action = match[2];
@@ -218,6 +257,7 @@ export async function handleScenarioRequest(request, env) {
     const db = env?.SCENARIOS_DB;
     if (!db) throw new ApiError(503, 'library_unavailable', 'The unpublished library is temporarily unavailable. Your draft is still on this device.');
     if (request.method === 'GET' && !action) {
+      if (!id && url.searchParams.get('scope') === 'draft-summary') return response(await draftSummary(db), 200, allowedOrigin);
       if (!id) return response(await listScenarios(db, url), 200, allowedOrigin);
       return response({entry:await getScenario(db, id)}, 200, allowedOrigin);
     }
@@ -225,7 +265,14 @@ export async function handleScenarioRequest(request, env) {
       requireSameOrigin(request);
       // Visitors may explore a working copy, but every persistent write needs
       // an authenticated editor, including new saves, imports and duplicates.
-      await requireAuth(request,env);
+      const user = await requireAuth(request,env);
+      if (action === 'tan' && ['POST','DELETE'].includes(request.method)) return response(await handleTan(db,id,await jsonBody(request),user,request.method),200,allowedOrigin);
+      if (action === 'published' && request.method === 'PUT') return response(await updateScenario(db,id,await jsonBody(request),user),200,allowedOrigin);
+      if (action === 'published' && request.method === 'DELETE') return response(await deleteScenario(db,id,await jsonBody(request),user),200,allowedOrigin);
+      if (request.method === 'POST' && action === 'approve') return response(await approveScenario(db, id, await jsonBody(request), user), 200, allowedOrigin);
+      if (request.method === 'POST' && !id && url.searchParams.has('bulk')) {
+        return response(await changeAllDrafts(db, url.searchParams.get('bulk'), await jsonBody(request), user), 200, allowedOrigin);
+      }
     }
     if (request.method === 'POST' && action === 'duplicate') {
       const {entry, created} = await duplicateScenario(db, id, await jsonBody(request));

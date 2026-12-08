@@ -32,7 +32,7 @@ export async function listSharedScenarios() {
   const items = [], cursors = new Set();
   let cursor = null;
   do {
-    const page = await request(cursor ? '?cursor=' + encodeURIComponent(cursor) : '');
+    const page = await request('?scope=all' + (cursor ? '&cursor=' + encodeURIComponent(cursor) : ''));
     if (!Array.isArray(page.items)) throw new Error('The unpublished library returned an invalid response.');
     items.push(...page.items);
     cursor = page.nextCursor;
@@ -60,3 +60,20 @@ export function removeSharedScenarioTrigger(id, original, revision) {
 }
 export function deleteSharedScenario(id, revision) { return request('/' + encodeURIComponent(id), {method:'DELETE', body:JSON.stringify({revision})}); }
 export const sharedRevisionNumber = revision => typeof revision === 'string' && /^shared:\d+$/.test(revision) ? Number(revision.slice(7)) : null;
+
+export async function approveSharedScenario(id, revision) {
+  return (await request('/' + encodeURIComponent(id) + '/approve', {method:'POST', body:JSON.stringify({revision})})).entry;
+}
+export function draftSummary() { return request('?scope=draft-summary'); }
+export function changeAllDrafts(action, summary) {
+  return request('?bulk=' + encodeURIComponent(action), {method:'POST', body:JSON.stringify(summary)});
+}
+export function scenarioTan(id, data, method='POST') {
+  return request('/' + encodeURIComponent(id) + '/tan', {method,body:JSON.stringify(data)});
+}
+export function deletePublishedScenario(id, revision, tan) {
+  return request('/' + encodeURIComponent(id) + '/published', {method:'DELETE',body:JSON.stringify({revision,tan})});
+}
+export async function updatePublishedScenario(id, record, tan) {
+  return (await request('/' + encodeURIComponent(id) + '/published', {method:'PUT',body:JSON.stringify({...record,tan})})).entry;
+}

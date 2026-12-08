@@ -592,3 +592,96 @@ test('missing storage returns an actionable error without pretending a draft was
   const result = await handleScenarioRequest(request,{});
   assert.equal(result.status,503); assert.equal((await result.json()).code,'library_unavailable');
 });
+
+test('approval moves the reviewed revision to the public ASP Library with its triggers and movements', async t => {
+  const db = context(t);
+  const {entry:draftEntry} = (await send(db,'POST','',draft({id:'approval',scenario:{...scenario(),alternativeTriggers:[{ra:[3]}]}}))).data;
+  const path = '/' + draftEntry.id;
+  assert.equal((await send(db,'POST',path+'/approve',{revision:1},{anonymous:true})).status,401);
+  assert.equal((await send(db,'POST',path+'/approve',{revision:2})).status,409);
+  const {entry} = (await send(db,'POST',path+'/approve',{revision:1})).data;
+  assert.ok(entry.publishedAt >= draftEntry.createdAt);
+  assert.deepEqual(entry,{...draftEntry,revision:2,publishedAt:entry.publishedAt,approvedBy:'Test Editor'});
+  assert.deepEqual((await send(db,'GET')).data.items,[]);
+  for (const scope of ['published','all']) assert.deepEqual((await send(db,'GET','?scope='+scope,undefined,{anonymous:true})).data.items,[entry]);
+  assert.deepEqual((await send(db,'GET',path)).data.entry,entry);
+  for (const [method,suffix,body] of [
+    ['PUT','',{...draft(),revision:2}], ['DELETE','',{revision:2}], ['POST','/approve',{revision:2}],
+    ['POST','/triggers',{revision:2,trigger:{ra:[4]}}], ['DELETE','/triggers',{revision:2,original:{ra:[3]}}],
+  ]) assert.equal((await send(db,method,path+suffix,body)).status,409);
+});
+
+test('bulk draft actions require a session and an unchanged snapshot, and preserve published ASPs', async t => {
+  const db = context(t);
+  const summary = async () => (await send(db,'GET','?scope=draft-summary')).data;
+  const create = id => send(db,'POST','',draft({id}));
+  await create('first');
+  const before = await summary();
+  await create('second');
+  assert.equal((await send(db,'POST','?bulk=approve',before)).status,409);
+  const reviewed = await summary();
+  for (const action of ['approve','delete']) assert.equal((await send(db,'POST','?bulk='+action,reviewed,{anonymous:true})).status,401);
+  await send(db,'PUT','/first',{...draft({name:'Revised'}),revision:1});
+  assert.equal((await send(db,'POST','?bulk=delete',reviewed)).status,409);
+  assert.equal((await summary()).count,2);
+  assert.deepEqual((await send(db,'POST','?bulk=approve',await summary())).data,{count:2});
+  const published = (await send(db,'GET','?scope=published')).data.items;
+  assert.equal(published.length,2);
+  await create('third'); await create('fourth');
+  const current = await summary();
+  assert.deepEqual((await send(db,'POST','?bulk=delete',current)).data,{count:2});
+  assert.equal((await summary()).count,0);
+  assert.equal((await send(db,'GET','/third')).status,404);
+  assert.deepEqual((await send(db,'GET','?scope=all')).data.items,published);
+  await create('fifth');
+  assert.equal((await send(db,'POST','?bulk=delete',current)).status,409);
+  assert.equal((await summary()).count,1);
+});
+
+test('published TAN is scoped to one revision, session and action and requires verification plus a cooling-off period', async t => {
+  const db=context(t);
+  const path='/protected';
+  await send(db,'POST','',draft({id:'protected'}));
+  await send(db,'POST',path+'/approve',{revision:1});
+  const tanPath=path+'/tan', write=path+'/published';
+  const issue=async(action,revision=2)=>(await send(db,'POST',tanPath,{step:'request',action,revision})).data;
+  const verify=c=>send(db,'POST',tanPath,{step:'verify',tan:c.tan,code:c.code});
+  const ready=c=>db.sqlite.prepare('UPDATE scenario_tans SET expires_at=? WHERE id=?').run(Date.now()-5,c.tan);
+  const edit=c=>send(db,'POST',tanPath,{step:'edit',tan:c.tan});
+  const remove=(c,revision=2)=>send(db,'DELETE',write,{revision,tan:c.tan});
+  assert.equal((await send(db,'POST',tanPath,{step:'request',action:'edit',revision:2},{anonymous:true})).status,401);
+  const cancelled=await issue('delete');
+  assert.match(cancelled.code,/^\d{6}$/);
+  assert.ok(cancelled.expiresAt-cancelled.serverTime<=30000);
+  assert.equal((await verify(cancelled)).status,200);
+  assert.equal((await remove(cancelled)).status,409);
+  await send(db,'DELETE',tanPath,{tan:cancelled.tan});
+  assert.equal((await remove(cancelled)).status,409);
+  const expired=await issue('delete'); ready(expired);
+  assert.equal((await verify(expired)).status,409);
+  assert.equal((await remove(expired)).status,409);
+  const c=await issue('edit');
+  const other=randomBytes(32).toString('base64url');
+  db.sqlite.prepare('INSERT INTO auth_sessions(token_hash,user_id,auth_version,created_at,expires_at,last_seen) VALUES(?,?,1,?,?,?)')
+    .run(createHash('sha256').update(other).digest('base64url'),'test-editor',Date.now(),Date.now()+60000,Date.now());
+  assert.equal((await send(db,'POST',tanPath,{step:'verify',tan:c.tan,code:c.code},{headers:{Cookie:'__Host-l3_asp_session='+other}})).status,409);
+  const changes={...draft({name:'Updated published ASP'}),revision:2,tan:c.tan};
+  assert.equal((await verify(c)).status,200);
+  assert.equal((await edit(c)).status,409);
+  ready(c);
+  assert.equal((await remove(c)).status,409);
+  assert.equal((await send(db,'PUT',write,changes)).status,409);
+  assert.equal((await edit(c)).status,200);
+  const updated=await send(db,'PUT',write,changes);
+  assert.equal(updated.status,200);
+  assert.equal(updated.data.entry.name,changes.name);
+  assert.ok(updated.data.entry.publishedAt);
+  assert.equal(updated.data.entry.revision,3);
+  assert.equal((await send(db,'PUT',write,{...changes,revision:3})).status,409);
+  const deletion=await issue('delete',3);
+  assert.equal((await verify(deletion)).status,200);
+  ready(deletion);
+  assert.equal((await edit(deletion)).status,409);
+  assert.equal((await remove(deletion,3)).status,200);
+  assert.equal((await send(db,'GET',path)).status,404);
+});

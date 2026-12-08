@@ -19,6 +19,7 @@ export function normalizeSavedScenarios(raw, normalizeScenario) {
     const createdAt = timestamp(record.createdAt) ?? legacyTime;
     const updatedAt = timestamp(record.updatedAt) ?? legacyTime;
     return [{id, name, description:text(record.description), createdAt, updatedAt,
+      ...(timestamp(record.publishedAt) ? {publishedAt:record.publishedAt, approvedBy:text(record.approvedBy)} : {}),
       ...(Number.isSafeInteger(record.revision)&&record.revision>0?{revision:record.revision}:{}),
       scenario:clone(normalizeScenario(record.scenario))}];
   });

@@ -4,7 +4,7 @@ import {
   autoUpdate, flip, FloatingPortal, offset, safePolygon, shift, size,
   useClick, useDelayGroup, useDismiss, useFloating, useFocus, useHover, useInteractions, useRole,
 } from '@floating-ui/react';
-import { ChevronRight, Copy, Ellipsis, FilePenLine, Pencil, Plus, Trash2 } from 'lucide-react';
+import { BadgeCheck, ChevronRight, Copy, Ellipsis, FilePenLine, Pencil, Plus, Trash2 } from 'lucide-react';
 import { ActionButton } from '../components/ProUI';
 import { ScenarioActionButton } from '../components/ScenarioActionButton';
 import { AlternativeTriggerMenu } from '../components/AlternativeTriggerMenu';
@@ -89,7 +89,7 @@ function AlternativeBadge({ alternatives }) {
 }
 
 export function ScenarioRecord({ entry, active, dirty, readOnly, canEdit, busy, error,
-  onLoad, onEdit, onAddTrigger, onManageTrigger, onManageMenuOpenChange, onRename, onDuplicate, onDelete }) {
+  onPublishedAction, onLoad, onEdit, onAddTrigger, onManageTrigger, onManageMenuOpenChange, onRename, onDuplicate, onDelete, onApprove }) {
   const [expanded, setExpanded] = useState(false);
   const detailsId = useId();
   const { name, scenario } = entry;
@@ -127,16 +127,16 @@ export function ScenarioRecord({ entry, active, dirty, readOnly, canEdit, busy, 
       </div>
       </td>
       <td className="sm-movements">{movements.length ? <MovementSummary missions={missions} shuttles={shuttles} /> : 'None'}</td>
-      <td className="sm-edited"><RecordTime value={entry.updatedAt} compact /></td>
-      {canEdit && <td className="sm-actions">
+      <td className="sm-edited"><RecordTime value={entry.publishedAt ?? entry.updatedAt} compact /></td>
+      {(canEdit || onPublishedAction) && <td className="sm-actions">
         <Menu>
           <MenuButton as={ActionButton} className="sm-more" variant="ghost" size="icon"
             aria-label={'More actions for ' + name} disabled={actionsDisabled}>
             <Ellipsis size={17} aria-hidden />
           </MenuButton>
           <MenuItems className="sm-menu" anchor="bottom end" modal={false} portal>
-            {[[FilePenLine, 'Edit', onEdit], [Pencil, 'Rename', onRename],
-              [Copy, 'Duplicate', onDuplicate], [Trash2, 'Delete', onDelete]].map(([Icon, label, action]) =>
+            {(onPublishedAction ? [[FilePenLine, 'Edit', item=>onPublishedAction('edit',item)], [Trash2, 'Delete', item=>onPublishedAction('delete',item)]] : [[FilePenLine, 'Edit', onEdit], [Pencil, 'Rename', onRename],
+              [Copy, 'Duplicate', onDuplicate], [BadgeCheck, 'Approve and publish', onApprove], [Trash2, 'Delete', onDelete]]).map(([Icon, label, action]) =>
               <MenuItem key={label} as="button" type="button" className="sm-menu-item"
                 data-destructive={label === 'Delete' || undefined} aria-label={label + ' ' + name}
                 disabled={actionsDisabled} onClick={() => action(entry)}>
@@ -147,7 +147,7 @@ export function ScenarioRecord({ entry, active, dirty, readOnly, canEdit, busy, 
       </td>}
     </tr>
     {expanded && <tr className="sm-details">
-      <td colSpan={canEdit ? 5 : 4}>
+      <td colSpan={canEdit || onPublishedAction ? 5 : 4}>
         <div className="sm-details-grid" id={detailsId} role="region" aria-label={'Details for ' + name}>
           <dl className="sm-detail-group">
             <dt>Primary trigger</dt><dd>{primary}</dd>
@@ -157,6 +157,7 @@ export function ScenarioRecord({ entry, active, dirty, readOnly, canEdit, busy, 
           </dl>
           {movements.length > 0 && <MovementDetails missions={missions} shuttles={shuttles}/>}
           <dl className="sm-detail-group">
+            {entry.publishedAt && <><dt>Approved by</dt><dd>{entry.approvedBy}</dd><dt>Published</dt><dd><RecordTime value={entry.publishedAt}/></dd></>}
             <dt>Created</dt><dd><RecordTime value={entry.createdAt} /></dd>
             <dt>Last edited</dt><dd><RecordTime value={entry.updatedAt} /></dd>
           </dl>
