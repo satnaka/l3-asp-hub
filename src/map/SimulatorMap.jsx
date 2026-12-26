@@ -1,10 +1,9 @@
 import React, { memo, useCallback, useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'motion/react';
-import { Popover, PopoverButton, PopoverPanel } from '@headlessui/react';
 import { BorderBeam } from 'border-beam';
 import LiquidGlass from 'liquid-glass-react';
 import { EASE_OUT } from '../components/beui/lib/ease';
-import { Check, ChevronDown, Download, Expand, Focus, LoaderCircle, LockKeyhole, Minimize2, Minus, Pause, Pencil, Play, Plus, Redo2, RotateCcw, Save, Tags, Trash2, Undo2, X } from 'lucide-react';
+import { Check, Download, Expand, LoaderCircle, LockKeyhole, Minimize2, Pause, Pencil, Play, Plus, Redo2, RotateCcw, Save, Tags, TrainFront, Trash2, Undo2, X } from 'lucide-react';
 import { ActionButton, Tip } from '../components/ProUI';
 import { useNotifications } from '../components/NotificationIsland';
 import TriggerProtectionPicker from '../components/TriggerProtectionPicker.jsx';
@@ -24,31 +23,25 @@ import { conditionLabels } from '../domain/aspInsights.js';
 import { ActiveConditions } from './ActiveConditions.jsx';
 import { StrandedTrainMenu } from './StrandedTrainMenu.jsx';
 import { useStrandedTrainDrag } from './useStrandedTrainDrag.js';
-import { canvasViewport, viewportAnchor, viewportPosition } from './viewport.js';
+import { canvasViewport, viewportAnchor, viewportPosition, zoomPosition } from './viewport.js';
 import { exportGif } from './exportGif.jsx';
 import './map.css';
+import { Declutter, useDisplayPreferences } from './Declutter.jsx';
+import { JourneyPicker, JourneySummary, StationMetrics } from './StationMetrics.jsx';
+import { platformJourney } from './stationMetrics.js';
+import { useDiagramZoom } from './useDiagramZoom.js';
+import { FleetOverlay } from './FleetOverlay.jsx';
+import { FleetPanel } from './FleetPanel.jsx';
+import { moveFleetTrain, planFleet } from './fleetPlanning.js';
 
 const Base = memo(TrackDrawing);
+const exportLayouts=[
+  {view:'compact',label:'Compact GIF',description:'Stations and turnbacks'},
+  {view:'full',label:'Full Line GIF',description:'Full line in one row'},
+];
 
 function IconButton({label,children,...props}) {
   return <Tip label={label}><ActionButton variant="ghost" size="icon" aria-label={label} title={label} {...props}>{children}</ActionButton></Tip>;
-}
-
-function DiagramZoom({compact,zoom,onChange,onFit}) {
-  const percent=Math.round(zoom*100)+'%';
-  const controls=<>
-    <IconButton label="Zoom Out" onClick={()=>onChange(zoom-.25)}><Minus size={13}/></IconButton>
-    <span>{percent}</span>
-    <IconButton label="Zoom In" disabled={zoom>=2.5} onClick={()=>onChange(zoom+.25)}><Plus size={13}/></IconButton>
-    <IconButton label="Fit Diagram" onClick={onFit}><Focus size={14}/></IconButton>
-  </>;
-  if(!compact)return <div className="l3-zoom" role="group" aria-label="Diagram Zoom">{controls}</div>;
-  return <Popover className="l3-zoom l3-zoom-picker">
-    <PopoverButton as={ActionButton} variant="plain" className="l3-zoom-toggle" aria-label={'Diagram Zoom, '+percent}>
-      {percent}<ChevronDown size={10} aria-hidden/>
-    </PopoverButton>
-    <PopoverPanel className="l3-zoom-panel" role="group" aria-label="Diagram Zoom">{controls}</PopoverPanel>
-  </Popover>;
 }
 
 function SavedTriggerStrip({scenario,authoring,busy,headingRef}) {
@@ -170,17 +163,41 @@ function Playback({scene,colors,playing,speed,slider,clock,resetKey,showTrainMar
   return <div ref={wrap} className="l3-motion-layer"><MovingTrains scene={scene} colors={colors} phase={clock.current} showTrainMarkers={showTrainMarkers}/></div>;
 }
 
-export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession=timerSession,result,onPointClick,onPoint,onStationClick,onAddStrandedTrain,onRemoveStrandedTrain,onMoveStrandedTrain,onUpdateStrandedTrainId,theme='light',view:outerView,onViewChange,scenarioName,titleOverride,titleEditor,
+export function SimulatorMap({viewerId,touring=false,scenario,scenarioKey,timerSession,workspaceSession=timerSession,result,onPointClick,onPoint,onStationClick,onAddStrandedTrain,onRemoveStrandedTrain,onMoveStrandedTrain,onUpdateStrandedTrainId,theme='light',view:outerView,onViewChange,scenarioName,titleOverride,titleEditor,
   canUndo=false,canRedo=false,onUndo,onRedo,onConditionsChange,onStartTour,shareCamera,onCreateViewLink,showTrainMarkers=false,onTrainMarkersChange,
-  insightTrigger,matchedMissionRoutes,routeUsage,conditionLookup,unavailableMovements=[],previewChanges,independentPreview,onReturn,onModifyPreview,onExitAspPreview,suggestions,suggestionId,onSuggestionChange,missionGlance,areaPreview,onEditScenario,onSaveScenario,scenarioSaved=false,readOnly=false,viewMode=readOnly,showEditAction=true,
-  exploring=false,onResetExploration,triggerAuthoring,onReuseLineup}) {
+  insightTrigger,areaTrigger,matchedMissionRoutes,routeUsage,conditionLookup,unavailableMovements=[],previewChanges,independentPreview,onReturn,onModifyPreview,onExitAspPreview,suggestions,suggestionId,onSuggestionChange,missionGlance,areaPreview,onEditScenario,onSaveScenario,scenarioSaved=false,readOnly=false,viewMode=readOnly,showEditAction=true,
+  exploring=false,onResetExploration,triggerAuthoring,onReuseLineup,planner,setPlanner}) {
   const reduceMotion=useReducedMotion();
   const toolbarRef=useRef(null);
   const activeViewButton=useRef(null);
   const capturing=Boolean(triggerAuthoring?.active);
   const directTargetName=triggerAuthoring?.directTargetName;
+  const [display,changeDisplay]=useDisplayPreferences(viewerId);
+  // A measurement belongs to the current viewer, never to the scenario.
+  const {trip,period,profiles}=planner;
+  const setTrip=next=>setPlanner(prev=>({...prev,trip:next}));
+  const fleetActive=planner.enabled&&!capturing&&!touring;
+  const profile=profiles[period];
+  const updateProfile=change=>setPlanner(prev=>({...prev,profiles:{...prev.profiles,[period]:change(prev.profiles[period])}}));
+  const selectTrain=id=>updateProfile(p=>({...p,selectedId:id}));
+  const moveTrain=(id,track,position)=>updateProfile(p=>moveFleetTrain(p,id,track,position));
+  const [fleetTool,setFleetTool]=useState(null);
+  const [showPositions,setShowPositions]=useState(false);
+  const positioning=fleetActive&&showPositions;
+  const fleetButton=useRef(null);
+  function togglePositions(enabled){
+    setShowPositions(enabled);
+    setFleetTool(enabled?'positions':null);
+  }
+  function showFleet(enabled){
+    togglePositions(false);
+    setPlanner(prev=>({...prev,enabled}));
+  }
+  const journey=display.metrics && platformJourney(trip);
+  // Authoring and guided tours require their own tools. Never overwrite the user's preference.
+  const hideControls=capturing?Boolean(directTargetName):!display.controls&&!touring;
   const [localView,setView]=useState(shareCamera?.view??'compact'),[triggerView,setTriggerView]=useState('full');
-  const view=capturing?triggerView:outerView||localView;
+  const view=capturing?triggerView:positioning?'full':outerView||localView;
   const trainReadOnly=readOnly||capturing;
   const addTriggerButton=useRef(null),triggerHeading=useRef(null),wasCapturing=useRef(false),savedViewport=useRef(null);
   const manageTriggerButton=useRef(null),returnToManage=useRef(false);
@@ -188,8 +205,9 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
   const [speed,setSpeed]=useState(1);
   const [workspaceZoom,setWorkspaceZoom]=useState(shareCamera?.zoom??1),[captureZoom,setCaptureZoom]=useState(1);
   const [workspaceScale,setWorkspaceScale]=useState(shareCamera?.scale??null),[captureScale,setCaptureScale]=useState(1);
-  const zoom=capturing?captureZoom:workspaceZoom,setZoom=capturing?setCaptureZoom:setWorkspaceZoom;
-  const fixedScale=capturing?captureScale:workspaceScale,setFixedScale=capturing?setCaptureScale:setWorkspaceScale;
+  const [fleetZoom,setFleetZoom]=useState(1),[fleetScale,setFleetScale]=useState(null);
+  const [zoom,setZoom]=capturing?[captureZoom,setCaptureZoom]:positioning?[fleetZoom,setFleetZoom]:[workspaceZoom,setWorkspaceZoom];
+  const [fixedScale,setFixedScale]=capturing?[captureScale,setCaptureScale]:positioning?[fleetScale,setFleetScale]:[workspaceScale,setWorkspaceScale];
   const [{width:viewport,height:viewportHeight},setViewport]=useState({width:900,height:HEIGHT});
   const [expanded,setExpanded]=useState(false),[menu,setMenu]=useState(false),[exporting,setExporting]=useState(false);
   const [trainMenu,setTrainMenu]=useState(null),trainMenuTarget=useRef(null);
@@ -208,6 +226,14 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
     const drawing=peek?{...result,services:[...result.services,{...peek,id:'glance-'+peek.id,glance:true}]}:result;
     return buildScene(scenario,drawing,view,viewport,fitOverview,areaPreview);
   },[scenario,result,missionGlance,areaPreview,view,viewport,fitOverview]);
+  const allocation=useMemo(()=>{
+    if(!fleetActive)return null;
+    const blocks=positioning?Array.from(scene.outages,key=>{
+      const [station,track]=key.split('-');
+      return {station,track};
+    }):[];
+    return planFleet(profile,result.services,blocks,scene.areas,trip,positioning);
+  },[fleetActive,positioning,profile,result.services,scene,trip]);
   const openTrainMenu=useCallback((event,item,marker=false)=>{
     if(trainReadOnly)return;
     event.preventDefault();event.stopPropagation();pan.current=null;
@@ -231,15 +257,44 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
   const hasAnimation=moving||scene.alerts.length>0||scene.areas.length>0;
   // Fit a newly opened scenario in both dimensions. Once users navigate, keep
   // the drawing scale and infrastructure anchor through edits, previews and
-  // Compact / Full Line switches. Only Fit or a new workspace resets the zoom.
-  const fittedWidth=Math.min(viewport,viewportHeight*scene.width/HEIGHT);
-  const width=Math.max(1,Math.floor(fixedScale===null?fittedWidth:scene.width*fixedScale*zoom));
+  // Compact / Full Line switches until the user resets zoom or opens a new workspace.
+  const metricsHeight=display.metrics?76:0;
+  // Show both terminals on desktop. Narrow panes can pan across touch-sized markers.
+  const fittedWidth=positioning?(viewport<820?1260:viewport):
+    Math.min(viewport,Math.max(1,viewportHeight-metricsHeight)*scene.width/HEIGHT);
+  const width=Math.max(1,Math.floor((fixedScale===null?fittedWidth:scene.width*fixedScale*zoom)+1e-7));
+  function preserveScale(){
+    setFixedScale(current=>current??width/scene.width/zoom);
+  }
+  function setDisplay(next){
+    if(display.timer!==next.timer||display.controls!==next.controls)preserveScale();
+    changeDisplay(next);
+  }
+  function zoomDiagram(next){
+    preserveScale();
+    setZoom(next);
+  }
+  function togglePlayback(){if(moving)setPlaying(value=>!value);}
+  const {focus:zoomFocus,hint:zoomHint}=useDiagramZoom(scroll,{
+    zoom,onZoom:zoomDiagram,onFit:fitDiagram,onPlay:capturing||positioning?null:togglePlayback,
+  });
   function fitDiagram(){
     viewportSnapshot.current=null;setFixedScale(null);setZoom(1);scroll.current?.scrollTo(0,0);
   }
   function rememberViewport(){
     const el=scroll.current,snapshot=viewportSnapshot.current;
     if(el&&snapshot){snapshot.left=el.scrollLeft;snapshot.top=el.scrollTop;}
+  }
+  function revealTrain(id){
+    // Scroll only the inner map. Keep the user's editor and sector row in view.
+    requestAnimationFrame(()=>{
+      const host=scroll.current;
+      const marker=host?.querySelector('[data-fleet-id="'+id+'"]');
+      if(!marker)return;
+      const bounds=host.getBoundingClientRect(),target=marker.getBoundingClientRect();
+      if(target.left<bounds.left||target.right>bounds.right)
+        host.scrollLeft+=((target.left+target.right-bounds.left-bounds.right)/2)*host.offsetWidth/bounds.width;
+    });
   }
   useLayoutEffect(()=>{
     const el=scroll.current;if(!el)return;
@@ -248,9 +303,13 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
     if(opened){
       beforeCommandPreview.current=null;viewportSnapshot.current=null;setFixedScale(null);setZoom(1);el.scrollTo(0,0);
     }
-    const next={scene,width,clientWidth:el.clientWidth,clientHeight:el.clientHeight,left:0,top:0};
+    const next={scene,width,clientWidth:el.clientWidth,clientHeight:Math.max(1,el.clientHeight-metricsHeight),left:0,top:0};
     const previous=wasCapturing.current&&!capturing?savedViewport.current:viewportSnapshot.current;
-    if(pendingSharedAnchor.current&&measuredViewport.current&&!opened){
+    const focus=zoomFocus.current;
+    zoomFocus.current=null;
+    if(focus&&!opened){
+      el.scrollTo(zoomPosition(focus,next));
+    }else if(pendingSharedAnchor.current&&measuredViewport.current&&!opened){
       el.scrollTo(viewportPosition(pendingSharedAnchor.current,next));
       pendingSharedAnchor.current=null;
     }else if(!opened&&scene.commandPreview){
@@ -264,7 +323,7 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
       el.scrollTo(position);
     }else if(fixedScale===null)el.scrollTo(0,0);
     viewportSnapshot.current={...next,left:el.scrollLeft,top:el.scrollTop};
-  },[scene,width,fixedScale,zoom,workspaceSession,view,viewport,viewportHeight,capturing]);
+  },[scene,width,fixedScale,zoom,workspaceSession,view,viewport,viewportHeight,capturing,metricsHeight]);
   const previousKey=useRef('');
   const signature=JSON.stringify([scenario,result.services.map(s=>[s.id,s.animation])]);
   useEffect(()=>{
@@ -300,13 +359,14 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
   useEffect(()=>()=>{active.current?.abort();},[]);
   useEffect(()=>{
     function click(e){if(dropdown.current&&!dropdown.current.contains(e.target))setMenu(false);}
-    function key(e){if(e.key==='Escape'){if(menu){setMenu(false);trigger.current?.focus();}else if(expanded)setExpanded(false);}}
+    function key(e){if(e.key==='Escape'&&!e.defaultPrevented){if(menu){setMenu(false);trigger.current?.focus();}else if(expanded)setExpanded(false);}}
     document.addEventListener('pointerdown',click);document.addEventListener('keydown',key);
     return ()=>{document.removeEventListener('pointerdown',click);document.removeEventListener('keydown',key);};
   },[menu,expanded]);
   useEffect(()=>{if(!expanded)return;const before=document.body.style.overflow;document.body.style.overflow='hidden';return()=>{document.body.style.overflow=before;};},[expanded]);
   function changeView(v){
     if(v===view)return;
+    if(positioning)togglePositions(false);
     if(capturing)setTriggerView(v);
     else {setView(v);onViewChange?.(v);}
   }
@@ -316,10 +376,9 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
     setCaptureScale(1);setCaptureZoom(1);
     setMenu(false);setTriggerView('full');start();
   }
-  async function download(v) {
+  async function download({view:v,label}) {
     active.current?.abort();setMenu(false);
     const ctrl=new AbortController();active.current=ctrl;
-    const label=v==='full'?'Full-Line GIF':'Compact GIF';
     const clear=()=>endExport(ctrl);
     ctrl.signal.addEventListener('abort',clear,{once:true});
     setExporting(true);beginExport(ctrl,label);
@@ -330,7 +389,7 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
       if(!ctrl.signal.aborted)notify(label+' downloaded');
     }catch(error){
       if(!ctrl.signal.aborted){
-        console.error('GIF export failed',error);
+        console.error(label+' export failed',error);
         notify('Could not export the GIF. Please retry.','error');
       }
     }finally{
@@ -338,7 +397,6 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
       if(active.current===ctrl){active.current=null;setExporting(false);}
     }
   }
-  const clampZoom=n=>{setFixedScale(fixedScale??width/scene.width/zoom);setZoom(Math.max(.2,Math.min(2.5,n)));};
   const primary=committedRoutes.find(r=>r.service.kind==='loop')?.service||committedRoutes[0]?.service;
   const statusLabel={normal:'Normal Service',candidate:'Suggested Option',review:'Review Required',suspended:'Suspended'}[result.status]||'Route Review';
   const heading=(titleOverride??(result.manualPreview?result.title:primary?primary.from+' ↔ '+primary.to:titleCase(scenarioName||result.title||'Line 3 Mainline'))).toUpperCase();
@@ -353,20 +411,52 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
   const context=result.manualPreview?result.movementContext:statusLabel.toUpperCase()!==heading?statusLabel:'';
   const loopsWithTurnbacks=committedRoutes.filter(({service:s,path})=>path&&s.kind==='loop'&&s.westPoints?.length&&s.eastPoints?.length);
   const viewingTriggerTarget=triggerAuthoring?.viewingTarget;
-  const triggerInToolbar=viewingTriggerTarget&&viewport>680;
+  const triggerInToolbar=viewingTriggerTarget&&viewport>680&&!hideControls;
   const savedTriggerButton=showEditAction&&!onReuseLineup&&directTargetName&&<ScenarioActionButton action="add-trigger" size="sm"
     variant={viewingTriggerTarget&&!triggerInToolbar?'outline':'ghost'} ref={addTriggerButton}
     className={triggerInToolbar?'l3-trigger-start':'l3-preview-action l3-saved-trigger-start'}
     aria-label={'Add trigger to '+directTargetName} disabled={readOnly} onClick={()=>startTrigger(triggerAuthoring.onStartDirect)}>
     <Plus size={13} aria-hidden/><span>{viewingTriggerTarget?'Add trigger':'Add trigger to '+directTargetName}</span>
   </ScenarioActionButton>;
-  return <section className={'l3-map'+(expanded?' l3-map-expanded':'')} data-theme={theme}
+  const historyActions=!capturing&&(onUndo||onRedo)&&(!hideControls||canUndo||canRedo)&&
+    <div className="l3-history" role="group" aria-label="Scenario History">
+      {[[Undo2,'Undo',canUndo,onUndo],[Redo2,'Redo',canRedo,onRedo]].map(([Icon,label,enabled,run])=>
+        hideControls
+          ?<button key={label} type="button" className="l3-display-option" disabled={!enabled} onClick={run}><Icon size={15}/>{label}</button>
+          :<IconButton key={label} label={label} disabled={!enabled} onClick={run}><Icon size={14}/></IconButton>)}
+    </div>;
+  const editActions=!capturing&&(showEditAction||exploring)&&<div className="l3-scenario-actions" role="group" aria-label="Diagram Scenario Actions">
+    <span className="l3-scenario-mode" role="status">{viewMode&&!exploring&&<LockKeyhole size={11} aria-hidden/>}{exploring?'Exploring':viewMode?'View Mode':'Edit Mode'}</span>
+    {exploring&&<IconButton label="Return to Saved Scenario" onClick={onResetExploration}><RotateCcw size={15} aria-hidden/></IconButton>}
+    {showEditAction&&viewMode&&<IconButton label="Edit Scenario" onClick={()=>{setExpanded(false);onEditScenario?.();}}><Pencil size={15} aria-hidden/></IconButton>}
+    {triggerInToolbar&&savedTriggerButton}
+    {showEditAction&&!viewMode&&triggerAuthoring?.canStart&&triggerAuthoring.canStartDraft&&!directTargetName&&<ActionButton size="sm" variant="ghost" ref={addTriggerButton} className="l3-trigger-start"
+      aria-label="Add Alternative Trigger" onClick={()=>startTrigger(triggerAuthoring.onStart)}>
+      <Plus size={13} aria-hidden/><span>Trigger</span>
+    </ActionButton>}
+    {showEditAction&&!viewMode&&<ScenarioActionButton action="save-scenario" variant="ghost" size="icon" aria-label="Save Scenario" disabled={readOnly||scenarioSaved} onClick={()=>{setExpanded(false);onSaveScenario?.();}}><Save size={15} aria-hidden/></ScenarioActionButton>}
+  </div>;
+  return <section className={'l3-map'+(expanded?' l3-map-expanded':'')} data-theme={theme} data-fleet={fleetActive||undefined} data-positioning={positioning||undefined}
     data-movement-preview={result.manualPreview || undefined} aria-label="Network Canvas">
     <div className="l3-map-header">
       {missionGlance&&<span className="l3-glance-caption" style={{color:c.glance}} role="status">
         <i/>Preview · {missionGlance.title}{missionGlance.service?' · Dashed Route':' · Unavailable'}
       </span>}
       <div className="l3-tools">
+        {!capturing&&!touring&&<>
+          <Tip label={fleetActive?'Hide Fleet & Headway':'Show Fleet & Headway'} side="bottom">
+            <ActionButton ref={fleetButton} variant="ghost" size="sm" className="l3-fleet-toggle"
+              aria-label="Fleet & Headway" aria-pressed={fleetActive} aria-controls={fleetActive?id+'-fleet':undefined}
+              onClick={()=>showFleet(!fleetActive)}>
+              <TrainFront size={15} aria-hidden/><span>Fleet &amp; Headway</span>
+            </ActionButton>
+          </Tip>
+          <Declutter display={display} onChange={setDisplay}
+            journeyPicker={<JourneyPicker trip={trip} onChange={setTrip} journey={journey}/>}
+            playing={playing&&moving} moving={moving} onPlay={positioning?null:togglePlayback}>
+            {historyActions}{editActions}
+          </Declutter>
+        </>}
         {onConditionsChange&&<ActiveConditions scenario={scenario} onChange={onConditionsChange}
           readOnly={readOnly} returnFocus={activeViewButton}/>}
         {onTrainMarkersChange&&<Tip label="Train markers on diagram and GIF" side="bottom">
@@ -378,12 +468,25 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
           onStartTour(kind);
         }}/>}
         <div className="l3-tabs" role="group" aria-label="Diagram View">
-          {['compact','full'].map(v=><ActionButton key={v} ref={v===view?activeViewButton:null} size="sm" variant="ghost" aria-pressed={v===view} className="l3-tab" onClick={()=>changeView(v)}>{v==='compact'?'Compact':'Full Line'}</ActionButton>)}
+          {['compact','full'].map(v=><ActionButton key={v} ref={v===view?activeViewButton:null} size="sm" variant="ghost" aria-pressed={v===view} className="l3-tab" title={positioning&&v==='compact'?'Hide positions and return to Compact':undefined} onClick={()=>changeView(v)}>{v==='compact'?'Compact':'Full Line'}</ActionButton>)}
         </div>
+        {!capturing&&<div className="l3-export-wrap" ref={dropdown}>
+          {onCreateViewLink&&<CopyViewLink getLink={createViewLink} notify={notify}/>}
+          <ActionButton ref={trigger} size="icon" variant="outline" className="l3-download" aria-expanded={menu} aria-controls={id+'-export'} aria-label={exporting?'Exporting GIF':'Download GIF'} aria-busy={exporting} title={hasAnimation?'Download GIF':'This scenario has no train movement or animated alerts'} disabled={exporting||!hasAnimation} onClick={()=>setMenu(!menu)}>
+            {exporting?<LoaderCircle size={14} className="l3-spin" aria-hidden/>:<Download size={15} aria-hidden/>}
+          </ActionButton>
+          <AnimatePresence>{menu&&<motion.div className="l3-export-menu" id={id+'-export'} aria-label="Download GIF"
+            initial={reduceMotion?false:{opacity:0,y:4}} animate={{opacity:1,y:0}}
+            exit={{opacity:0,y:reduceMotion?0:4,pointerEvents:'none'}} transition={{duration:reduceMotion?0:0.14,ease:EASE_OUT}}>
+            {exportLayouts.map(layout=><ActionButton variant="plain" type="button" key={layout.view} onClick={()=>download(layout)}>
+              <Download size={15} aria-hidden/><span>{layout.label}<em>{layout.description}</em></span>
+            </ActionButton>)}
+          </motion.div>}</AnimatePresence>
+        </div>}
         <IconButton label={expanded?'Exit Expanded View':'Expand Canvas'} className="l3-expand" onClick={()=>setExpanded(!expanded)}>{expanded?<Minimize2 size={14}/>:<Expand size={14}/>}</IconButton>
       </div>
     </div>
-    <div className="l3-stage-surround">
+    <div className="l3-stage-surround" data-timer={display.timer} data-controls={!hideControls}>
       <AspTimer key={scenarioKey + ':' + timerSession} scenarioKey={scenarioKey}/>
       <div className="l3-stage" data-capturing={capturing||undefined} onKeyDown={event=>{
         if(capturing&&event.key==='Escape'&&!event.target.closest('select')){
@@ -402,14 +505,15 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
           {titleEditor?<EditableScenarioTitle key={workspaceSession} heading={heading} editor={titleEditor}/>:<h2>{heading}</h2>}
           <div className="l3-heading-context">
           {suggestions?.length>1?<label className="l3-suggestion-picker">
-            <span>Suggested ASP</span>
+            <span>{areaTrigger?'Suggested by area':'Suggested ASP'}</span>
             <select aria-label="Suggested ASP" value={suggestionId} onChange={event=>onSuggestionChange(event.target.value)}>
               {suggestions.map((record,index)=><option value={record.id} key={record.id}>{index+1} of {suggestions.length} · {record.name}</option>)}
             </select>
           </label>:context&&<p>{context}</p>}
+          {suggestions?.length>1&&areaTrigger&&unavailableMovements.length>0&&<p>{context}</p>}
           {conditionLookup&&<ConditionAspLookup {...conditionLookup}/>}
           {routeUsage&&<MissionRouteUsage {...routeUsage}/>}
-          <AspInsights trigger={insightTrigger} matchedMissionRoutes={matchedMissionRoutes} unavailable={unavailableMovements} changes={previewChanges}
+          <AspInsights trigger={insightTrigger} areaTrigger={areaTrigger} scenario={scenario} matchedMissionRoutes={matchedMissionRoutes} unavailable={unavailableMovements} changes={previewChanges}
             originalIncident={!!(previewChanges&&insightTrigger)&&conditionKey(scenario)!==conditionKey(insightTrigger.group)}/>
           {onModifyPreview&&<ActionButton size="sm" variant="ghost" className="l3-preview-action" onClick={onModifyPreview}><Pencil size={12} aria-hidden/>Modify preview</ActionButton>}
           {onReuseLineup&&<ActionButton size="sm" variant="ghost" className="l3-preview-action" disabled={readOnly}
@@ -442,38 +546,43 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
           </details>}</>}
         </div>
         <div className="l3-viewport" data-tour="diagram" ref={viewportHost}>
-        <div className="l3-scroll" ref={scroll} aria-label="Scrollable Track Map" tabIndex="0" onScroll={rememberViewport}
+        {zoomHint!==null&&zoomHint===Math.round(zoom*100)&&<div className="l3-zoom-hint" aria-hidden>{zoomHint}%</div>}
+        <div className="l3-scroll" ref={scroll} aria-label="Scrollable Track Map" aria-description="Double-click or double-tap empty space to reset zoom, or press 0." tabIndex="0" onScroll={rememberViewport}
+          aria-keyshortcuts={capturing||positioning?'0 Plus -':'Space 0 Plus -'}
           onPointerDown={e=>{
-            if(!e.target.closest('.l3-point[role="button"], .l3-station-button, .l3-stranded-train')&&e.button===0&&e.pointerType!=='touch'){
+            if(!e.target.closest('.l3-point[role="button"], .l3-station-button, .l3-stranded-train, .l3-fleet-marker, .l3-distance-wrap button, .l3-distances[data-strip=true]')&&e.button===0&&e.pointerType!=='touch'){
               const el=e.currentTarget;
-              setFixedScale(current=>current??width/scene.width/zoom);
+              el.focus({preventScroll:true});
+              preserveScale();
               pan.current={start:e.clientX,y:e.clientY,left:el.scrollLeft,top:el.scrollTop,scale:el.getBoundingClientRect().width/el.offsetWidth};
               el.setPointerCapture(e.pointerId);
             }
           }}
           onPointerMove={e=>{if(pan.current){const p=pan.current;scroll.current.scrollLeft=p.left+(p.start-e.clientX)/p.scale;scroll.current.scrollTop=p.top+(p.y-e.clientY)/p.scale;}}}
           onPointerUp={()=>{pan.current=null;}} onPointerCancel={()=>{pan.current=null;}}>
+          <div className="l3-drawing-stack" style={{width:display.metrics?Math.max(viewport,width):width,'--metrics-height':metricsHeight+'px'}}>
           <div className="l3-artboard" style={{width}}>
             <Base scene={scene} colors={c} studio onPointClick={readOnly?undefined:onPointClick||onPoint} onStationClick={readOnly?undefined:onStationClick}
               onInterstationContextMenu={trainReadOnly||!onAddStrandedTrain?undefined:openSegmentMenu} onStrandedTrainContextMenu={trainReadOnly||!onRemoveStrandedTrain?undefined:openMarkerMenu}
               onUpdateStrandedTrainId={trainReadOnly?undefined:onUpdateStrandedTrainId}
               strandedTrainInteraction={trainReadOnly||!onMoveStrandedTrain?undefined:trainDrag}/>
-            <Playback scene={scene} colors={c} playing={playing&&moving} speed={speed} slider={slider} clock={clock} resetKey={signature} showTrainMarkers={showTrainMarkers}/>
+            {positioning?<FleetOverlay scene={scene} trains={profile.trains} selectedId={profile.selectedId}
+              onSelect={selectTrain} onInspect={()=>setFleetTool('positions')} onMove={moveTrain} flaggedIds={allocation.review}/>:
+              <Playback scene={scene} colors={c} playing={playing&&moving} speed={speed} slider={slider} clock={clock} resetKey={signature} showTrainMarkers={showTrainMarkers}/>}
+          </div>
+          {display.metrics&&<StationMetrics key={view} scene={scene} width={width} availableWidth={Math.max(viewport,width)} trip={trip} journey={journey}/>}
           </div>
         </div>
         </div>
         <div className="l3-stage-controls">
+          {journey&&<JourneySummary trip={trip} journey={journey}/>}
           <div ref={toolbarRef} className="l3-toolbar" role="group" aria-label="Diagram Controls">
-          <div className="l3-playback" role="group" aria-label="Animation">
-            <ActionButton size="icon" variant="outline" className="l3-play" disabled={!moving} onClick={()=>setPlaying(!playing)} aria-label={playing&&moving?'Pause Animation':'Play Animation'} title={playing&&moving?'Pause Animation':'Play Animation'}>{playing&&moving?<Pause size={12} fill="currentColor"/>:<Play size={12} fill="currentColor"/>}</ActionButton>
+          {!positioning&&<div className="l3-playback" role="group" aria-label="Animation">
+            <ActionButton size="icon" variant="outline" className="l3-play" disabled={!moving} onClick={togglePlayback} aria-label={playing&&moving?'Pause Animation':'Play Animation'} title={playing&&moving?'Pause Animation':'Play Animation'}>{playing&&moving?<Pause size={12} fill="currentColor"/>:<Play size={12} fill="currentColor"/>}</ActionButton>
             <ActionButton variant="plain" type="button" className="l3-speed" disabled={!moving} title="Change Playback Speed" aria-label={'Playback speed '+speed+' times. Change speed'} onClick={()=>setSpeed(speed===1?2:speed===2?.5:1)}>{speed}×</ActionButton>
             <input className="l3-scrub" aria-label="Animation Position" disabled={!moving} type="range" min="0" max="1000" defaultValue="0" ref={slider} onInput={e=>{clock.current=Number(e.currentTarget.value)/1000;e.currentTarget.dispatchEvent(new Event('l3-scrub'));}}/>
-          </div>
-          <DiagramZoom compact={!capturing&&viewport<(showEditAction||exploring?470:300)} zoom={zoom} onChange={clampZoom} onFit={fitDiagram}/>
-          {!capturing&&(onUndo||onRedo)&&<div className="l3-history" role="group" aria-label="Scenario History">
-            <IconButton label="Undo" disabled={!canUndo} onClick={onUndo}><Undo2 size={14}/></IconButton>
-            <IconButton label="Redo" disabled={!canRedo} onClick={onRedo}><Redo2 size={14}/></IconButton>
           </div>}
+          {!hideControls&&historyActions}
           {capturing&&!directTargetName&&<div className="l3-trigger-actions" role="group" aria-label="Alternative Trigger">
             {triggerAuthoring.alternatives?.length>0&&<select aria-label="Trigger to Edit" value={triggerAuthoring.editingIndex??''}
               onChange={event=>triggerAuthoring.onSelect(event.target.value===''?null:Number(event.target.value))}>
@@ -487,40 +596,28 @@ export function SimulatorMap({scenario,scenarioKey,timerSession,workspaceSession
               <Check size={14} aria-hidden/>{triggerAuthoring.editingIndex==null?'Add Trigger':'Update Trigger'}
             </ActionButton>
           </div>}
-          {!capturing&&(showEditAction||exploring)&&<div className="l3-scenario-actions" role="group" aria-label="Diagram Scenario Actions">
-            <span className="l3-scenario-mode" role="status">{viewMode&&!exploring&&<LockKeyhole size={11} aria-hidden/>}{exploring?'Exploring':viewMode?'View Mode':'Edit Mode'}</span>
-            {exploring&&<IconButton label="Return to Saved Scenario" onClick={onResetExploration}><RotateCcw size={15} aria-hidden/></IconButton>}
-            {showEditAction&&viewMode&&<IconButton label="Edit Scenario" onClick={()=>{setExpanded(false);onEditScenario?.();}}><Pencil size={15} aria-hidden/></IconButton>}
-            {triggerInToolbar&&savedTriggerButton}
-            {showEditAction&&!viewMode&&triggerAuthoring?.canStart&&triggerAuthoring.canStartDraft&&!directTargetName&&<ActionButton size="sm" variant="ghost" ref={addTriggerButton} className="l3-trigger-start"
-              aria-label="Add Alternative Trigger" onClick={()=>startTrigger(triggerAuthoring.onStart)}>
-              <Plus size={13} aria-hidden/><span>Trigger</span>
-            </ActionButton>}
-            {showEditAction&&!viewMode&&<ScenarioActionButton action="save-scenario" variant="ghost" size="icon" aria-label="Save Scenario" disabled={readOnly||scenarioSaved} onClick={()=>{setExpanded(false);onSaveScenario?.();}}><Save size={15} aria-hidden/></ScenarioActionButton>}
-          </div>}
-      <div className="l3-export-wrap" ref={dropdown}>
-        {onCreateViewLink&&!capturing&&<CopyViewLink getLink={createViewLink} notify={notify}/>}
-        <ActionButton ref={trigger} size="icon" variant="outline" className="l3-download" aria-expanded={menu} aria-controls={id+'-export'} aria-label={exporting?'Exporting GIF':'Download GIF'} aria-busy={exporting} title={hasAnimation?'Download GIF':'This scenario has no train movement or animated alerts'} disabled={exporting||!hasAnimation} onClick={()=>setMenu(!menu)}>
-          {exporting?<LoaderCircle size={14} className="l3-spin" aria-hidden/>:<Download size={15} aria-hidden/>}
-        </ActionButton>
-        <AnimatePresence>{menu&&<motion.div className="l3-export-menu" id={id+'-export'} aria-label="Download Diagram"
-          initial={reduceMotion?false:{opacity:0,y:4}} animate={{opacity:1,y:0}}
-          exit={{opacity:0,y:reduceMotion?0:4,pointerEvents:'none'}} transition={{duration:reduceMotion?0:0.14,ease:EASE_OUT}}>
-          {['compact','full'].map(v=><ActionButton variant="plain" type="button" key={v} onClick={()=>download(v)}><Download size={15}/><span>{v==='full'?'Full-Line GIF':'Compact GIF'}<em>{v==='full'?'Entire mainline':'Selected stations and turnbacks'}</em></span></ActionButton>)}
-        </motion.div>}</AnimatePresence>
-      </div>
-            {!capturing&&theme==='light'&&!reduceMotion&&<div className="l3-toolbar-glass" aria-hidden="true">
+          {!hideControls&&editActions}
+            {!hideControls&&!capturing&&theme==='light'&&!reduceMotion&&<div className="l3-toolbar-glass" aria-hidden="true">
               <LiquidGlass children={null} padding="0" cornerRadius={100} displacementScale={64}
                 blurAmount={0.1} saturation={130} aberrationIntensity={2} elasticity={0} mouseContainer={toolbarRef}
                 style={{position:'absolute',top:'50%',left:'50%',display:'grid',width:'100%',height:'100%'}}/>
             </div>}
-            {!capturing&&theme==='dark'&&<BorderBeam className="l3-toolbar-beam" aria-hidden="true"
+            {!hideControls&&!capturing&&theme==='dark'&&<BorderBeam className="l3-toolbar-beam" aria-hidden="true"
               size="md" colorVariant="colorful" theme={theme} borderRadius={100}
               duration={3.8} saturation={1} strength={0.68} active={!reduceMotion}/>}
           </div>
           <p className="l3-dashboard-title">RIYADH METRO LINE 3 ALTERNATIVE SERVICE PLAN</p>
         </div>
       </div>
+      {fleetActive&&<FleetPanel id={id+'-fleet'} period={period} profile={profile} allocation={allocation} trip={trip} onTripChange={setTrip}
+        positions={positioning} onPositions={togglePositions} tool={fleetTool} onTool={setFleetTool}
+        routeColors={new Map(committedRoutes.map(r=>[r.service.id,c[r.color]]))}
+        onPeriod={value=>{setFleetTool(positioning?'positions':null);setPlanner(prev=>({...prev,period:value}));}} onUpdate={updateProfile}
+        onSelect={id=>{selectTrain(id);revealTrain(id);}}
+        onMove={(id,track,position)=>{moveTrain(id,track,position);revealTrain(id);}}
+        onClose={()=>{showFleet(false);fleetButton.current?.focus({preventScroll:true});}}
+        unavailable={unavailableMovements.length>0||result.services.some(s=>s.animation!=='verified')}
+        stranded={scene.strandedTrains.length>0}/>}
     </div>
     {independentPreview&&<div className="alt-preview">
       <span>{independentPreview.mission?'DID '+independentPreview.mission:independentPreview.label}</span>

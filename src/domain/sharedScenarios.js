@@ -1,9 +1,9 @@
-const apiBase = import.meta.env.DEV || location.hostname.endsWith('.pages.dev')
+const apiBase = import.meta.env.DEV || ['127.0.0.1','localhost'].includes(location.hostname) || location.hostname.endsWith('.pages.dev')
   ? '/api/scenarios' : 'https://l3-asp-hub.pages.dev/api/scenarios';
 
 async function request(path = '', options = {}) {
   const controller = new AbortController();
-  const timeout = setTimeout(() => controller.abort(), 15000);
+  const timeout = setTimeout(() => controller.abort(), options.method ? 15000 : 4500);
   try {
     const response = await fetch(apiBase + path, {
       ...options, signal: controller.signal, cache: 'no-store', credentials:'same-origin',
@@ -33,7 +33,8 @@ export async function listSharedScenarios() {
   let cursor = null;
   do {
     const page = await request('?scope=all' + (cursor ? '&cursor=' + encodeURIComponent(cursor) : ''));
-    if (!Array.isArray(page.items)) throw new Error('The unpublished library returned an invalid response.');
+    if (!Array.isArray(page?.items) || !(page.nextCursor === null ||
+      (typeof page.nextCursor === 'string' && page.nextCursor && page.items.at(-1)?.id === page.nextCursor))) throw new Error('The unpublished library returned an invalid response.');
     items.push(...page.items);
     cursor = page.nextCursor;
     if (cursor && cursors.has(cursor)) throw new Error('The unpublished library could not finish loading. Try again.');

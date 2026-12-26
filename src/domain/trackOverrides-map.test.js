@@ -8,7 +8,8 @@ const defaultPlatforms = gapStations.flatMap(station => [1, 2].map(track => stat
 const variants = [
   ['Compact Dashboard', 'compact', 532, true],
   ['Compact GIF', 'compact', undefined, false],
-  ['Full-Line GIF', 'full', undefined, false],
+  ['Full Line Dashboard', 'full', undefined, false],
+  ['Full Line GIF', 'full-gif', undefined, false],
 ];
 const platformAlerts = scene => scene.alerts.filter(alert => alert.kind === 'platform')
   .map(alert => alert.station + '-' + alert.track).sort();

@@ -1,9 +1,8 @@
 import React from 'react';
 import { renderToStaticMarkup } from 'react-dom/server.browser';
-import { titleCase } from '../titleCase.js';
-import { getEditableTrackBlocks } from '../domain/simulatorEngine.js';
+import { gifDetails, gifHeader, gifMovements, gifTitle } from './gifLabels.js';
 import { TrackDrawing } from './TrackDrawing.jsx';
-import { buildScene, colorsFor, HEIGHT, trainColor, routePose } from './geometry.js';
+import { buildGifScene, colorsFor, HEIGHT, trainColor, routePose } from './geometry.js';
 import { Gif, makePalette } from './gif.js';
 import { protectionAreaPulseRegions } from './protectionAreas.js';
 import { MARKER_CENTER_Y, MARKER_HEIGHT, markerWidth } from './trainMarkers.js';
@@ -31,106 +30,55 @@ function newCanvas(w,h){const c=document.createElement('canvas');c.width=w;c.hei
 function awaitImage(url) {
   return new Promise((resolve,reject)=>{const i=new Image();i.onload=()=>resolve(i);i.onerror=()=>reject(new Error('Diagram could not be rasterized'));i.src=url;});
 }
-function serviceCaption(s) {
-  if(s.trainMovementNote)return 'DID '+s.mission+' Train Movement · '+s.from+'–'+s.to;
-  if(s.kind==='shuttle')return (s.mission?'DID '+s.mission+' · ':'')+'Track '+s.fromTrack+' Shuttle '+s.from+'–'+s.to;
-  return 'DID '+s.mission+' '+s.label;
-}
-function pointFailureCaption(failedPoints) {
-  const numbers=[...new Set(failedPoints)].map(id=>id.slice(1)).sort();
-  if(!numbers.length)return '';
-  if(numbers.length===1)return 'Point '+numbers[0]+' Failure';
-  return 'Points '+numbers.slice(0,-1).join(', ')+' & '+numbers.at(-1)+' Failed';
-}
-function platformCaptions(platforms) {
-  const tracksByStation=new Map();
-  for(const {station,track} of platforms){
-    if(!tracksByStation.has(station))tracksByStation.set(station,[]);
-    tracksByStation.get(station).push(track);
-  }
-  return Array.from(tracksByStation,([station,tracks])=>{
-    const labels=tracks.sort((a,b)=>a-b).map(track=>'PF'+track);
-    return station+' '+labels.join(' & ')+' - Out Of Service';
-  });
-}
-function wrapCaption(text, width) {
-  const ctx=document.createElement('canvas').getContext('2d');
-  ctx.font='12px Inter, -apple-system, BlinkMacSystemFont, Arial, sans-serif';
-  const lines=[];
-  let line='';
-  for(const word of text.split(/\s+/)){
-    const next=line?line+' '+word:word;
-    if(line&&ctx.measureText(next).width>width){lines.push(line);line=word;}
-    else line=next;
-  }
-  return [...lines,line];
-}
-function exportLegend(routes,colors,width,detailRows,showTrainMarkers) {
-  const ctx=document.createElement('canvas').getContext('2d');
-  ctx.font='12px Geist, Arial, sans-serif';
-  const items=[];let x=20,row=0;
-  for(const route of routes){
-    const markerCode=showTrainMarkers?route.markerCode:null;
-    const lead=markerCode?markerWidth(markerCode)+6:14;
-    for(const text of wrapCaption(serviceCaption(route.service),width-40-lead)){
-      const length=ctx.measureText(text).width+lead;
-      if(x>20&&x+length>width-20){x=20;row++;}
-      items.push({text,markerCode,lead,color:colors[route.color],x,y:45+(detailRows+row)*16});
-      x+=length+18;
-    }
-  }
-  return {items,rows:items.length?row+1:0};
-}
+// Both layouts use the current diagram, including unsaved movements. No ASP
+// identifier, library match or network request is required.
 export async function exportGif({scenario,result,titleOverride,view,theme,onProgress,signal,showPoints=true,showTrainMarkers=false}) {
-  const scene=buildScene(scenario,result,view),c=colorsFor(theme,scene.routes);
-  const scenarioTitle=titleOverride??result.title;
-  const context=result.movementContext==='Preview only'?'':result.movementContext;
-  const figureTitle=result.manualPreview?[scenarioTitle,context].filter(Boolean).join(' · '):titleOverride??titleCase(scenarioTitle||'Service Planning');
-  const title=((view==='full'?'Full Line':'Compact View')+'   /   '+figureTitle).toUpperCase();
-  const failedPoints=scenario.failedPoints??[];
-  const platforms=getEditableTrackBlocks(scenario);
-  const protectionKeys=[...(scenario.ra||[]).map(i=>'RA'+i),...(scenario.tp||[]).map(i=>'TP'+i)];
-  const stranded=scene.strandedTrains.map(train=>{
-    const trainId=typeof train.trainId==='string'?train.trainId.trim().slice(0,24):'';
-    return 'Stranded Train'+(trainId?' '+trainId:'')+' '+train.from+'–'+train.to+' T'+train.track;
-  });
+  const scene=buildGifScene(scenario,result,view),c=colorsFor(theme,scene.routes);
+  const {phone}=scene;
   const planning=scene.routes.filter(r=>r.path&&!r.service.glance);
   if(!planning.length&&!scene.alerts.length&&!scene.areas.length)throw new Error('No movement or alerts to animate.');
-  const conditions=[
-    pointFailureCaption(failedPoints),
-    ...protectionKeys,
-    ...platformCaptions(platforms),
-    ...stranded,
-  ];
-  const detail=[conditions.filter(Boolean).join(' · '),scene.routes.length?'':'No route plotted'].filter(Boolean).join('   /   ');
-  const westernTrain=scene.routes.find(r=>r.service.trainMovementNote)?.service;
-  const note=westernTrain?'DID '+westernTrain.mission+' · '+westernTrain.trainMovementNote:'';
-  const detailLines=detail?wrapCaption(detail,scene.width-40):[];
-  const legend=exportLegend(scene.routes,c,scene.width,detailLines.length,showTrainMarkers);
-  const headerHeight=(note?84:62)+(detailLines.length-1+legend.rows)*16;
-  const zoom=Math.min(1.6,3000/scene.width);
-  const width=Math.round(scene.width*zoom),height=Math.round((HEIGHT+headerHeight)*zoom);
+  const title=gifTitle(titleOverride??result.title);
+  const details=gifDetails(title,scenario,scene.strandedTrains);
+  const movements=gifMovements(scene.routes,showTrainMarkers);
+  const header=gifHeader(newCanvas(1,1).getContext('2d'),{title,details,movements,width:scene.width,colors:c});
+  const headerHeight=header.height;
+  const width=phone?1920:Math.min(3000,Math.round(scene.width*1.6));
+  const zoom=width/scene.width,height=Math.ceil((HEIGHT+headerHeight)*zoom);
   async function raster(strength){
-    const svg=renderToStaticMarkup(<TrackDrawing scene={scene} colors={c} showPoints={showPoints} pulseStrength={strength} exportLabel={{title,detailLines,legend:legend.items,note,height:headerHeight}}/>);
+    const svg=renderToStaticMarkup(<TrackDrawing scene={scene} colors={c} showPoints={showPoints} pulseStrength={strength}/>);
     const url=URL.createObjectURL(new Blob([svg],{type:'image/svg+xml;charset=UTF-8'}));
     const canvas=newCanvas(width,height),ctx=canvas.getContext('2d',{willReadFrequently:true});
     try{
-      const img=await awaitImage(url);ctx.fillStyle=c.paper;ctx.fillRect(0,0,width,height);ctx.drawImage(img,0,0,width,height);
+      const img=await awaitImage(url);
+      ctx.fillStyle=c.paper;ctx.fillRect(0,0,width,height);
+      ctx.scale(zoom,zoom);ctx.drawImage(img,0,headerHeight);header.draw(ctx);
       return canvas;
     }finally{URL.revokeObjectURL(url);}
   }
   const base=await raster(0),peak=scene.alerts.length||scene.areas.length?await raster(.88):null;
+  signal?.throwIfAborted();
+  const blob=await makeGif({base,peak,zoom,headerHeight,planning,c,showTrainMarkers,signal,onProgress,scene,phone});
+  signal?.throwIfAborted();
+  const download=URL.createObjectURL(blob),a=document.createElement('a');
+  const filename=title.replace(/[^\p{L}\p{M}\p{N}-]+/gu,'-').slice(0,90);
+  a.href=download;a.download='Line-3-'+filename+'-'+view+'.gif';
+  document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(download),60000);
+  return blob;
+}
+
+async function makeGif({base,peak,zoom,headerHeight,planning,c,showTrainMarkers,signal,onProgress,scene,phone}){
+  const {width,height}=base;
   const {palette,convert}=makePalette(c);const gif=new Gif(width,height,palette);
   const baseIndices=convert(base.getContext('2d').getImageData(0,0,width,height).data);
   // Scene and GIF share one complete movement cycle. Long schedules use fewer
   // samples per second while the frame delays preserve their actual duration.
   const duration=planning.length?Math.round(scene.cycleSeconds*100):180;
-  const frames=Math.min(1200,Math.max(1,Math.round(duration/5)));
+  const frames=Math.min(1200,Math.max(1,Math.round(duration/(phone?8:5))));
   const tileSize=Math.ceil(36*zoom)+2,levels=12;
   // Extend each dirty rectangle upward so moving badges also erase their previous pixels.
   const markerRoom=showTrainMarkers?Math.ceil((-MARKER_CENTER_Y+MARKER_HEIGHT/2-18)*zoom)+2:0;
   const trainTileHeight=tileSize+markerRoom;
-  const scratch=newCanvas(Math.ceil(58*zoom),Math.max(Math.ceil(42*zoom),trainTileHeight)),ctx=scratch.getContext('2d',{willReadFrequently:true});
+  const scratch=newCanvas(Math.ceil(58*zoom)+2,Math.max(Math.ceil(42*zoom)+2,trainTileHeight)),ctx=scratch.getContext('2d',{willReadFrequently:true});
   function paintTile(r,level){
     ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;
     ctx.drawImage(base,r.x,r.y,r.w,r.h,0,0,r.w,r.h);
@@ -143,8 +91,9 @@ export async function exportGif({scenario,result,titleOverride,view,theme,onProg
   // Cache badge/turnout halos and the small tiles around each protection
   // outline, never one full area or full diagram image per pulse level.
   const pulseRegions=scene.alerts.map(p=>{
-    const halfWidth=p.kind==='platform'?26:p.kind==='stranded-train'?16:15,halfHeight=p.kind==='platform'?16:15;
-    return {x:Math.floor((p.x-halfWidth)*zoom),y:Math.floor((headerHeight+p.y-halfHeight)*zoom),w:Math.ceil(2*halfWidth*zoom)+2,h:Math.ceil(2*halfHeight*zoom)+2};
+    const halfWidth=p.kind==='platform'?27:p.kind==='stranded-train'?16:15,halfHeight=p.kind==='platform'?18:15;
+    return {x:Math.floor((p.x-halfWidth)*zoom),y:Math.floor((headerHeight+p.y-halfHeight)*zoom),
+      w:Math.ceil(2*halfWidth*zoom)+2,h:Math.ceil(2*halfHeight*zoom)+2};
   });
   pulseRegions.push(...protectionAreaPulseRegions(scene,zoom,headerHeight));
   const pulses=pulseRegions.map(r=>{
@@ -196,11 +145,5 @@ export async function exportGif({scenario,result,titleOverride,view,theme,onProg
     if(f%8===0||f===frames-1){onProgress?.((f+1)/frames);await wait();}
   }
   signal?.throwIfAborted();
-  const blob=gif.finish();const download=URL.createObjectURL(blob);const a=document.createElement('a');a.href=download;
-  const filenameParts=[scenarioTitle,...failedPoints,...protectionKeys,...platforms.map(b=>b.station+' T'+b.track),...stranded].filter(Boolean);
-  if(result.manualPreview)filenameParts.push(...scene.routes.filter(r=>r.service.manualSelection).map(r=>
-    r.service.mission?'DID-'+r.service.mission:r.service.id));
-  else if(/preview/i.test(result.title||''))filenameParts.push(...scene.routes.map(r=>r.service.mission?'DID-'+r.service.mission:r.service.id));
-  a.download='Line-3-'+(filenameParts.join('-').replace(/[^\p{L}\p{M}\p{N}-]+/gu,'-').slice(0,125)||'normal')+'-'+view+'.gif';document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(download),60000);
-  return blob;
+  return gif.finish();
 }

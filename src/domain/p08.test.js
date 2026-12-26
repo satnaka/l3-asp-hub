@@ -47,8 +47,9 @@ test('screening P08 protection removes 3D2 shuttles and shows separate western a
     assert.ok(east.spans.every(e=>west.spans.every(w=>w.end<e.start)));
   }
   const protectedScenario={failedPoints:['P08'],ra:[7,8],tp:[7,8]};
-  assert.deepEqual(dids(evaluate(protectedScenario)),[1533,1596]);
-  assert.deepEqual(dids(evaluate({...protectedScenario,ra:[1,7,8]})),[1596]);
+  // 1594 now clears RA8 at its Track 2 signal and ranks ahead of 1596.
+  assert.deepEqual(dids(evaluate(protectedScenario)),[1533,1594]);
+  assert.deepEqual(dids(evaluate({...protectedScenario,ra:[1,7,8]})),[1594]);
   assert.deepEqual(shuttleIds(evaluate({failedPoints:['P08'],ra:[7],tp:[7]})),publishedShuttles);
 });
 

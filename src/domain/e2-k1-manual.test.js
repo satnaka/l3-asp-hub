@@ -6,7 +6,8 @@ import { evaluate } from '../../tests/fixtures/published-engine.js';
 import { evaluateMovement } from './manualMovements.js';
 import { searchMissions } from './missionSearch.js';
 import { createScenarioFromPlan } from '../../tests/fixtures/published-plan-copies.js';
-import { AREAS, stationX } from './network.js';
+import { AREAS, pointById, stationX } from './network.js';
+import { buildScene, railY, trainPose } from '../map/geometry.js';
 
 const missions=[1593,1594,1595,1596];
 const blockedTracks=['3D2','3E1'].flatMap(station=>[1,2].map(track=>({station,track})));
@@ -44,8 +45,8 @@ test('active protection screens each complete eastern route including its revers
     assert.equal(evaluateMovement(did(mission),{...scenario,tp:[8]}).status,'candidate',
       'TP8 does not reach any of these complete routes');
     const ra8=evaluateMovement(did(mission),{...scenario,ra:[8]});
-    assert.equal(ra8.status,mission<=1594?'blocked':'candidate',String(mission));
-    if(mission<=1594){
+    assert.equal(ra8.status,mission===1593?'blocked':'candidate',String(mission));
+    if(mission===1593){
       assert.equal(ra8.service,null);
       assert.match(ra8.reason,/RA8/);
       const {service}=evaluateMovement(did(mission),scenario);
@@ -53,6 +54,30 @@ test('active protection screens each complete eastern route including its revers
       assert.ok(reversal<AREAS.ra[7].end&&stationX('3E2',2)>AREAS.ra[7].end,
         'Screen the reversal beyond the station even when 3E2 itself is outside RA8');
     }
+  }
+});
+
+test('1594 stops after passing P10 toward 3E1, outside RA8, before reversing through P10 and P11',()=>{
+  const incident={ra:[8],tp:[8]};
+  const {service,status}=evaluateMovement(did(1594),incident);
+  assert.equal(status,'candidate');
+  const ra8=AREAS.ra.find(area=>area.id===8);
+  const [stop,hold,p10,p11,home]=service.waypoints.slice(-5);
+  assert.equal(stop.track,2);
+  assert.deepEqual(stop,hold);
+  assert.ok(ra8.end<stop.x && stop.x<pointById.P10.x);
+  assert.deepEqual([p10.point,p11.point,home.station,home.track],['P10','P11','3E2',1]);
+  assert.equal(service.spans.find(span=>span.track===2).start,stop.x);
+  for(const [view,width] of [['compact',390],['compact',1080],['full',undefined]]){
+    const scene=buildScene(incident,{services:[service]},view,width,true);
+    const {path}=scene.routes[0];
+    const [start,end]=path.lengths.slice(-5);
+    assert.ok(end>start);
+    const [approach,arrive,leave,reverse]=[start-2,start+1,end-1,end+2].map(t=>trainPose(path,t/path.total));
+    assert.equal(arrive.y,railY(2));
+    assert.equal(arrive.x,leave.x);
+    assert.ok(approach.x>arrive.x && reverse.x>leave.x);
+    assert.ok(arrive.x-scene.x(ra8.end)>14,'Train icon stays outside the RA8 outline');
   }
 });
 

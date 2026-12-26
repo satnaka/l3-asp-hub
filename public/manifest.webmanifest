@@ -1,0 +1,13 @@
+{
+  "name": "Line 3 ASP Simulator",
+  "short_name": "Line 3 ASP",
+  "id": "/",
+  "start_url": "/#simulator",
+  "scope": "/",
+  "display": "standalone",
+  "theme_color": "#111113",
+  "background_color": "#111113",
+  "icons": [
+    {"src": "/line3.svg", "sizes": "any", "type": "image/svg+xml"}
+  ]
+}

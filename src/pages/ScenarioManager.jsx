@@ -18,7 +18,7 @@ function searchText(entry) {
   ].join(' ').toLowerCase();
 }
 
-export function ScenarioManager({ published=false, canManagePublished=false, onPublishedAction, onApprove, onBulkAction, items, activeId, dirty, readOnly=false, onCreate, onLoad, onEdit, onAddTrigger, onManageTrigger, onManageMenuOpenChange, canEdit=false, onRename, onDuplicate, onDelete, onContinue,
+export function ScenarioManager({ offline, published=false, canManagePublished=false, onPublishedAction, onApprove, onBulkAction, items, activeId, dirty, readOnly=false, onCreate, onLoad, onEdit, onAddTrigger, onManageTrigger, onManageMenuOpenChange, canEdit=false, onRename, onDuplicate, onDelete, onContinue,
   loading=false, error='', busy=false, onRefresh, localCount=0, onImportLocal, importing=false }) {
   const title = published ? 'ASP Library' : 'Unpublished Scenarios';
   const [query, setQuery] = useState('');
@@ -41,7 +41,7 @@ export function ScenarioManager({ published=false, canManagePublished=false, onP
     .some(group => group.ra?.length || group.tp?.length)).length;
   const working = loading || busy || importing;
   const searching = Boolean(query.trim());
-  const syncText = loading ? 'Refreshing scenarios…' : error || 'Library up to date';
+  const syncText = loading ? 'Refreshing scenarios…' : error || (offline ? 'Using the last synced library' : 'Library up to date');
 
   return <div className="scenario-manager">
     <header className="scenario-manager-head">
@@ -107,7 +107,7 @@ export function ScenarioManager({ published=false, canManagePublished=false, onP
           {loading ? <LoaderCircle className="sm-spin" aria-hidden/> : error ? <CloudOff aria-hidden/> : searching ? <Search aria-hidden/> : published ? <BookOpen aria-hidden/> : <FilePenLine aria-hidden/>}
           <h2>{loading ? 'Loading scenarios…' : error ? 'Library unavailable' : searching ? 'No matching scenarios' : published ? 'No published ASPs yet' : 'No unpublished scenarios yet'}</h2>
           {searching && !loading && !error && <ActionButton variant="outline" size="sm" onClick={() => setQuery('')}>Clear Search</ActionButton>}
-          {!searching && !loading && !error && <p>{published ? 'Approved scenarios appear here.' : canEdit ? 'Create a scenario and save it here.' : 'Sign in to save a scenario to this library.'}</p>}
+          {!searching && !loading && !error && <p>{published ? 'Approved scenarios appear here.' : canEdit ? 'Create a scenario and save it here.' : offline ? 'Reconnect to update this library.' : 'Sign in to save a scenario to this library.'}</p>}
         </div>}
       </div>
     </section>

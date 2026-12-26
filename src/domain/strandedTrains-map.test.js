@@ -9,7 +9,8 @@ import { buildScene, displayStationX, railY, strandedTrainLocationAtX, strandedT
 const modes = [
   ['Compact Dashboard', 'compact', 532, true],
   ['Compact GIF', 'compact', undefined, false],
-  ['Full-Line GIF', 'full', undefined, false],
+  ['Full Line Dashboard', 'full', undefined, false],
+  ['Full Line GIF', 'full-gif', undefined, false],
 ];
 const positionX=(scene,segment,position)=>scene.x(displayStationX(segment.from,segment.track)+
   (displayStationX(segment.to,segment.track)-displayStationX(segment.from,segment.track))*position);

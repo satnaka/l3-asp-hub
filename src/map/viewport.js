@@ -29,3 +29,21 @@ export function viewportPosition(anchor,{scene,width,clientWidth,clientHeight}) 
     top:Math.max(0,Math.min(Math.max(0,HEIGHT*scale-clientHeight),anchor.y*scale-clientHeight/2)),
   };
 }
+
+// Pointer and gesture locations are client pixels. Scroll positions are layout
+// pixels, including on laptops where the entire workspace uses CSS zoom.
+export function diagramFocus(point,port,art,layoutWidth) {
+  const {x,y}=point;
+  if(!art.width||!art.height||!port.width||!layoutWidth||
+    x<Math.max(port.left,art.left)||x>Math.min(port.right,art.right)||
+    y<Math.max(port.top,art.top)||y>Math.min(port.bottom,art.bottom))return null;
+  const scale=layoutWidth/port.width;
+  return {u:(x-art.left)/art.width,v:(y-art.top)/art.height,
+    x:(x-port.left)*scale,y:(y-port.top)*scale};
+}
+
+export function zoomPosition(focus,{scene,width,clientWidth,clientHeight}){
+  const height=width*HEIGHT/scene.width;
+  const offset=(size,slot,fraction,position)=>Math.max(0,Math.min(size-slot,fraction*size-position));
+  return {left:offset(width,clientWidth,focus.u,focus.x),top:offset(height,clientHeight,focus.v,focus.y)};
+}

@@ -1,0 +1,73 @@
+.l3-fleet-overlay {
+  position:absolute;
+  inset:0;
+  pointer-events:none;
+  container-type:inline-size;
+}
+.l3-map .l3-fleet-marker {
+  position:absolute;
+  display:grid;
+  place-items:center;
+  transform:translate(-50%,-50%);
+  min-width:0;
+  min-height:0;
+  width:clamp(14px,2.25cqw,36px);
+  height:clamp(10px,1.5cqw,21px);
+  padding:0;
+  border:1px solid var(--map-stage);
+  border-radius:var(--control-radius);
+  background:var(--map-ink);
+  color:var(--map-stage);
+  font-size:clamp(8px,1.12cqw,14px);
+  line-height:1;
+  font-weight:700;
+  font-variant-numeric:tabular-nums;
+  pointer-events:auto;
+  user-select:none;
+  -webkit-user-select:none;
+  -webkit-touch-callout:none;
+  touch-action:none;
+  cursor:grab;
+}
+/* Keep station codes usable at full-line scale. Leave room for the
+   paired centre platforms underneath the two tracks. */
+.l3-map[data-positioning] [data-station-badge]:not([data-central-station]) {
+  transform-box:fill-box;
+  transform-origin:center;
+  transform:scale(1.52);
+}
+.l3-map[data-positioning] [data-station-badge] text {font-size:14px}
+.l3-map[data-positioning] .l3-point-label {font-size:13px}
+.l3-map .l3-fleet-marker:is([data-position="6"],[data-position="18"],[data-position="20"]) {
+  height:clamp(10px,1.04cqw,21px);
+  font-size:clamp(8px,.88cqw,14px);
+}
+/* 3D1 and 3D2 are especially close in Full Line. */
+.l3-map .l3-fleet-marker:is([data-position="6"],[data-position="7"]) {
+  width:clamp(14px,1.8cqw,36px);
+  font-size:clamp(8px,.88cqw,14px);
+}
+.l3-map .l3-fleet-marker[data-flagged=true] {
+  background:var(--map-stage);
+  border-color:var(--distance-ink);
+  color:var(--distance-ink);
+}
+.l3-map .l3-fleet-marker:is([aria-pressed=true],:hover,:focus-visible) {
+  background:var(--primary);
+  color:var(--primary-foreground);
+  box-shadow:0 0 0 1.5px var(--primary);
+  z-index:1;
+}
+.l3-map .l3-fleet-marker[data-dragging=true] {
+  cursor:grabbing;
+  box-shadow:0 0 0 3px var(--primary);
+  z-index:2;
+}
+@container (width < 580px) {
+  .l3-map .l3-fleet-marker[data-fleet-id]:not(:is([aria-pressed=true],:hover,:focus-visible)) {
+    width:2cqw;
+    height:1.5cqw;
+    border-width:.5px;
+    font-size:0;
+  }
+}

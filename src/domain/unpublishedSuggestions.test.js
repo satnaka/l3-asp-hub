@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {emptyScenario, evaluate} from './simulatorEngine.js';
-import {chooseAspSuggestions, incompleteConditionMatches, matchingMissionScenarios, matchingMovementLineups, matchingUnpublishedScenarios, missionScenarioMatches, missionSuggestionMovements, startConditionQuery, unpublishedSuggestion, updateSimulationConditions} from './unpublishedSuggestions.js';
+import {chooseAspSuggestions, conditionSuggestions, incompleteConditionMatches, matchedAspTrigger, matchingMissionScenarios, matchingMovementLineups, matchingUnpublishedScenarios, missionScenarioMatches, missionSuggestionMovements, startConditionQuery, unpublishedSuggestion, updateSimulationConditions} from './unpublishedSuggestions.js';
 import {evaluateMovement} from './manualMovements.js';
 import {snapshotDiagramMovements} from './movementEditing.js';
 import {movementPreview} from '../map/movementPreview.js';
@@ -9,6 +9,96 @@ import {movementPreview} from '../map/movementPreview.js';
 const mission = id => ({kind:'mission', mission:id});
 const shuttle = (from,to,track) => ({kind:'shuttle', from, to, track});
 const record = (id,scenario,updatedAt=1) => ({id, name:id, updatedAt, scenario});
+
+test('RA, TP and both use the same saved lineup without adding a trigger or changing the selection', () => {
+  const asp = record('05', {blockedTracks:[{station:'3C2',track:2}], alternativeTriggers:[{tp:[6]}, {tp:[7]}],
+    movements:[mission(1533),mission(1554)]});
+  const original = structuredClone(asp);
+  for (const keys of [{ra:[6]}, {tp:[6]}, {ra:[6],tp:[6]}, {tp:[7,6],ra:[6]}]) {
+    const incident = {...emptyScenario(),...keys,emptyStart:true};
+    const before = structuredClone(incident);
+    const assessment = evaluate(incident);
+    const {matches,areaTriggers} = conditionSuggestions(incident,[asp],assessment);
+    assert.deepEqual(matches,[asp]);
+    assert.deepEqual(unpublishedSuggestion(matches[0],incident,assessment).services.map(s=>s.mission),[1533,1554]);
+    if (keys.ra) {
+      assert.equal(matchedAspTrigger(asp,incident),null);
+      assert.deepEqual(areaTriggers.get(asp.id).tp,[6]);
+    } else {
+      assert.equal(matchedAspTrigger(asp,incident).kind,'alternative');
+      assert.equal(areaTriggers,undefined);
+    }
+    assert.deepEqual(incident,before);
+  }
+  assert.deepEqual(asp,original);
+});
+
+test('exact combined keys beat related areas, and primary and alternative matches stay independent', () => {
+  const incident = {ra:[6],tp:[7]};
+  const nearby = record('nearby',{tp:[7],movements:[mission(1533)]},10);
+  const primary = record('primary',{...incident,movements:[mission(1554)]});
+  const alternative = record('alternative',{tp:[4],alternativeTriggers:[incident],movements:[mission(1533)]},2);
+  assert.deepEqual(conditionSuggestions(incident,[nearby,primary,alternative]),{matches:[alternative,primary]});
+  const compound = record('needs both',{...incident,movements:[mission(1533)]});
+  assert.deepEqual(conditionSuggestions({ra:[6]},[compound]).matches,[]);
+  assert.deepEqual(conditionSuggestions({blockedTracks:[{station:'3C2',track:1}]},[nearby]).matches,[]);
+});
+
+test('RA7 extends through the pocket at P09. Prefer the complete TP8 plan over a partial TP7 lineup', () => {
+  const pocket = record('05',{tp:[7],movements:[mission(1533),mission(1554)]});
+  const outside = record('07',{tp:[8],movements:[mission(1533),mission(1594)]});
+  for (const incident of [{ra:[7]}, {ra:[7],tp:[7]}]) {
+    assert.deepEqual(conditionSuggestions(incident,[pocket,outside]).matches,[outside]);
+  }
+});
+
+test('RA8 and TP8 show both ASP 07 missions and leave the saved TP8 trigger intact', () => {
+  const asp07 = record('07',{tp:[8],movements:[mission(1533),mission(1594)]});
+  const asp09 = record('09',{tp:[9],movements:[mission(1541),mission(1606)]});
+  const records = [asp07,asp09], before = structuredClone(records);
+  for (const incident of [{ra:[8]},{tp:[8]},{ra:[8],tp:[8]}]) {
+    const assessment = evaluate(incident);
+    const {matches} = conditionSuggestions(incident,records,assessment);
+    assert.deepEqual(matches,[asp07]);
+    const {services,blocked} = unpublishedSuggestion(matches[0],incident,assessment);
+    assert.deepEqual(services.map(route=>route.mission),[1533,1594]);
+    assert.deepEqual(blocked,[]);
+  }
+  for(const point of ['P10','P11']){
+    const incident = {ra:[8],tp:[8],failedPoints:[point]};
+    const {services,blocked} = unpublishedSuggestion(asp07,incident,evaluate(incident));
+    assert.deepEqual(services.map(route=>route.mission),[1533]);
+    assert.equal(blocked.length,1);
+    assert.ok(blocked[0].reason.includes(point));
+  }
+  assert.deepEqual(records,before);
+});
+
+test('RA9 and TP9 still exclude 1606 from the partial ASP 09 suggestion', () => {
+  const asp09 = record('09',{tp:[9],movements:[mission(1541),mission(1606)]});
+  const incident = {ra:[9],tp:[9]};
+  const {matches} = conditionSuggestions(incident,[asp09]);
+  assert.deepEqual(matches,[asp09]);
+  const {services,blocked} = unpublishedSuggestion(matches[0],incident);
+  assert.deepEqual(services.map(route=>route.mission),[1541]);
+  assert.equal(blocked.length,1);
+  assert.match(blocked[0].reason,/RA9/);
+});
+
+test('screen every mission and shuttle against all selected conditions and ignore unrelated or empty plans', () => {
+  const asp = record('active',{tp:[6],movements:[mission(1533),shuttle('3D1','3K1',1)]});
+  const unrelated = record('far',{tp:[16],movements:[mission(1533)]});
+  const touching = record('touching',{tp:[5],movements:[mission(1533)]});
+  const empty = record('empty',{tp:[6],movements:[]});
+  assert.deepEqual(conditionSuggestions({ra:[6]},[unrelated,touching,empty,asp]).matches,[asp]);
+  for (const incident of [{ra:[6],tp:[1,17]}, {ra:[6],failedPoints:['P05'],blockedTracks:[{station:'3K1',track:1}]}]) {
+    assert.deepEqual(conditionSuggestions(incident,[asp]).matches,[]);
+  }
+  const station = record('station',{blockedTracks:[{station:'3C2',track:2}],movements:[mission(1533)]});
+  assert.deepEqual(conditionSuggestions({ra:[6]},[station]).matches,[station]);
+  assert.deepEqual(conditionSuggestions({ra:[3]},[station]).matches,[]);
+  assert.deepEqual(conditionSuggestions({ra:[99]},[station]).matches,[]);
+});
 
 test('the most recent mission or condition lookup drives suggestions when results differ', () => {
   const point = record('point',{failedPoints:['P12']});

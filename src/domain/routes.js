@@ -67,6 +67,14 @@ const station=(name,track)=>({station:name,x:stationX(name,track),track});
 const vertex=(x,track)=>({x,track});
 const point=id=>({point:id,x:pointById[id].x,track:pointById[id].track});
 const dwell=location=>[location,location];
+// Only 1594 has a confirmed Track 2 signal stop past P10 toward 3E1,
+// on the 3E2 side of RA8. The midpoint represents the order schematically.
+const westSignalStops={
+  1594:{
+    location:vertex((pointById.P10.x+AREAS.ra.find(area=>area.id===8).end)/2,2),
+    source:'User training · DID 1594 · Track 2 signal between P10 and RA8 · 16 December 2026',
+  },
+};
 const westBuffer={
   A1R:vertex(48,2), E2:vertex(744,2), F1W:vertex(1129,2), G1:vertex(1348,1),
   // Same schematic 12-unit rear-turnback stub as F1W; not a stopping clearance.
@@ -80,7 +88,7 @@ const eastBuffer={
   E3:vertex(929,1), F1E:vertex(1217,1), J1E:vertex(1689,1), K1R:vertex(1860,2),
 };
 
-function westernTurnback(signature) {
+function westernTurnback(signature,signalStop) {
   const [name,track,ids]=west[signature];
   const switches=ids.map(n=>point(pid(n)));
   if(signature==='D1P'){
@@ -97,7 +105,7 @@ function westernTurnback(signature) {
   };
   // A western PF2 departure reverses on its platform and crosses to Track 1.
   if(track===2)return {depart:[start,...switches],arrive:dwell(start)};
-  const reversal=westBuffer[signature]||start;
+  const reversal=signalStop??westBuffer[signature]??start;
   const through=reversal.track===2 ?
     [...dwell(reversal),...switches,start] :
     [...switches,...dwell(reversal),...(reversal===start?[]:[start])];
@@ -148,7 +156,8 @@ const holdReasons={
 export function loop(id,westId,eastId) {
   const [from,,wp]=west[westId], [to,toTrack,ep]=east[eastId];
   const westPoints=wp.map(pid),eastPoints=ep.map(pid),points=[...westPoints,...eastPoints];
-  const westPath=westernTurnback(westId);
+  const signal=westSignalStops[id];
+  const westPath=westernTurnback(westId,signal?.location);
   // The confirmed PF1 loops pass their PF2 platform before returning via the rear crossover.
   const arrival=[1558,1560].includes(id)?[station('3A2',2),...westPath.arrive]:
     [1557,1559,1586,1590,1611,1617,1618].includes(id)?[station(from,2),...westPath.arrive]:westPath.arrive;
@@ -161,11 +170,13 @@ export function loop(id,westId,eastId) {
   const label=clarification?.label ?? (worked||!heading ? from+' PF'+fromTrack+' ↔ '+to+' PF'+toTrack :
     heading[1].toUpperCase()+' '+heading[2].toUpperCase()+' ↔ '+heading[3].toUpperCase()+' '+heading[4].toUpperCase());
   const animationReason=holdReasons[id];
+  const geometrySources=clarification?[clarification.source]:[westEvidence[westId],eastEvidence[eastId]];
+  if(signal)geometrySources.push(signal.source);
   return {id:'did-'+id,mission:id,label,kind:'loop',from,to,fromTrack,toTrack,westPoints,eastPoints,points,
     detail:westId==='D1P'?'3D1 PF2 → P08 → P09 → pocket reversal → P09 → P07 → 3D1 PF1 · '+to+' via '+eastPoints.join(' → '):from+' via '+westPoints.join(' → ')+' · '+to+' via '+eastPoints.join(' → '),
     ...(animationReason?{animation:'schematic',animationReason}:{animation:'verified',waypoints}),
     spans:footprint(waypoints),row:record?.row,
-    geometrySources:clarification?[clarification.source]:[westEvidence[westId],eastEvidence[eastId]],
+    geometrySources,
   };
 }
 export const loops=new Map(specs.map(s=>[s[0],loop(...s)]));

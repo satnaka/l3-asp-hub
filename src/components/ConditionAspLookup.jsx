@@ -4,23 +4,23 @@ import {ActionButton} from './ProUI';
 import {triggerSummary} from '../domain/scenarioTriggers.js';
 import './MissionRouteUsage.css';
 
-export function ConditionAspLookup({matches = [], related = [], onPreview, loading, error}) {
-  const exact = matches.length > 0;
-  if (!exact && !related.length) {
+export function ConditionAspLookup({matches = [], byArea, related = [], onPreview, loading, error}) {
+  const hasMatches = matches.length > 0;
+  if (!hasMatches && !related.length) {
     const status = error ? 'Couldn’t check ASP conditions.' : loading ? 'Checking ASP conditions…' : 'No ASP matches these conditions.';
     return <span className="mission-usage-status" role="status">{status}</span>;
   }
 
-  const label = exact ? (matches.length === 1 ? 'Matching ASP' : 'Matching ASPs') : 'Related ASPs';
+  const label = !hasMatches ? 'Related ASPs' : byArea ? 'Suggested by area' : matches.length === 1 ? 'Matching ASP' : 'Matching ASPs';
   return <Popover className="mission-usage">
     <PopoverButton type="button" className="mission-usage-summary">
-      <span>{label} · <strong>{exact ? matches[0].name : related.length}</strong>
+      <span>{label} · <strong>{hasMatches ? matches[0].name : related.length}</strong>
         {matches.length > 1 && ' +' + (matches.length - 1)}</span>
       <ChevronDown size={12} aria-hidden/>
     </PopoverButton>
     <PopoverPanel anchor="bottom start" className="mission-usage-panel" role="region" aria-label={label} tabIndex={0}>
       {({close}) => <>
-        {exact && <ul>
+        {hasMatches && <ul>
           {matches.map(record => <li key={record.id}>
             <div className="mission-usage-name">
               <strong>{record.name}</strong>
@@ -32,7 +32,7 @@ export function ConditionAspLookup({matches = [], related = [], onPreview, loadi
             </div>
           </li>)}
         </ul>}
-        {exact && related.length > 0 && <p className="mission-usage-match">Related ASPs</p>}
+        {hasMatches && related.length > 0 && <p className="mission-usage-match">Related ASPs</p>}
         {related.length > 0 && <ul>
           {related.map(({record, missing}) => <li key={record.id}>
             <div className="mission-usage-name">

@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { evaluate } from '../../tests/fixtures/published-engine.js';
 import { pointById, stationX } from './network.js';
 import { loops, D1_POCKET_END_X } from './routes.js';
-import { buildScene, displayStationX, railY, routePose, stationBadges, trainPose } from '../map/geometry.js';
+import { buildGifScene, buildScene, displayStationX, railY, routePose, stationBadges, trainPose } from '../map/geometry.js';
 
 const d1Services=[...loops.values()].filter(service=>service.waypoints&&service.points.includes('P09'));
 const samePosition=(pose,x,y)=>Math.abs(pose.x-x)<1e-7&&Math.abs(pose.y-y)<1e-7;
@@ -63,10 +63,9 @@ test('ASP 09 and ASP 10 retain the PF1 to pocket to PF2 sequence and source-coor
 
 test('compact and full GIF frame sampling preserves stationary frames at both D1 platform stops',()=>{
   for(const plan of [4,9,10])for(const view of ['compact','full']){
-    // exportGif builds the same native-size scene and samples routePose at 20 fps.
-    const scene=buildScene({plan},evaluate({plan}),view);
+    const scene=buildGifScene({plan},evaluate({plan}),view);
     const route=scene.routes.find(item=>item.service.points.includes('P09'));
-    const frames=scene.cycleSeconds*20;
+    const frames=Math.min(1200,Math.round(scene.cycleSeconds*100/(scene.phone?8:5)));
     const poses=Array.from({length:frames},(_,frame)=>routePose(route,frame/frames));
     for(const track of [1,2]){
       const x=scene.x(displayStationX('3D1',track)),y=railY(track);

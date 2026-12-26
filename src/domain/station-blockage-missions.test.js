@@ -72,7 +72,7 @@ test('every plan working copy honors replacement station selections without rest
 test('overlapping RA, TP and failed points continue to restrict independently selected regional missions',()=>{
   const examples=[
     {mission:1533,blocks:both(['3C2','3D3']),clearKey:6,ra:5,tp:5,points:['P05','P06'],unrelated:'P10'},
-    {mission:1594,blocks:both(['3D2','3E1']),clearKey:7,ra:8,tp:9,points:['P10','P31'],unrelated:'P05'},
+    {mission:1594,blocks:both(['3D2','3E1']),clearKey:8,ra:9,tp:9,points:['P10','P31'],unrelated:'P05'},
     {mission:1586,blocks:both(['3F2','3G1']),clearKey:13,ra:15,tp:15,points:['P20','P29'],unrelated:'P10'},
     {mission:1616,blocks:both(range('3D1','3E4')),clearKey:10,ra:11,tp:11,points:['P16','P31'],unrelated:'P05'},
   ];

@@ -1,7 +1,7 @@
 import {useCallback, useEffect, useRef, useState} from 'react';
 
 export const secureDashboard = 'https://l3-asp-hub.pages.dev/#simulator';
-const sameOriginAuth = import.meta.env.DEV || location.hostname.endsWith('.pages.dev');
+const sameOriginAuth = import.meta.env.DEV || ['127.0.0.1','localhost'].includes(location.hostname) || location.hostname.endsWith('.pages.dev');
 
 async function authRequest(path, options = {}) {
   const response = await fetch('/api/auth/' + path, {
@@ -19,7 +19,7 @@ async function authRequest(path, options = {}) {
 }
 
 // Authentication stays in a server-owned HttpOnly cookie. Browser storage holds no credentials.
-export function useAuth() {
+export function useAuth(offline) {
   const [user, setUser] = useState(null);
   const [onlineUsers, setOnlineUsers] = useState([]);
   const [loading, setLoading] = useState(sameOriginAuth);
@@ -45,6 +45,11 @@ export function useAuth() {
     } finally { setLoading(false); }
   }, [accept]);
   useEffect(() => {
+    if (offline) {
+      generation.current++;
+      accept({});setLoading(false);
+      return;
+    }
     refresh();
     const expire = () => { generation.current++; accept({}); };
     const heartbeat = async () => {
@@ -73,7 +78,7 @@ export function useAuth() {
       window.removeEventListener('focus', visible);
       document.removeEventListener('visibilitychange', visible);
     };
-  }, [accept, refresh]);
+  }, [accept, refresh, offline]);
   const login = async (username, password) => {
     generation.current++;
     const body = await authRequest('login', {method:'POST', body:JSON.stringify({username,password})});
@@ -100,7 +105,7 @@ export function useAuth() {
     catch(error){if(error.status===401&&current===generation.current)accept({});throw error;}
     await refreshUsers(); await refresh(); channel.current?.postMessage('changed');
   };
-  return {user, userRef, onlineUsers, loading, canSignIn:sameOriginAuth, login, logout, refresh,
+  return {user:offline?null:user, userRef, onlineUsers:offline?[]:onlineUsers, loading, canSignIn:sameOriginAuth, login, logout, refresh,
     users, usersLoading, usersError, refreshUsers,
     createUser:data => changeUser('POST',null,data),
     updateUser:(id,data) => changeUser('PATCH',id,data),

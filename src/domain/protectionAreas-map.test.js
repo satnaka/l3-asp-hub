@@ -9,7 +9,7 @@ import {renderToStaticMarkup} from 'react-dom/server';
 import {createServer} from 'vite';
 import {AREAS} from './network.js';
 import {evaluate} from '../../tests/fixtures/published-engine.js';
-import {buildScene,colorsFor,HEIGHT} from '../map/geometry.js';
+import {buildGifScene,buildScene,colorsFor,HEIGHT} from '../map/geometry.js';
 import {protectionAreaBounds,protectionAreaPulseRegions} from '../map/protectionAreas.js';
 
 const attributes=tag=>Object.fromEntries([...tag.matchAll(/([\w-]+)="([^"]*)"/g)].map(([,name,value])=>[name,value]));
@@ -26,7 +26,7 @@ test('all active RA and TP keys retain hover-matched dashed boundaries in dashbo
     const {TrackDrawing}=await server.ssrLoadModule('/src/map/TrackDrawing.jsx');
     for(const type of ['ra','tp'])for(const area of AREAS[type])for(const theme of ['light','dark']){
       const scenario={[type]:[area.id]},result=evaluate(scenario),before=JSON.stringify({scenario,result});
-      for(const [view,width,studio] of [['compact',532,true],['compact',undefined,false],['full',undefined,false]]){
+      for(const [view,width,studio] of [['compact',532,true],['compact',undefined,false],['full-gif',undefined,false]]){
         const scene=buildScene(scenario,result,view,width,studio,{type,id:area.id}),colors=colorsFor(theme,scene.routes);
         const label=type.toUpperCase()+area.id;
         const render=strength=>renderToStaticMarkup(React.createElement(TrackDrawing,{scene,colors,studio,pulseStrength:strength}));
@@ -68,7 +68,8 @@ function perimeter({x,y,width,height,rx}){
 
 test('GIF edge tiles cover every dashed boundary and rounded corner within the existing scratch canvas',()=>{
   for(const type of ['ra','tp'])for(const area of AREAS[type])for(const view of ['compact','full']){
-    const scene=buildScene({[type]:[area.id]},{services:[]},view),zoom=Math.min(1.6,3000/scene.width),header=110;
+    const scene=buildGifScene({[type]:[area.id]},{services:[]},view),header=110;
+    const zoom=(scene.phone?1920:Math.min(3000,Math.round(scene.width*1.6)))/scene.width;
     const regions=protectionAreaPulseRegions(scene,zoom,header);
     assert.ok(regions.length);
     for(const r of regions){
@@ -85,12 +86,12 @@ test('GIF edge tiles cover every dashed boundary and rounded corner within the e
 
 test('overlapping RA6 and TP6 retain both outlines and interstation-only TP keys have export pulse tiles',()=>{
   for(const view of ['compact','full']){
-    const scene=buildScene({ra:[6],tp:[6]},evaluate({ra:[6],tp:[6]}),view);
+    const scene=buildGifScene({ra:[6],tp:[6]},evaluate({ra:[6],tp:[6]}),view);
     const all=protectionAreaPulseRegions(scene,1.6,100);
     const separate=scene.areas.flatMap(area=>protectionAreaPulseRegions({...scene,areas:[area]},1.6,100));
     assert.deepEqual(all,separate,'overlaps keep the update regions of both independently bounded keys');
     for(const id of [4,14]){
-      const only=buildScene({tp:[id]},{services:[]},view);
+      const only=buildGifScene({tp:[id]},{services:[]},view);
       assert.equal(only.alerts.length,0,'interstation area has no platform/point alert');
       assert.ok(protectionAreaPulseRegions(only,1.6,100).length,'the dashed area itself supplies animated GIF updates');
     }

@@ -17,12 +17,13 @@ import {ScenarioInspector} from './components/ScenarioInspector';
 import {StudioPanels} from './components/StudioPanels';
 import {STATIONS,POINTS,MISSIONS,emptyScenario,evaluate,toggleTrackBlock} from './domain/simulatorEngine.js';
 import {SimulatorMap} from './map/SimulatorMap';
+import {initialPlanner} from './map/fleetPlanning.js';
 import {evaluateMovement,movementKey,normaliseMovements} from './domain/manualMovements';
 import {MAX_STRANDED_TRAINS,normaliseStrandedTrains,normaliseTrainId} from './domain/strandedTrains';
 import {buildScene,strandedTrainPlacement} from './map/geometry';
 import {movementPreview} from './map/movementPreview';
 import {aspChanges} from './domain/aspInsights.js';
-import {chooseAspSuggestions, incompleteConditionMatches, matchedAspTrigger, matchingMovementLineups, missionScenarioMatches, missionSuggestionMovements, matchingUnpublishedScenarios, startConditionQuery, unpublishedSuggestion, updateSimulationConditions} from './domain/unpublishedSuggestions.js';
+import {chooseAspSuggestions, conditionSuggestions, incompleteConditionMatches, matchedAspTrigger, matchingMovementLineups, missionScenarioMatches, missionSuggestionMovements, startConditionQuery, unpublishedSuggestion, updateSimulationConditions} from './domain/unpublishedSuggestions.js';
 import {managedMovementEntries,editScenarioMovement,snapshotDiagramMovements} from './domain/movementEditing';
 import {useSharedScenarios} from './useSharedScenarios';
 import {useScenarioHistory} from './useScenarioHistory';
@@ -147,7 +148,11 @@ function clearPresetLink(){
  }
 }
 function Shell(){
- const auth=useAuth();
+ const library=useSharedScenarios(validScenario);
+ const auth=useAuth(library.offline);
+ // Keep a manual fleet snapshot across library visits, outside the ASP and shared link.
+ const [planner,setPlanner]=useState(initialPlanner);
+ useEffect(()=>setPlanner(initialPlanner()),[auth.user?.id]);
  const [loginOpen,setLoginOpen]=useState(false),[accountOpen,setAccountOpen]=useState(false);
  const pendingLogin=useRef(null);
  const [page,setPage]=useState(defaultPage);
@@ -191,7 +196,7 @@ function Shell(){
    if(id)canvas.querySelector('[data-point="'+CSS.escape(id)+'"]')?.setAttribute('data-inspector-preview','');
  },[]);
  const [drawer,setDrawer]=useState(null),[modal,setModal]=useState(null);
- const library=useSharedScenarios(validScenario), records=library.items;
+ const records=library.items;
  const saved=useMemo(()=>records.filter(item=>!item.publishedAt),[records]);
  const published=useMemo(()=>records.filter(item=>item.publishedAt),[records]);
  const [review,setReview]=useState(null);
@@ -228,6 +233,7 @@ function Shell(){
  const pendingSwitch=useRef(null);
  const {notify}=useNotifications();
  function requireLogin(action){
+   if(library.offline){notify('Reconnect to sign in or save changes.');return false;}
    if(auth.userRef.current)return true;
    pendingLogin.current=action;setLoginOpen(true);return false;
  }
@@ -239,9 +245,10 @@ function Shell(){
  async function signOut(){
    await auth.logout();setAccountOpen(false);setEditMode(false);setDrawer(null);notify('Signed Out');
  }
+ useEffect(()=>{if(library.offline){pendingLogin.current=null;setLoginOpen(false);}},[library.offline]);
  useEffect(()=>{if(!auth.user){
    setTanRequest(null);setPublishedGrant(null);setReview(null);setTour(null);setCapture(null);setEditMode(false);setAccountOpen(false);setDrawer(null);setDeleteTarget(null);
-   setModal(current=>['delete','save','match-trigger','published-tan'].includes(current)?null:current);
+   setModal(current=>['delete','save','match-trigger','published-tan','review-drafts'].includes(current)?null:current);
  }},[auth.user?.id]);
  useEffect(()=>{
    if(startup.linkError)notify(startup.linkError,'error');
@@ -279,13 +286,14 @@ function Shell(){
  const hasIncident=Boolean(scenario.failedPoints.length||scenario.ra.length||scenario.tp.length||scenario.blockedTracks.length);
  const [preferredSuggestion,setPreferredSuggestion]=useState(null);
  const checkConditions=hasIncident&&(!useSavedMovements||Boolean(auth.user));
- const conditionMatches=useMemo(()=>checkConditions&&!library.error?matchingUnpublishedScenarios(scenario,records):[],
-   [scenario,records,checkConditions,library.error]);
+ const {matches:conditionMatches,areaTriggers}=useMemo(()=>checkConditions&&!library.error
+   ?conditionSuggestions(scenario,records,baseAssessment):{matches:[]},
+   [scenario,records,baseAssessment,checkConditions,library.error]);
  const relatedConditions=useMemo(()=>auth.user&&checkConditions&&!library.error?incompleteConditionMatches(scenario,records):[],
    [scenario,records,checkConditions,auth.user,library.error]);
  const newScenario=!activeSavedId&&!aspPreview&&scenario.emptyStart;
- const canQueryMissions=!useSavedMovements&&(!!auth.user||auth.loading);
- const canCheckRoutes=!capturing&&(!!auth.user||newScenario);
+ const canQueryMissions=!useSavedMovements&&(!!auth.user||auth.loading||library.offline);
+ const canCheckRoutes=!capturing&&(!!auth.user||newScenario||library.offline);
  const routeQuery=useMemo(()=>{
    if(!canCheckRoutes)return [];
    if(!activeSavedId&&!aspPreview)return scenario.movements.filter(spec=>spec.kind==='mission').map(spec=>spec.mission);
@@ -294,7 +302,7 @@ function Shell(){
  const usageRecords=useMemo(()=>activeSavedId?records.filter(record=>record.id!==activeSavedId):records,[records,activeSavedId]);
  const routeUsage=useMemo(()=>missionScenarioMatches(routeQuery,usageRecords),[routeQuery,usageRecords]);
  const usageStatus={missionIds:routeQuery,loading:library.loading,error:library.error,excludingCurrent:Boolean(activeSavedId)};
- const missionQuery=auth.user?routeQuery:null;
+ const missionQuery=auth.user||library.offline?routeQuery:null;
  // A partial match identifies existing route use. Only a complete match can
  // supply the suggested lineup for all of the missions the user requested.
  const missionMatches=useMemo(()=>!missionQuery?.length||library.error?[]:routeUsage
@@ -310,6 +318,7 @@ function Shell(){
    ?matchingMovementLineups(scenario.movements,matches)[0]:null,[lookup.byMission,matches,scenario.movements]);
  const suggestion=useSavedMovements?null:matches.find(record=>record.id===preferredSuggestion)??lookup.preferred??firstLineupMatch??matches[0];
  const matchedByMission=lookup.byMission&&Boolean(suggestion);
+ const areaTrigger=!matchedByMission&&suggestion?areaTriggers?.get(suggestion.id):undefined;
  const matchedMissionRoutes=matchedByMission?routeUsage.find(hit=>hit.record.id===suggestion.id)?.matches:undefined;
  const suggestedSpecs=useMemo(()=>matchedMissionRoutes?.some(match=>!match.exact)
    ?missionSuggestionMovements(suggestion.scenario.movements,missionQuery):suggestion?.scenario.movements,
@@ -321,13 +330,18 @@ function Shell(){
      movementContext:viewingSavedAlternative?'Alternative Trigger · '+triggerSummary(scenario):activeSaved?.publishedAt?'Published ASP':'Unpublished Scenario'};
    if(!hasIncident&&!suggestion)return baseAssessment;
    if(!suggestion){
+     if(areaTriggers&&!library.loading&&!library.error){
+       return {...baseAssessment,title:'No Available ASP',services:[],movementContext:'No movements from related ASPs fit this selection.'};
+     }
      const title=library.error?'Scenario Library Unavailable':library.loading?'Loading Scenarios…':'No Matching ASP';
      return {...baseAssessment,title,summary:library.error||title,services:[],movementContext:''};
    }
    const {services,blocked}=unpublishedSuggestion(suggestion,scenario,baseAssessment,suggestedSpecs);
+   const areaContext=blocked.length?services.length+' of '+(services.length+blocked.length)+' movements available':'Suggested by area';
    return {...baseAssessment,title:suggestion.name,status:services.length?'candidate':baseAssessment.status,
-     summary:suggestion.publishedAt?'Suggested ASP from the ASP Library.':'Suggested ASP from Unpublished Scenarios.',movementContext:matchedByMission?'Suggested by Mission ID':'Suggested by trigger',services,blocked};
- },[aspPreview,useSavedMovements,viewingSavedAlternative,capturing,activeSaved?.name,activeSaved?.publishedAt,baseAssessment,hasIncident,suggestion,matchedByMission,suggestedSpecs,scenario,library.error,library.loading]);
+     summary:suggestion.publishedAt?'Suggested ASP from the ASP Library.':'Suggested ASP from Unpublished Scenarios.',
+     movementContext:matchedByMission?'Suggested by Mission ID':areaTrigger?areaContext:'Suggested by trigger',services,blocked};
+ },[aspPreview,useSavedMovements,viewingSavedAlternative,capturing,activeSaved?.name,activeSaved?.publishedAt,baseAssessment,hasIncident,suggestion,matchedByMission,areaTrigger,areaTriggers,suggestedSpecs,scenario,library.error,library.loading]);
  const clearScenarioPreview=()=>{clearPresetLink();setPreview(null);setGlanceMission(null);setAreaPreview(null);};
  const applyScenario=(v,mode='edit')=>{clearScenarioPreview();scenarioHistory[mode](v);};
  function resetExploration(){clearScenarioPreview();setPreferredSuggestion(null);setExploration(null);}
@@ -474,7 +488,7 @@ function Shell(){
    requestSwitch(async()=>{
      operation.current=true;setSaving(true);
      try{
-       const current=library.accept(await getSharedScenario(entry.id));
+       const current=await library.open(entry,editing);
        switchWorkspace(current.scenario,current.id,scenarioRecordRevision(current));if(editing&&!current.publishedAt)setEditMode(true);notify((editing&&!current.publishedAt?'Editing ':'Viewing ')+current.name);
      }catch(error){setModal(null);notify(error.message,'error');library.refresh();}
      finally{operation.current=false;setSaving(false);}
@@ -993,15 +1007,15 @@ function Shell(){
      matchedTrigger:insightTrigger});
  }
  function previewMission(route){if(capturing)return;setPreview(route.id);setModal(null);setMobilePane('canvas');}
- return <TipProvider><LiveCursorOverlay user={auth.user} page={page}/><a className="skip" href="#content" onClick={e=>{e.preventDefault();document.querySelector('main')?.focus();}}>Skip to main content</a>
+ return <TipProvider>{!library.offline&&<LiveCursorOverlay user={auth.user} page={page}/>}<a className="skip" href="#content" onClick={e=>{e.preventDefault();document.querySelector('main')?.focus();}}>Skip to main content</a>
  <div className={'studio-workspace '+(page==='simulator'?'is-editor':'is-catalog')}>
-   <StudioHeader actions={actions} onStartTour={page==='simulator'?undefined:startTour} previewingLocation={!!commandPreview} onCommandHighlight={setHighlightedCommand} appearance={appearance} setAppearance={setAppearance}
+   <StudioHeader library={library} actions={actions} onStartTour={page==='simulator'?undefined:startTour} previewingLocation={!!commandPreview} onCommandHighlight={setHighlightedCommand} appearance={appearance} setAppearance={setAppearance}
      user={auth.user} onlineUsers={auth.onlineUsers} authLoading={auth.loading} onAccount={()=>{if(auth.user){setAccountOpen(true);auth.refreshUsers();}else{pendingLogin.current=null;setLoginOpen(true);}}}/>
    {page==='simulator'?<>
      <nav className="mobile-panes" aria-label="Studio panels">{[['canvas','Canvas',MonitorPlay],['library','Scenarios',Layers3],['inspector','Configure',SlidersHorizontal]].map(([id,label,Icon])=><ActionButton variant="ghost" size="sm" key={id} aria-pressed={mobilePane===id} onClick={()=>setMobilePane(id)}><Icon size={13}/>{label}</ActionButton>)}</nav>
      <StudioPanels scenario={scenario} mobilePane={commandPreview?'canvas':mobilePane} onNew={fresh} onManage={()=>go('saved')} onPublished={()=>go('asp-library')}
-       library={<SceneLibrary activeSaved={activeSaved} previewTitle={aspPreview?aspPreviewTitle(aspPreview):null} workingTitle={viewMode?null:draftTitle} canManage={!!auth.user} canSave={!!auth.user&&!aspPreview&&!exploring&&!capturing} dirty={dirty} savedCount={saved.length} publishedCount={published.length} libraryLoading={library.loading} libraryError={library.error}
-         onNew={fresh} onResumeDraft={previousDraft?resumeDraft:null} onSaveCopy={()=>saveDialog(true)} onManage={()=>go('saved')} onPublished={()=>go('asp-library')}/>}
+       library={<SceneLibrary offline={library.offline} activeSaved={activeSaved} previewTitle={aspPreview?aspPreviewTitle(aspPreview):null} workingTitle={viewMode?null:draftTitle} canManage={!!auth.user} canSave={!!auth.user&&!aspPreview&&!exploring&&!capturing} dirty={dirty} savedCount={saved.length} publishedCount={published.length} libraryLoading={library.loading} libraryError={library.error}
+         onNew={fresh} onResumeDraft={previousDraft&&!(library.offline&&previousDraft.editing?.activeId)?resumeDraft:null} onSaveCopy={()=>saveDialog(true)} onManage={()=>go('saved')} onPublished={()=>go('asp-library')}/>}
        inspector={<ScenarioInspector key={timerSession} assessment={result} capturingTrigger={capturing} readOnly={saving||importing} movements={managedMovements} onUpdateMovement={updateMovement} onAddMovements={addMovements} onRemoveMovement={removeMovement}
          missionGlance={missionGlance} onPreviewMission={previewMissionGlance}
          canQueryMissions={canQueryMissions} includeSuggested={scenario.includeSuggested} onIncludeSuggestedChange={aspPreview?undefined:value=>set(s=>({...s,includeSuggested:value}),!!missionQuery?.length)}
@@ -1009,7 +1023,8 @@ function Shell(){
          scenario={scenario} update={setConditions} resultTitle={result.title} onPreviewPoint={previewPoint} onPreviewArea={previewArea} onShowCanvas={()=>setMobilePane('canvas')}/>}
      >
        <main className="artboard-slot" id="content" tabIndex={-1} ref={canvasRef}><h1 className="sr-only">Line 3 Service Simulator</h1>
-         <SimulatorMap key={sharedView?.token??'workspace'} shareCamera={sharedView?.camera} onCreateViewLink={createViewLink} insightTrigger={insightTrigger} unavailableMovements={unavailableMovements} previewChanges={previewChanges} titleOverride={titleOverride} titleEditor={titleEditor} onStartTour={auth.user?startTour:undefined} scenarioKey={scenarioKey} timerSession={timerSession} workspaceSession={timerSession} scenario={scenario} result={displayed} missionGlance={missionGlance} areaPreview={commandPreview??areaPreview} scenarioName={displayed.title} onPointClick={togglePoint} onStationClick={toggleStation} theme={theme}
+         <SimulatorMap planner={planner} setPlanner={setPlanner}
+           viewerId={auth.user?.id} touring={!!tourHint} key={sharedView?.token??'workspace'} shareCamera={sharedView?.camera} onCreateViewLink={createViewLink} insightTrigger={insightTrigger} unavailableMovements={unavailableMovements} previewChanges={previewChanges} titleOverride={titleOverride} titleEditor={titleEditor} onStartTour={auth.user?startTour:undefined} scenarioKey={scenarioKey} timerSession={timerSession} workspaceSession={timerSession} scenario={scenario} result={displayed} missionGlance={missionGlance} areaPreview={commandPreview??areaPreview} scenarioName={displayed.title} onPointClick={togglePoint} onStationClick={toggleStation} theme={theme}
            onConditionsChange={setConditions} onModifyPreview={previewSource?()=>editAspPreview():undefined} onExitAspPreview={aspPreview?leaveAspPreview:undefined}
            showTrainMarkers={showTrainMarkers} onTrainMarkersChange={setShowTrainMarkers}
            canUndo={canUndo} canRedo={canRedo} onUndo={undoScenario} onRedo={redoScenario}
@@ -1017,14 +1032,15 @@ function Shell(){
            triggerAuthoring={triggerAuthoring} onReuseLineup={lineupMatches.length?saveFromDiagram:undefined} exploring={exploring&&!aspPreview} onResetExploration={resetExploration}
            readOnly={saving||importing} viewMode={viewMode} showEditAction={!!auth.user&&!aspPreview&&(!!activeSaved||newScenario||!previewSource?.publishedAt)} onEditScenario={()=>beginEdit()} onSaveScenario={saveFromDiagram} scenarioSaved={viewMode}
            suggestions={showSuggestionChoices?matches:undefined} suggestionId={suggestion?.id} onSuggestionChange={setPreferredSuggestion}
-           conditionLookup={showConditionLookup?{matches:lookupMatches,related:relatedConditions,loading:library.loading,error:library.error,
+           areaTrigger={showingSuggestion?areaTrigger:undefined}
+           conditionLookup={showConditionLookup?{matches:lookupMatches,byArea:!!areaTriggers,related:relatedConditions,loading:library.loading,error:library.error,
              onPreview:!capturing&&!aspPreview?previewLibraryMatch:undefined}:undefined}
            matchedMissionRoutes={!alt&&matchedByMission?matchedMissionRoutes:undefined} routeUsage={!alt&&routeQuery.length?{...usageStatus,results:routeUsage,
-             onPreview:auth.user&&!capturing&&!aspPreview?previewLibraryMatch:undefined}:undefined}
+             onPreview:(auth.user||library.offline)&&!capturing&&!aspPreview?previewLibraryMatch:undefined}:undefined}
            independentPreview={alt} onReturn={()=>setPreview(null)}/>
        </main>
      </StudioPanels>
-   </>:<main className="reference-page" id="content" tabIndex={-1}><ActionButton variant="ghost" size="icon" className="reference-back" aria-label="Back to Simulator" onClick={()=>go('simulator')}><ArrowLeft size={17} aria-hidden/></ActionButton>{page==='saved'||page==='asp-library'?<ScenarioManager key={page} published={page==='asp-library'} readOnly={viewMode} items={page==='saved'?saved:published} loading={library.loading} error={library.error} busy={saving} onRefresh={library.refresh} localCount={localPending.length} onImportLocal={importLocalScenarios} importing={importing} activeId={activeSaved?.id} dirty={dirty} onCreate={fresh} onLoad={loadSaved} onEdit={entry=>loadSaved(entry,true)} onAddTrigger={entry=>startDirectTrigger(entry,'library')} onManageTrigger={(entry,group,action)=>startDirectTrigger(entry,'library',group,action)} onManageMenuOpenChange={manageTour?onManageMenuOpenChange:undefined} canEdit={!!auth.user&&page==='saved'} canManagePublished={!!auth.user&&page==='asp-library'} onPublishedAction={requestPublished} onBulkAction={reviewDrafts} onApprove={entry=>reviewDrafts('approve',entry)} onRename={renameScenario} onDuplicate={duplicateScenario} onDelete={requestDelete} onContinue={()=>go('simulator')}/>:<Catalog key={page+'-'+catalog.key} page={page} initialQuery={catalog.q} openDetail={catalog.detail} addArea={addArea}/>}</main>}
+   </>:<main className="reference-page" id="content" tabIndex={-1}><ActionButton variant="ghost" size="icon" className="reference-back" aria-label="Back to Simulator" onClick={()=>go('simulator')}><ArrowLeft size={17} aria-hidden/></ActionButton>{page==='saved'||page==='asp-library'?<ScenarioManager offline={library.offline} key={page} published={page==='asp-library'} readOnly={viewMode} items={page==='saved'?saved:published} loading={library.loading} error={library.error} busy={saving} onRefresh={library.refresh} localCount={localPending.length} onImportLocal={importLocalScenarios} importing={importing} activeId={activeSaved?.id} dirty={dirty} onCreate={fresh} onLoad={loadSaved} onEdit={entry=>loadSaved(entry,true)} onAddTrigger={entry=>startDirectTrigger(entry,'library')} onManageTrigger={(entry,group,action)=>startDirectTrigger(entry,'library',group,action)} onManageMenuOpenChange={manageTour?onManageMenuOpenChange:undefined} canEdit={!!auth.user&&page==='saved'} canManagePublished={!!auth.user&&page==='asp-library'} onPublishedAction={requestPublished} onBulkAction={reviewDrafts} onApprove={entry=>reviewDrafts('approve',entry)} onRename={renameScenario} onDuplicate={duplicateScenario} onDelete={requestDelete} onContinue={()=>go('simulator')}/>:<Catalog key={page+'-'+catalog.key} page={page} initialQuery={catalog.q} openDetail={catalog.detail} addArea={addArea}/>}</main>}
  </div>
  {tourHint&&<ScenarioTourHint tour={tourHint} onClose={()=>setTour(null)}/>}
  {modal==='assessment'&&<Dialog title="Service assessment" eyebrow={scenarioName} close={()=>setModal(null)} wide><ResultPanel result={workingDisplay} onPreview={previewMission} edit={beginEdit}/></Dialog>}
@@ -1054,7 +1070,7 @@ function Shell(){
          disabled={saving} onClick={confirmDrafts}>{saving?'Working…':review.action==='delete'?'Delete all drafts':'Approve and publish'}</ActionButton></div>
    </div></Dialog>}
  {modal==='delete'&&deleteTarget&&auth.user&&<Dialog title="Delete Scenario?" close={()=>setModal(null)}><div className="dialog-body"><p>Remove “{deleteTarget.name}” from Unpublished Scenarios for everyone?</p><div className="form-actions"><ActionButton variant="outline" onClick={()=>setModal(null)}>Cancel</ActionButton><ActionButton variant="outline" className="scenario-delete-confirm" disabled={saving} onClick={deleteScenario}><Trash2 size={15} aria-hidden/>Delete Scenario</ActionButton></div></div></Dialog>}
- {modal==='unsaved'&&<Dialog title="Unsaved Changes" eyebrow="UNPUBLISHED SCENARIOS" close={()=>{pendingSwitch.current=null;setModal(null);}}><div className="dialog-body"><p>{aspPreview?'Discard this preview and leave the working scenario?':auth.user?'Save your changes before opening another scenario?':'Discard your simulator changes before opening another scenario?'}</p><div className="form-actions scenario-switch-actions"><ActionButton variant="ghost" onClick={()=>{pendingSwitch.current=null;setModal(null);}}>Cancel</ActionButton><ActionButton variant="outline" onClick={()=>{const next=pendingSwitch.current;pendingSwitch.current=null;setModal(null);next?.();}}>Discard Changes</ActionButton>{!aspPreview&&<ActionButton onClick={()=>saveDialog(false,pendingSwitch.current)}>{auth.user?'Save and Continue':'Sign In to Save'}</ActionButton>}</div></div></Dialog>}
+ {modal==='unsaved'&&<Dialog title="Unsaved Changes" eyebrow="UNPUBLISHED SCENARIOS" close={()=>{pendingSwitch.current=null;setModal(null);}}><div className="dialog-body"><p>{aspPreview?'Discard this preview and leave the working scenario?':auth.user?'Save your changes before opening another scenario?':'Discard your simulator changes before opening another scenario?'}</p><div className="form-actions scenario-switch-actions"><ActionButton variant="ghost" onClick={()=>{pendingSwitch.current=null;setModal(null);}}>Cancel</ActionButton><ActionButton variant="outline" onClick={()=>{const next=pendingSwitch.current;pendingSwitch.current=null;setModal(null);next?.();}}>Discard Changes</ActionButton>{!library.offline&&!aspPreview&&<ActionButton onClick={()=>saveDialog(false,pendingSwitch.current)}>{auth.user?'Save and Continue':'Sign In to Save'}</ActionButton>}</div></div></Dialog>}
  {modal==='save'&&auth.user&&<Dialog title={saveIntent?.kind==='metadata'?'Edit Scenario Details':saveIntent?.id?'Save Changes':'Save Scenario'}
    eyebrow="UNPUBLISHED SCENARIOS" close={()=>{pendingSwitch.current=null;setModal(null);}}>
    <form onSubmit={save} className="dialog-body">
@@ -1068,7 +1084,7 @@ function Shell(){
      </div>
    </form>
  </Dialog>}
- {modal==='guide'&&<Dialog title="Workspace Guide" eyebrow="LINE 3 STUDIO" close={()=>setModal(null)}><div className="dialog-body fields"><Guide n="1" title="Choose the disruption" copy="Click a point on the diagram, or use the inspector to select failures, RA and TP Keys, and station track blockages."/><Guide n="2" title="Inspect the movement" copy="Switch between compact and full line. Use workspace search to open Service Assessment for the suggested service, excluded missions and source evidence."/><Guide n="3" title="Keep or share the scenario" copy="Sign in to save a scenario to Unpublished Scenarios. Choose Download GIF, then Compact GIF or Full-Line GIF to save a looping animation. You can export while the simulator is paused."/><p className="notice">Possession limits, stopping clearances and mission availability require operational confirmation.</p></div></Dialog>}
+ {modal==='guide'&&<Dialog title="Workspace Guide" eyebrow="LINE 3 STUDIO" close={()=>setModal(null)}><div className="dialog-body fields"><Guide n="1" title="Choose the disruption" copy="Click a point on the diagram, or use the inspector to select failures, RA and TP Keys, and station track blockages."/><Guide n="2" title="Inspect the movement" copy="Switch between compact and full line. Use workspace search to open Service Assessment for the suggested service, excluded missions and source evidence."/><Guide n="3" title="Keep or share the scenario" copy="Sign in to save a scenario to Unpublished Scenarios. Choose Download GIF, then Compact GIF or Full Line GIF. You can download a looping GIF even before saving or while paused."/><p className="notice">Possession limits, stopping clearances and mission availability require operational confirmation.</p></div></Dialog>}
  {auth.canSignIn?<LoginPanel open={loginOpen} onClose={()=>{pendingLogin.current=null;setLoginOpen(false);}} onLogin={signIn}/>:loginOpen&&<Dialog title="Sign In" close={()=>setLoginOpen(false)}><div className="dialog-body"><p>Open the dashboard to sign in and manage unpublished scenarios.</p><a className="plain-button" href={secureDashboard} target="_blank" rel="noreferrer">Open Dashboard</a></div></Dialog>}
  <AccountPanel open={accountOpen&&!!auth.user} onClose={()=>setAccountOpen(false)} user={auth.user} onlineUsers={auth.onlineUsers}
    users={auth.users} loading={auth.usersLoading} error={auth.usersError} onRefresh={auth.refreshUsers}

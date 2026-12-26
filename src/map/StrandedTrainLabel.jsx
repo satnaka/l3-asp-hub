@@ -3,7 +3,7 @@ import {Input} from '../components/beui/motion/input';
 import {MAX_TRAIN_ID_LENGTH,normaliseTrainId} from '../domain/strandedTrains';
 
 // Only the live dashboard supplies onSave. GIF rendering always emits SVG text.
-export function StrandedTrainLabel({marker,trainId,x,y,width,height,canvasWidth,colors,fontFamily,onSave}) {
+export function StrandedTrainLabel({marker,trainId,x,y,width,height,canvasWidth,colors,fontFamily,fontSize=10,onSave}) {
   const [editing,setEditing]=useState(false),[draft,setDraft]=useState(trainId);
   const input=useRef(null),label=useRef(null),finished=useRef(false);
   const editable=typeof onSave==='function';
@@ -49,7 +49,7 @@ export function StrandedTrainLabel({marker,trainId,x,y,width,height,canvasWidth,
         onBlur={()=>finish(false,false)} error={normalized===null}
         classNames={{root:'l3-inline-id-root',field:'l3-inline-id-field',input:'l3-inline-id-input'}}
         style={{fontFamily,color:colors.ink,caretColor:colors.ink}}/>
-    </foreignObject>:<text x={x+7} y={y+12.5} textLength={width-14} lengthAdjust="spacingAndGlyphs"
-      fontFamily={fontFamily} fontSize="10" fontWeight="600" fill={colors.ink}>{trainId}</text>}
+    </foreignObject>:<text x={x+7} y={y+height/2+fontSize*.35} textLength={width-14} lengthAdjust="spacingAndGlyphs"
+      fontFamily={fontFamily} fontSize={fontSize} fontWeight="600" fill={colors.ink}>{trainId}</text>}
   </g>;
 }

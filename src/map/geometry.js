@@ -72,9 +72,22 @@ const clearances=[
   [stationX('3J1',1),pointById.P22.x,20],
   [pointById.P24.x,stationX('3K1',1),22],
 ];
-const diagramPosition=raw=>raw+clearances.reduce((extra,[from,to,space])=>
-  extra+Math.max(0,Math.min(1,(raw-from)/(to-from)))*space,0);
-const diagramSpan=(from,to)=>diagramPosition(to)-diagramPosition(from);
+function spanFor(offsets) {
+  const position=raw=>raw+offsets.reduce((extra,[from,to,space])=>
+    extra+Math.max(0,Math.min(1,(raw-from)/(to-from)))*space,0);
+  return (from,to)=>position(to)-position(from);
+}
+const standardSpan=spanFor(clearances);
+// Keep the whole train between RA8 and P10 at 1594's stop even at the smallest compact scale.
+const signalClearance=[AREAS.ra.find(area=>area.id===8).end,pointById.P10.x,30];
+const signalSpan=spanFor([...clearances,signalClearance]);
+// A continuous full line for phone downloads. Shorten the gaps, leaving room
+// for the stop at P10 and the larger labels at the closest platform pairs.
+const phoneSpan=spanFor([...clearances,signalClearance,
+  [stationX('3D3',1),AREAS.ra.find(area=>area.id===8).start,12],
+  [stationX('3E2',1),stationX('3E3',1),16],
+  [stationX('3E6',1),stationX('3F1',1),6],
+]);
 
 function compactRanges(scenario,services,serviceGap,blockedPlatforms,areaPreview,strandedTrains,commandPreview) {
   const selected = new Set(serviceGap?['3A1','3A2','3B1','3D1','3K1']:['3A1','3K1']);
@@ -133,7 +146,7 @@ function compactRanges(scenario,services,serviceGap,blockedPlatforms,areaPreview
   return result;
 }
 
-function transform(ranges,scale,condensed) {
+function transform(ranges,scale,condensed,diagramSpan) {
   const left=condensed?60:LEFT,right=condensed?16:RIGHT,gap=condensed?24:48;
   let position=left;const sections=[];const breaks=[];
   for (const [lo,hi] of ranges) {
@@ -285,6 +298,12 @@ export function strandedTrainPlacement(scene,marker) {
     {allowed:true,reason:''};
 }
 
+// The full-line download uses tighter spacing than the interactive Full Line view.
+export function buildGifScene(scenario,result,view) {
+  if(view!=='compact'&&view!=='full')throw new RangeError('Unknown GIF format');
+  return buildScene(scenario,result,view==='full'?'full-gif':view);
+}
+
 export function buildScene(scenario={},result={},view='compact',availableWidth,fitOverview=false,previewArea=null) {
   const services=Array.isArray(result.services)?result.services:[];
   const serviceGap=result.serviceGap||null;
@@ -299,13 +318,15 @@ export function buildScene(scenario={},result={},view='compact',availableWidth,f
     if(Number.isFinite(location))commandPreview={...previewArea,location};
   }
   const stranded=normaliseStrandedTrains(scenario.strandedTrains);
-  const ranges=view==='full'?[[START,END]]:compactRanges(scenario,services,serviceGap,blocked,areaPreview,stranded,commandPreview);
-  // Fit the focus stations before scaling the labels. The export keeps its native source scale.
+  const phone=view==='full-gif',full=phone||view==='full';
+  const ranges=full?[[START,END]]:compactRanges(scenario,services,serviceGap,blocked,areaPreview,stranded,commandPreview);
+  const diagramSpan=phone?phoneSpan:view==='compact'&&services.some(service=>service.mission===1594)?signalSpan:standardSpan;
   const rangeLength=ranges.reduce((total,[a,b])=>total+diagramSpan(a,b),0);
-  const condensed=fitOverview&&view==='compact'&&availableWidth<690;
+  const condensed=phone||(fitOverview&&view==='compact'&&availableWidth<690);
   const horizontalSpace=availableWidth-(condensed?76:LEFT+RIGHT)-(ranges.length-1)*(condensed?24:48);
-  const scale=availableWidth&&view==='compact'?Math.max(condensed?.48:.78,Math.min(1.27,horizontalSpace/rangeLength)):1.27;
-  const axis=transform(ranges,scale,condensed);
+  const scale=phone ? .72 : availableWidth&&view==='compact'
+    ? Math.max(condensed ? .48 : .78,Math.min(1.27,horizontalSpace/rangeLength)) : 1.27;
+  const axis=transform(ranges,scale,condensed,diagramSpan);
   const pts=POINTS.filter(p=>axis.visible(p.x));
   const stations=STATIONS.filter(code=>axis.visible(stationX(code,2)));
   const interstationSegments=[2,1].flatMap(track=>sourceInterstationSegments(track).map(segment=>({
@@ -350,7 +371,7 @@ export function buildScene(scenario={},result={},view='compact',availableWidth,f
   }
   for(const p of pts)if((scenario.failedPoints||[]).includes(p.id))alerts.push({kind:'point',id:p.id,x:axis.x(p.x),y:railY(p.track)});
   for(const train of strandedTrains)alerts.push({kind:'stranded-train',id:train.id,x:train.x,y:train.y});
-  return {...axis,points:pts,stations,routes,areas,areaPreview,commandPreview,serviceGap,scenario,view,alerts,outages,strandedTrains,interstationSegments,cycleSeconds:(view==='full'?32:20)*playbackWindows};
+  return {...axis,points:pts,stations,routes,areas,areaPreview,commandPreview,serviceGap,scenario,view,phone,alerts,outages,strandedTrains,interstationSegments,cycleSeconds:(full?32:20)*playbackWindows};
 }
 
 export const trainColor = (route,colors) => colors[route.color];

@@ -7,7 +7,7 @@ import {fileURLToPath} from 'node:url';
 import React from 'react';
 import {renderToStaticMarkup} from 'react-dom/server';
 import {createServer} from 'vite';
-import {buildScene, colorsFor} from '../map/geometry.js';
+import {buildGifScene, buildScene, colorsFor} from '../map/geometry.js';
 import {emptyScenario, evaluate, POINTS} from './simulatorEngine.js';
 
 test('routes paint above turnout markers and below station nodes in the simulator and GIF', async () => {
@@ -22,7 +22,7 @@ test('routes paint above turnout markers and below station nodes in the simulato
     const result = evaluate(scenario);
     for (const view of ['compact', 'full']) {
       for (const studio of [true, false]) {
-        const scene = buildScene(scenario, result, view, studio ? 894 : undefined, studio);
+        const scene = studio ? buildScene(scenario, result, view, 894, true) : buildGifScene(scenario, result, view);
         const props = {scene, studio, colors:colorsFor('dark', scene.routes), onPointClick:studio ? () => {} : undefined};
         const svg = renderToStaticMarkup(React.createElement(TrackDrawing, props));
         const route = svg.match(/<g\b[^>]*data-service-route="did-1539"[^>]*>/);
