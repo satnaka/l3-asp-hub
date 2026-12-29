@@ -8,7 +8,7 @@
  */
 
 import { motion } from "motion/react";
-import { useEffect, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { cn } from "@/components/beui/lib/utils";
 import type { LiveFlowNode } from "./bento-showcase-data";
 
@@ -31,69 +31,76 @@ function useWidth<T extends HTMLElement>() {
 }
 
 export type LiveFlowTileProps = {
-  sources: LiveFlowNode[];
-  destinations: LiveFlowNode[];
-  hubLabel: string;
+  hubLabel: ReactNode;
   active: boolean;
   inClassName?: string;
   outClassName?: string;
-};
+} & (
+  | { paired?: false; sources: LiveFlowNode[]; destinations: LiveFlowNode[] }
+  | { paired: true; sources: [LiveFlowNode, LiveFlowNode]; destinations?: never }
+);
 
 export function LiveFlowTile({
   sources,
-  destinations,
+  destinations = [],
   hubLabel,
   active,
+  paired = false,
   inClassName = "stroke-blue-500",
   outClassName = "stroke-teal-500",
 }: LiveFlowTileProps) {
-  const rows = Math.max(sources.length, destinations.length, 1);
+  // In the compact paired layout both sides feed the same hub.
+  const left = paired ? [sources[0]] : sources;
+  const right = paired ? [sources[1]] : destinations;
+  const rows = Math.max(left.length, right.length, 1);
   const height = rows * ROW + (rows - 1) * GAP;
 
   return (
-    <div className="grid grid-cols-[auto_minmax(0,1fr)_auto_minmax(0,1fr)_auto] items-center px-4 py-6 sm:px-8">
-      <NodeColumn nodes={sources} />
+    <div className={cn("grid grid-cols-[auto_minmax(0,1fr)_auto_minmax(0,1fr)_auto] items-center", paired ? "live-flow-pair" : "px-4 py-6 sm:px-8")}>
+      <NodeColumn nodes={left} compact={paired} />
       <Connectors
-        count={sources.length}
+        count={left.length}
         height={height}
         active={active}
         pulseClassName={inClassName}
         delay={0}
+        dotted={paired}
       />
-      <div className="flex h-11 items-center gap-2 rounded-full border border-border bg-background px-4 font-medium text-foreground text-sm">
-        <span className="relative flex size-2">
+      <div className={paired ? "live-flow-hub" : "flex h-11 items-center gap-2 rounded-full border border-border bg-background px-4 font-medium text-foreground text-sm"}>
+        {!paired && <span className="relative flex size-2">
           {active ? (
             <span className="absolute inset-0 animate-ping rounded-full bg-emerald-500 opacity-60" />
           ) : null}
           <span className="relative size-2 rounded-full bg-emerald-500" />
-        </span>
+        </span>}
         {hubLabel}
       </div>
       <Connectors
-        count={destinations.length}
+        count={right.length}
         height={height}
         active={active}
         pulseClassName={outClassName}
         delay={0.8}
+        dotted={paired}
         mirrored
       />
-      <NodeColumn nodes={destinations} />
+      <NodeColumn nodes={right} compact={paired} />
     </div>
   );
 }
 
-function NodeColumn({ nodes }: { nodes: LiveFlowNode[] }) {
+function NodeColumn({ nodes, compact }: { nodes: LiveFlowNode[]; compact?: boolean }) {
   return (
     <ul className="flex flex-col gap-3">
       {nodes.map(({ id, label, icon: Icon }) => (
         <li
           key={id}
-          className="flex h-9 items-center gap-2 rounded-full border border-border bg-background p-1 sm:pr-3.5"
+          className={compact ? "live-flow-source" : "flex h-9 items-center gap-2 rounded-full border border-border bg-background p-1 sm:pr-3.5"}
         >
-          <span className="flex size-7 items-center justify-center rounded-full bg-muted">
+          <span className={compact ? "flex" : "flex size-7 items-center justify-center rounded-full bg-muted"}>
             <Icon className="size-3.5 text-muted-foreground" aria-hidden />
           </span>
-          <span className="sr-only text-foreground text-sm sm:not-sr-only">
+          <span className={compact ? undefined : "sr-only text-foreground text-sm sm:not-sr-only"}>
             {label}
           </span>
         </li>
@@ -109,6 +116,7 @@ function Connectors({
   pulseClassName,
   delay,
   mirrored,
+  dotted,
 }: {
   count: number;
   height: number;
@@ -116,8 +124,10 @@ function Connectors({
   pulseClassName: string;
   delay: number;
   mirrored?: boolean;
+  dotted?: boolean;
 }) {
   const [ref, width] = useWidth<HTMLDivElement>();
+  const gradient = useId();
   const mid = height / 2;
   const blockHeight = count * ROW + (count - 1) * GAP;
   const top = (height - blockHeight) / 2;
@@ -130,7 +140,7 @@ function Connectors({
   });
 
   return (
-    <div ref={ref} className="h-full min-w-6" style={{ height }}>
+    <div ref={ref} className={dotted ? "min-w-0" : "h-full min-w-6"} style={{ height }}>
       {width > 0 ? (
         <svg
           width={width}
@@ -139,7 +149,22 @@ function Connectors({
           className="block overflow-visible"
           aria-hidden="true"
         >
-          {paths.map((d) => (
+          {dotted ? (
+            <g transform={mirrored ? `translate(${width} 0) scale(-1 1)` : undefined}>
+              <defs>
+                <linearGradient id={gradient} gradientUnits="userSpaceOnUse" x2={width}>
+                  <stop stopColor="var(--control-warning)" />
+                  <stop offset="1" stopColor="var(--control-danger)" />
+                </linearGradient>
+              </defs>
+              <motion.path
+                d={paths[0]} fill="none" stroke={`url(#${gradient})`}
+                strokeWidth={2.5} strokeLinecap="round" strokeDasharray="0.1 6.9"
+                animate={{ strokeDashoffset: active ? [0, -7] : 0 }}
+                transition={active ? { duration: 0.55, ease: "linear", repeat: Infinity } : { duration: 0 }}
+              />
+            </g>
+          ) : paths.map((d) => (
             <path
               key={d}
               d={d}
@@ -148,7 +173,7 @@ function Connectors({
               strokeWidth={1.5}
             />
           ))}
-          {active
+          {active && !dotted
             ? paths.map((d, i) => (
                 <motion.path
                   key={`pulse-${d}`}

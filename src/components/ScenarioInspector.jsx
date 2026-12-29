@@ -6,6 +6,7 @@ import { ActionButton, Tip } from './ProUI';
 import { MovementControls } from './MovementControls';
 import { MissionBrowser } from './MissionBrowser';
 import { MovementPanel } from './ShuttlePanel';
+import { ShelterIndicators } from './ShelterIndicators';
 import { EASE_OUT } from './beui/lib/ease';
 import { AREAS, POINTS, STATIONS, stationX } from '../domain/network';
 import { getEditableTrackBlocks, toggleTrackBlock } from '../domain/simulatorEngine.js';
@@ -101,7 +102,7 @@ export function ScenarioInspector({ scenario, assessment, update, resultTitle, o
   const inspector=useRef(null);
   const [tabKey, setTabKey] = useState('failedPoints');
   const [filter, setFilter] = useState('All');
-  const [page, setPage] = useState(0);
+  const [choiceAnchor, setChoiceAnchor] = useState(0);
   const baseId = useId();
   const space = useRef(null);
   const tabButtons = useRef([]);
@@ -109,7 +110,7 @@ export function ScenarioInspector({ scenario, assessment, update, resultTitle, o
     if (!requestedTab || !tabs.some(item => item.key === requestedTab.key)) return;
     setTabKey(requestedTab.key);
     setFilter('All');
-    setPage(0);
+    setChoiceAnchor(0);
     setMissionOpen(false);
     setMissionReplacement(null);
     onPreviewMission?.(null);
@@ -141,7 +142,7 @@ export function ScenarioInspector({ scenario, assessment, update, resultTitle, o
   })).filter(group => group.cards.length) : visible;
   const capacity = useChoiceCapacity(space, tabKey, choices.length);
   const pageCount = Math.max(1, Math.ceil(choices.length / capacity));
-  const currentPage = Math.min(page, pageCount - 1);
+  const currentPage = Math.min(Math.floor(choiceAnchor / capacity), pageCount - 1);
   const items = pageCount === 1 ? choices : choices.slice(currentPage * capacity, (currentPage + 1) * capacity);
 
   useEffect(() => () => {onPreviewPoint?.(null);onPreviewArea?.(null);},
@@ -156,14 +157,16 @@ export function ScenarioInspector({ scenario, assessment, update, resultTitle, o
   function changeTab(index) {
     setTabKey(tabs[index].key);
     setFilter('All');
-    setPage(0);
+    setChoiceAnchor(0);
   }
   function changeFilter(next) {
     setFilter(next);
-    setPage(0);
+    setChoiceAnchor(0);
   }
   function toggle(card) {
     if (readOnly) return;
+    // Keep this key in view when a shelter appears and the page capacity changes.
+    if (tabKey === 'tp') setChoiceAnchor(choices.indexOf(card));
     if (filter === 'Active') onPreviewPoint?.(null);
     update(previous => {
       if (tabKey === 'blockedTracks') return toggleTrackBlock(previous, card.value.station, card.value.track);
@@ -194,7 +197,7 @@ export function ScenarioInspector({ scenario, assessment, update, resultTitle, o
 
   return (
     <aside ref={inspector} className="scenario-inspector stage-panel" aria-labelledby={baseId + (showMissions?'-mission-title':'-title')}>
-      <div className="si-configuration" hidden={showMissions}>
+      <div className="si-configuration" data-tab={tabKey} hidden={showMissions}>
       <header className="si-head">
         <div className="si-header-line">
           <h2 id={baseId + '-title'}>{capturingTrigger ? 'Alternative Trigger' : 'Tune the Scenario'}</h2>
@@ -264,12 +267,13 @@ export function ScenarioInspector({ scenario, assessment, update, resultTitle, o
           </motion.div>}
           {pageCount > 1 && <nav className="si-pager" aria-label={tab.label + ' pages'}>
             <ActionButton variant="ghost" size="icon" aria-label="Previous choices" disabled={currentPage === 0}
-              onClick={() => setPage(currentPage - 1)}><ChevronLeft size={15}/></ActionButton>
+              onClick={() => setChoiceAnchor((currentPage - 1) * capacity)}><ChevronLeft size={15}/></ActionButton>
             <span aria-live="polite">{currentPage + 1} / {pageCount}</span>
             <ActionButton variant="ghost" size="icon" aria-label="Next choices" disabled={currentPage + 1 === pageCount}
-              onClick={() => setPage(currentPage + 1)}><ChevronRight size={15}/></ActionButton>
+              onClick={() => setChoiceAnchor((currentPage + 1) * capacity)}><ChevronRight size={15}/></ActionButton>
           </nav>}
         </div>
+        {tabKey === 'tp' && <ShelterIndicators tp={scenario.tp}/>}
       </motion.div>
       {!capturingTrigger && <MovementControls movements={movements} onAddMovements={onAddMovements} onRemoveMovement={onRemoveMovement} onUpdateMovement={onUpdateMovement}
         requestedMovement={requestedMovement} onMovementRequestHandled={onMovementRequestHandled} movementTrigger={movementTrigger}

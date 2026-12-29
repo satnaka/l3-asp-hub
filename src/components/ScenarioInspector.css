@@ -140,6 +140,24 @@
   min-height: 0;
 }
 .si-choice-space[data-condition=failedPoints] { --si-columns: 4; }
+.si-configuration[data-tab=tp] {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.si-configuration[data-tab=tp] .si-scroll { flex: 1 0 auto; }
+/* Let the available height set the page size, never the other way around.
+   Keep two rows and the pager usable even on a short phone in landscape. */
+.si-choice-space[data-condition=tp] {
+  contain: size;
+  min-height: calc(2 * var(--si-row) + var(--si-gap) + 38px);
+}
+@media (max-width: 1023px) and (max-height: 860px) {
+  .si-choice-space[data-condition=tp] { --si-row: 38px; --si-gap: 4px; }
+}
+@media (min-width: 620px) and (max-width: 1023px) {
+  .si-choice-space[data-condition=tp] { --si-columns: 6; }
+}
 .si-choice-space[data-condition=blockedTracks] { --si-columns: 2; --si-row: 35px; }
 @media (max-height: 780px) {
   .si-choice-space[data-condition=blockedTracks] { --si-row: 32px; --si-gap: 4px; }

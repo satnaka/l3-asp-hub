@@ -1,0 +1,71 @@
+.si-shelters:not(:empty) {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 270px), 1fr));
+  container-type: inline-size;
+  flex: none;
+  gap: 5px 16px;
+  border-top: 1px solid var(--border);
+  margin-top: 10px;
+  padding: 9px 0 1px;
+  font-variant-numeric: tabular-nums;
+}
+
+.si-shelters .live-flow-pair {
+  max-width: 420px;
+  margin-inline: auto;
+}
+
+.si-shelters .live-flow-source,
+.si-shelters .live-flow-hub {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  gap: 5px;
+  border-radius: var(--control-radius);
+  color: var(--foreground);
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.si-shelters .live-flow-source {
+  width: clamp(50px, 19cqi, 58px);
+  height: 26px;
+  font-size: 11px;
+  border: 1px solid color-mix(in srgb, var(--control-warning) 40%, var(--border));
+  background: color-mix(in srgb, var(--control-warning) 9%, var(--card));
+}
+.si-shelters .live-flow-source svg {
+  width: 12px;
+  height: 12px;
+  color: var(--control-warning);
+}
+
+.si-shelters .live-flow-hub {
+  min-width: 114px;
+  height: 32px;
+  padding: 0 10px;
+  font-size: 12px;
+  background: color-mix(in srgb, var(--control-danger) 12%, var(--card));
+  border: 1px solid var(--control-danger);
+}
+.si-shelters .live-flow-hub svg { color: var(--control-danger); }
+@container (max-width: 285px) {
+  .si-shelters .live-flow-hub { min-width: 102px; padding-inline: 6px; font-size: 11px; }
+  .si-shelters .live-flow-source { gap: 3px; }
+}
+@media (max-height: 700px) {
+  .si-shelters:not(:empty) { row-gap: 1px; margin-top: 6px; padding-top: 5px; }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .si-shelters .live-flow-hub {
+    animation: si-shelter-pulse 1.9s ease-in-out infinite;
+  }
+}
+@keyframes si-shelter-pulse {
+  50% {
+    background: color-mix(in srgb, var(--control-danger) 23%, var(--card));
+    box-shadow: 0 0 0 3px color-mix(in srgb, var(--control-danger) 12%, transparent),
+                0 0 14px color-mix(in srgb, var(--control-danger) 24%, transparent);
+  }
+}
